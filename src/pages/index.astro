@@ -6,7 +6,7 @@ import CardProdotto from '../components/CardProdotto.astro';
 import SezioneSocial from '../components/SezioneSocial.astro';
 import InvitoContatto from '../components/InvitoContatto.astro';
 import IscrizioneAvvisi from '../components/IscrizioneAvvisi.astro';
-import { categorieOrdinate, marchiOrdinati, prodottiPubblicati, novitaPubblicate } from '../lib/catalogo';
+import { categorieOrdinate, corsiPubblicati, marchiOrdinati, prodottiPubblicati, novitaPubblicate } from '../lib/catalogo';
 import { sito, anniAttivita, formatoData, linkWhatsApp } from '../lib/sito';
 import { promozioniAttive, scontoDa } from '../lib/promozioni';
 
@@ -23,6 +23,8 @@ const inOfferta = [...prodotti]
 const novita = (await novitaPubblicate()).slice(0, 3);
 const contaPerCategoria = (id: string) => prodotti.filter((p) => p.data.categoria.id === id).length;
 const whatsapp = linkWhatsApp('Buongiorno, vorrei informazioni sui vostri prodotti.');
+const back4 = prodotti.find((p) => p.data.simulatore === 'back4');
+const prossimoCorso = (await corsiPubblicati()).prossimi[0];
 
 const punti = [
   {
@@ -80,7 +82,7 @@ const punti = [
           <div><strong>Prodotti certificati</strong><small>Apparecchiature a norma CE</small></div>
         </div>
         <div class="hero__carta hero__carta--2">
-          <strong>{anniAttivita}+</strong>
+          <strong data-conta-fino={anniAttivita}>{anniAttivita}+</strong>
           <small>anni di esperienza</small>
         </div>
       </div>
@@ -90,9 +92,96 @@ const punti = [
   <section class="marchi" aria-label="Marchi trattati">
     <div class="contenitore marchi__riga">
       <span class="marchi__etichetta">Marchi trattati</span>
-      <ul>
-        {marchi.map((m) => <li>{m.data.logo ? <img src={m.data.logo} alt={m.data.nome} loading="lazy" /> : m.data.nome}</li>)}
-      </ul>
+      <div class="marchi__nastro">
+        <ul class="marchi__traccia">
+          {
+            // due metà identiche, ognuna con i marchi ripetuti: lo scorrimento torna all'inizio senza scatti
+            [0, 1].flatMap((meta) =>
+              [0, 1, 2].flatMap((giro) =>
+                marchi.map((m) => (
+                  <li aria-hidden={meta > 0 || giro > 0 ? 'true' : undefined}>
+                    {m.data.logo ? <img src={m.data.logo} alt={meta > 0 || giro > 0 ? '' : m.data.nome} loading="lazy" /> : m.data.nome}
+                  </li>
+                )),
+              ),
+            )
+          }
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="sezione bento-sezione" aria-label="In primo piano">
+    <div class="contenitore bento">
+      {
+        back4 ? (
+          <a class="bento__voce bento__voce--grande appare" href={`/prodotti/${back4.id}/#simulatore`}>
+            <span class="bento__etichetta">Novità · Simulatore</span>
+            <h2>Prova la BACK4 dal tuo schermo</h2>
+            <p>Regola potenza e correnti come sul dispositivo vero e guarda l’effetto sui tessuti.</p>
+            <span class="bento__azione">
+              Apri il simulatore <Icona nome="freccia" dimensione={18} />
+            </span>
+            <span class="bento__schermo" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+          </a>
+        ) : (
+          <a class="bento__voce bento__voce--grande appare" href="/prodotti/?categoria=apparecchiature">
+            <span class="bento__etichetta">Apparecchiature</span>
+            <h2>Tecar, laser, elettroterapia e molto altro</h2>
+            <p>Le apparecchiature per il tuo studio, con consulenza prima e dopo l’acquisto.</p>
+            <span class="bento__azione">
+              Vedi le apparecchiature <Icona nome="freccia" dimensione={18} />
+            </span>
+          </a>
+        )
+      }
+      <a class="bento__voce bento__voce--oro appare" href="/trova/">
+        <span class="bento__icona"><Icona nome="cerca" /></span>
+        <h3>Trova il dispositivo giusto</h3>
+        <p>Due domande e ti proponiamo le apparecchiature adatte a te.</p>
+      </a>
+      <a class="bento__voce appare" href="/prodotti/?categoria=apparecchiature">
+        <span class="bento__icona"><Icona nome="calendario" /></span>
+        <h3>Prenota una dimostrazione</h3>
+        <p>Proviamo l’apparecchiatura nel tuo studio o nella nostra sede.</p>
+      </a>
+      <a class="bento__voce bento__voce--chiara appare" href="/corsi/">
+        <span class="bento__icona"><Icona nome="persone" /></span>
+        {
+          prossimoCorso ? (
+            <>
+              <span class="bento__data">{formatoData.format(prossimoCorso.data.data)}</span>
+              <h3>{prossimoCorso.data.titolo}</h3>
+            </>
+          ) : (
+            <>
+              <h3>Corsi di formazione</h3>
+              <p>Iscriviti agli avvisi per sapere quando esce il prossimo.</p>
+            </>
+          )
+        }
+      </a>
+      {
+        promozioni.length ? (
+          <a class="bento__voce bento__voce--offerta appare" href="/offerte/">
+            <span class="bento__percento">-{promozioni[0].data.sconto}%</span>
+            <h3>{promozioni[0].data.titolo}</h3>
+            <p>Prezzi già scontati su sito, carrello e preventivi.</p>
+          </a>
+        ) : (
+          <a class="bento__voce appare" href="/account/">
+            <span class="bento__icona"><Icona nome="utente" /></span>
+            <h3>La tua area clienti</h3>
+            <p>Ordini, fatture, manuali dei dispositivi e riordino in un clic.</p>
+          </a>
+        )
+      }
     </div>
   </section>
 
@@ -168,9 +257,9 @@ const punti = [
           con consulenza personalizzata e la serietà di un’azienda del territorio.
         </p>
         <dl class="numeri">
-          <div><dt>Anni di attività</dt><dd>{anniAttivita}+</dd></div>
-          <div><dt>Prodotti a catalogo</dt><dd>{prodotti.length}</dd></div>
-          <div><dt>Schede tecniche</dt><dd>{prodotti.filter((p) => p.data.scheda_pdf).length}</dd></div>
+          <div><dt>Anni di attività</dt><dd data-conta-fino={anniAttivita}>{anniAttivita}+</dd></div>
+          <div><dt>Prodotti a catalogo</dt><dd data-conta-fino={prodotti.length}>{prodotti.length}</dd></div>
+          <div><dt>Schede tecniche</dt><dd data-conta-fino={prodotti.filter((p) => p.data.scheda_pdf).length}>{prodotti.filter((p) => p.data.scheda_pdf).length}</dd></div>
         </dl>
       </div>
       <ul class="perche__punti">
@@ -388,17 +477,59 @@ const punti = [
     color: var(--grigio-500);
   }
 
-  .marchi ul {
+  .marchi__riga {
+    flex-wrap: nowrap !important;
+  }
+
+  .marchi__nastro {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    -webkit-mask: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+    mask: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  }
+
+  .marchi__traccia {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 12px 40px;
+    width: max-content;
     list-style: none;
     margin: 0;
     padding: 0;
+    animation: nastro 28s linear infinite;
+  }
+
+  .marchi__nastro:hover .marchi__traccia {
+    animation-play-state: paused;
+  }
+
+  @keyframes nastro {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .marchi__traccia {
+      animation: none;
+      flex-wrap: wrap;
+      width: auto;
+    }
+
+    .marchi__traccia li[aria-hidden] {
+      display: none;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .marchi__etichetta {
+      display: none;
+    }
   }
 
   .marchi li {
+    flex-shrink: 0;
+    margin-right: 56px;
     font-size: 1.25rem;
     font-weight: 800;
     letter-spacing: -0.01em;
@@ -596,6 +727,259 @@ const punti = [
 
     .numeri dd {
       font-size: 1.7rem;
+    }
+  }
+
+  /* ——— riquadri in primo piano ("bento") ——— */
+  .bento-sezione {
+    padding-bottom: 0;
+  }
+
+  .bento {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(190px, auto);
+    gap: 16px;
+  }
+
+  .bento__voce {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 24px;
+    overflow: hidden;
+    border: 1px solid var(--grigio-200);
+    border-radius: 24px;
+    background: var(--bianco);
+    color: var(--grigio-700);
+    text-decoration: none;
+    box-shadow: var(--ombra);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .bento__voce:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--ombra-forte);
+    color: var(--grigio-700);
+  }
+
+  .bento__voce h2,
+  .bento__voce h3 {
+    margin: 0;
+    color: var(--blu-900);
+    line-height: 1.2;
+  }
+
+  .bento__voce h3 {
+    font-size: 1.15rem;
+  }
+
+  .bento__voce p {
+    margin: 0;
+    font-size: 0.94rem;
+  }
+
+  .bento__icona {
+    display: inline-flex;
+    width: 46px;
+    height: 46px;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: auto;
+    border-radius: 14px;
+    background: var(--blu-100);
+    color: var(--blu-700);
+  }
+
+  .bento__voce--grande {
+    grid-column: span 2;
+    grid-row: span 2;
+    justify-content: flex-start;
+    padding: clamp(24px, 3vw, 36px);
+    border: 0;
+    background:
+      radial-gradient(circle at 90% 10%, rgb(96 152 248 / 0.35), transparent 45%),
+      radial-gradient(circle at 0% 100%, rgb(242 115 58 / 0.35), transparent 45%),
+      var(--blu-900);
+    color: rgb(255 255 255 / 0.78);
+  }
+
+  .bento__voce--grande:hover {
+    color: rgb(255 255 255 / 0.85);
+  }
+
+  .bento__voce--grande h2 {
+    max-width: 16ch;
+    font-size: clamp(1.6rem, 2.6vw, 2.2rem);
+    color: var(--bianco);
+  }
+
+  .bento__voce--grande p {
+    max-width: 30ch;
+    font-size: 1rem;
+  }
+
+  .bento__etichetta {
+    align-self: flex-start;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.12);
+    color: var(--accento);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .bento__azione {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 8px;
+    font-weight: 700;
+    color: var(--bianco);
+  }
+
+  /* mini schermo della BACK4: colonne colorate che "respirano" */
+  .bento__schermo {
+    position: absolute;
+    right: clamp(16px, 3vw, 32px);
+    bottom: clamp(16px, 3vw, 32px);
+    display: flex;
+    gap: 6px;
+    align-items: flex-end;
+    width: min(44%, 250px);
+    height: 40%;
+    padding: 12px;
+    border: 6px solid #c9cdd2;
+    border-radius: 14px;
+    background: #12151b;
+    box-shadow: 0 18px 40px rgb(0 0 0 / 0.4);
+  }
+
+  .bento__schermo i {
+    flex: 1;
+    height: 60%;
+    border-radius: 8px 8px 6px 6px;
+    background: linear-gradient(180deg, var(--c), color-mix(in srgb, var(--c) 30%, #12151b));
+    animation: respira 3.2s ease-in-out infinite alternate;
+  }
+
+  .bento__schermo i:nth-child(1) {
+    --c: #f2733a;
+    height: 78%;
+  }
+
+  .bento__schermo i:nth-child(2) {
+    --c: #4f46e5;
+    height: 52%;
+    animation-delay: -0.8s;
+  }
+
+  .bento__schermo i:nth-child(3) {
+    --c: #2dd4bf;
+    height: 40%;
+    animation-delay: -1.6s;
+  }
+
+  .bento__schermo i:nth-child(4) {
+    --c: #4f8ff7;
+    height: 70%;
+    animation-delay: -2.4s;
+  }
+
+  .bento__schermo i:nth-child(5) {
+    --c: #4ade80;
+    height: 30%;
+    opacity: 0.4;
+  }
+
+  @keyframes respira {
+    to {
+      transform: scaleY(0.82);
+    }
+  }
+
+  .bento__schermo i {
+    transform-origin: bottom;
+  }
+
+  .bento__voce--oro {
+    border: 0;
+    background: linear-gradient(140deg, var(--accento-chiaro), #fde7b8);
+  }
+
+  .bento__voce--oro .bento__icona {
+    background: var(--bianco);
+    color: var(--accento-testo);
+  }
+
+  .bento__voce--chiara {
+    background: var(--blu-50);
+  }
+
+  .bento__data {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--accento-testo);
+  }
+
+  .bento__voce--offerta {
+    border: 0;
+    background: linear-gradient(140deg, #d92d20, #b42318);
+    color: rgb(255 255 255 / 0.85);
+  }
+
+  .bento__voce--offerta:hover {
+    color: rgb(255 255 255 / 0.9);
+  }
+
+  .bento__voce--offerta h3 {
+    color: var(--bianco);
+  }
+
+  .bento__percento {
+    margin-bottom: auto;
+    font-size: 2.4rem;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--bianco);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bento__schermo i {
+      animation: none;
+    }
+  }
+
+  @media (max-width: 960px) {
+    .bento {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .bento__voce--grande {
+      grid-row: span 1;
+    }
+
+    /* il mini schermo va sotto il testo invece che sovrapposto */
+    .bento__schermo {
+      position: static;
+      width: 100%;
+      max-width: 340px;
+      height: 130px;
+      margin-top: 16px;
+      align-self: center;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .bento {
+      grid-template-columns: 1fr;
+    }
+
+    .bento__voce--grande {
+      grid-column: auto;
     }
   }
 </style>

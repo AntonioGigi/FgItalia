@@ -9,6 +9,8 @@ export const GET: APIRoute = async ({ site }) => {
     '/chi-siamo/',
     '/novita/',
     '/corsi/',
+    '/trova/',
+    '/offerte/',
     '/contatti/',
     '/privacy/',
     ...(await getCollection('categorie')).map((c) => `/categorie/${c.id}/`),

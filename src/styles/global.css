@@ -320,6 +320,28 @@ p {
   color: var(--bianco);
 }
 
+/* ——— passaggio animato tra le pagine (View Transitions, senza script) ———
+   la foto del prodotto "vola" dalla scheda del catalogo alla pagina del prodotto */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.28s;
+}
+
+::view-transition-group(foto-prodotto) {
+  animation-duration: 0.38s;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}
+
 .appare {
   opacity: 0;
   transform: translateY(18px);

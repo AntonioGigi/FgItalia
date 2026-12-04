@@ -116,6 +116,41 @@ const azienda = {
       } else {
         elementi.forEach((el) => el.classList.add('visibile'));
       }
+
+      // passaggio animato verso la scheda prodotto: la foto della card cliccata diventa la foto grande
+      addEventListener('pageswap', (e) => {
+        const ev = e as Event & { viewTransition?: unknown; activation?: { entry?: { url: string } } };
+        const destinazione = ev.activation?.entry?.url;
+        if (!ev.viewTransition || !destinazione) return;
+        const percorso = new URL(destinazione).pathname;
+        const foto = document.querySelector<HTMLElement>(`a[href="${CSS.escape(percorso)}"] img`);
+        if (!foto) return;
+        // un solo elemento per nome: se si parte da un'altra scheda prodotto, la sua foto grande non partecipa
+        document.querySelectorAll<HTMLElement>('[data-principale]').forEach((i) => (i.style.viewTransitionName = 'none'));
+        foto.style.viewTransitionName = 'foto-prodotto';
+      });
+
+      // numeri che contano fino al valore quando compaiono (es. "20+ anni")
+      const numeri = document.querySelectorAll<HTMLElement>('[data-conta-fino]');
+      if (numeri.length && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const conta = new IntersectionObserver((voci) => {
+          for (const voce of voci) {
+            if (!voce.isIntersecting) continue;
+            conta.unobserve(voce.target);
+            const el = voce.target as HTMLElement;
+            const fine = Number(el.dataset.contaFino);
+            const coda = el.textContent!.replace(/^[\d.]+/, '');
+            const inizio = performance.now();
+            const passo = (t: number) => {
+              const p = Math.min(1, (t - inizio) / 1200);
+              el.textContent = `${Math.round(fine * (1 - (1 - p) ** 3))}${coda}`;
+              if (p < 1) requestAnimationFrame(passo);
+            };
+            requestAnimationFrame(passo);
+          }
+        });
+        numeri.forEach((n) => conta.observe(n));
+      }
     </script>
 
     <style>

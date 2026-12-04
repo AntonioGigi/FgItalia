@@ -1,0 +1,320 @@
+---
+import Base from '../layouts/Base.astro';
+import TestataPagina from '../components/TestataPagina.astro';
+import CardProdotto from '../components/CardProdotto.astro';
+import Icona from '../components/Icona.astro';
+import { prodottiPubblicati } from '../lib/catalogo';
+import { BUDGET, ESIGENZE } from '../lib/trova';
+import { linkWhatsApp } from '../lib/sito';
+
+const apparecchiature = (await prodottiPubblicati()).filter((p) => p.data.categoria.id === 'apparecchiature');
+const whatsapp = linkWhatsApp('Buongiorno, vorrei un consiglio su quale apparecchiatura scegliere per il mio studio.');
+---
+
+<Base
+  titolo="Trova il dispositivo giusto"
+  descrizione="Rispondi a due domande e scopri le apparecchiature per fisioterapia più adatte al tuo lavoro: tecar, laser, elettroterapia, magnetoterapia e altre."
+>
+  <TestataPagina
+    sopratitolo="Consulente rapido"
+    titolo="Trova il dispositivo giusto"
+    testo="Due domande e ti proponiamo le apparecchiature più adatte. Poi puoi provarle con una dimostrazione gratuita."
+    briciole={[{ href: '/trova/', testo: 'Trova il dispositivo' }]}
+  />
+
+  <section class="contenitore trova" data-trova>
+    <form class="quiz" data-quiz>
+      <fieldset class="quiz__domanda">
+        <legend><span>1</span> Cosa tratti più spesso? <small>Puoi sceglierne più di uno</small></legend>
+        <div class="quiz__scelte">
+          {
+            ESIGENZE.map((e) => (
+              <label class="scelta">
+                <input type="checkbox" name="esigenza" value={e.id} />
+                <span>
+                  <strong>{e.nome}</strong>
+                  <small>{e.dettaglio}</small>
+                </span>
+              </label>
+            ))
+          }
+        </div>
+      </fieldset>
+
+      <fieldset class="quiz__domanda">
+        <legend><span>2</span> Budget indicativo <small>IVA esclusa</small></legend>
+        <div class="quiz__scelte quiz__scelte--budget">
+          {
+            BUDGET.map((b, i) => (
+              <label class="scelta scelta--piccola">
+                <input type="radio" name="budget" value={b.id} checked={i === BUDGET.length - 1} />
+                <span>
+                  <strong>{b.nome}</strong>
+                </span>
+              </label>
+            ))
+          }
+        </div>
+      </fieldset>
+    </form>
+
+    <div class="risultati" aria-live="polite">
+      <div class="risultati__vuoto" data-in-attesa>
+        <Icona nome="cerca" dimensione={36} />
+        <p>Scegli cosa tratti più spesso: le apparecchiature adatte compaiono qui.</p>
+      </div>
+      <div data-risultati hidden>
+        <h2 class="risultati__titolo" data-titolo-risultati></h2>
+        <div class="griglia griglia--prodotti" data-griglia-trova>
+          {apparecchiature.map((p) => <CardProdotto prodotto={p} />)}
+        </div>
+        <div class="risultati__azioni">
+          <p>
+            Indicazioni generali: per scegliere bene conviene parlarne. Ti aiutiamo gratuitamente e puoi provare l’apparecchiatura prima di
+            acquistarla.
+          </p>
+          <div>
+            {
+              whatsapp && (
+                <a class="pulsante pulsante--whatsapp" href={whatsapp} target="_blank" rel="noopener">
+                  <Icona nome="whatsapp" /> Chiedi un consiglio
+                </a>
+              )
+            }
+            <a class="pulsante pulsante--contorno" href="/contatti/#preventivo">Scrivici</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { classifica, type IdBudget, type IdEsigenza } from '../lib/trova';
+
+  const quiz = document.querySelector<HTMLFormElement>('[data-quiz]')!;
+  const griglia = document.querySelector<HTMLElement>('[data-griglia-trova]')!;
+  const schede = [...griglia.querySelectorAll<HTMLElement>('[data-prodotto]')];
+
+  function aggiorna() {
+    const dati = new FormData(quiz);
+    const esigenze = dati.getAll('esigenza') as IdEsigenza[];
+    const budget = (dati.get('budget') ?? 'qualsiasi') as IdBudget;
+    document.querySelector<HTMLElement>('[data-in-attesa]')!.hidden = esigenze.length > 0;
+    document.querySelector<HTMLElement>('[data-risultati]')!.hidden = esigenze.length === 0;
+    if (!esigenze.length) return;
+
+    const ordine = classifica(
+      schede.map((s) => ({
+        id: s.getAttribute('href')!,
+        sottocategoria: s.dataset.sottocategoria ?? '',
+        prezzo: s.dataset.prezzo ? Number(s.dataset.prezzo) : undefined,
+        disponibile: s.dataset.disponibilita !== 'esaurito',
+      })),
+      esigenze,
+      budget,
+    );
+    const scelti = new Set(ordine.map((o) => o.id));
+    for (const s of schede) s.hidden = !scelti.has(s.getAttribute('href')!);
+    griglia.append(...ordine.map((o) => schede.find((s) => s.getAttribute('href') === o.id)!));
+    document.querySelector('[data-titolo-risultati]')!.textContent = ordine.length
+      ? `${ordine.length === 1 ? 'L’apparecchiatura più adatta' : `Le ${ordine.length} apparecchiature più adatte`}`
+      : 'Nessuna apparecchiatura in questo budget: scrivici, troviamo insieme la soluzione.';
+    history.replaceState(null, '', `?${new URLSearchParams([...esigenze.map((e) => ['esigenza', e]), ['budget', budget]]).toString()}`);
+  }
+
+  // ripristina le scelte da un link condiviso
+  const iniziali = new URLSearchParams(location.search);
+  for (const e of iniziali.getAll('esigenza')) quiz.querySelector<HTMLInputElement>(`input[name="esigenza"][value="${CSS.escape(e)}"]`)?.click();
+  const b = iniziali.get('budget');
+  if (b) quiz.querySelector<HTMLInputElement>(`input[name="budget"][value="${CSS.escape(b)}"]`)?.click();
+  quiz.addEventListener('change', aggiorna);
+  aggiorna();
+</script>
+
+<style>
+  .trova {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    gap: clamp(24px, 4vw, 48px);
+    align-items: start;
+    padding-block: 24px clamp(56px, 9vw, 112px);
+  }
+
+  .quiz {
+    position: sticky;
+    top: 96px;
+    display: grid;
+    gap: 24px;
+  }
+
+  .quiz__domanda {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .quiz__domanda legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    align-items: center;
+    margin-bottom: 14px;
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--blu-900);
+  }
+
+  .quiz__domanda legend span {
+    display: inline-flex;
+    width: 30px;
+    height: 30px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--accento);
+    color: var(--blu-900);
+    font-size: 0.95rem;
+  }
+
+  .quiz__domanda legend small {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--grigio-500);
+  }
+
+  .quiz__scelte {
+    display: grid;
+    gap: 10px;
+  }
+
+  .quiz__scelte--budget {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .scelta {
+    position: relative;
+    cursor: pointer;
+  }
+
+  .scelta input {
+    position: absolute;
+    opacity: 0;
+  }
+
+  .scelta > span {
+    display: grid;
+    gap: 2px;
+    padding: 14px 16px 14px 48px;
+    border: 1.5px solid var(--grigio-200);
+    border-radius: 16px;
+    background: var(--bianco);
+    transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+  }
+
+  .scelta > span::before {
+    content: '';
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--grigio-300);
+    border-radius: 6px;
+    transform: translateY(-50%);
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .scelta input[type='radio'] + span::before {
+    border-radius: 50%;
+  }
+
+  .scelta:hover > span {
+    border-color: var(--blu-600);
+  }
+
+  .scelta input:checked + span {
+    border-color: var(--blu-900);
+    background: var(--blu-50);
+  }
+
+  .scelta input:checked + span::before {
+    border-color: var(--blu-900);
+    background: var(--blu-900)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E")
+      center / 70% no-repeat;
+  }
+
+  .scelta input:focus-visible + span {
+    outline: 3px solid var(--accento);
+    outline-offset: 2px;
+  }
+
+  .scelta strong {
+    color: var(--blu-900);
+  }
+
+  .scelta small {
+    font-size: 0.86rem;
+    color: var(--grigio-500);
+  }
+
+  .scelta--piccola > span {
+    padding-block: 12px;
+  }
+
+  .risultati__vuoto {
+    display: grid;
+    place-items: center;
+    gap: 12px;
+    min-height: 320px;
+    padding: 32px;
+    border: 2px dashed var(--grigio-200);
+    border-radius: var(--raggio);
+    color: var(--grigio-500);
+    text-align: center;
+  }
+
+  .risultati__vuoto[hidden] {
+    display: none;
+  }
+
+  .risultati__titolo {
+    margin: 0 0 20px;
+    font-size: 1.4rem;
+  }
+
+  .risultati .griglia--prodotti {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  }
+
+  .risultati__azioni {
+    display: grid;
+    gap: 14px;
+    margin-top: 24px;
+    padding: 20px;
+    border-radius: var(--raggio);
+    background: var(--blu-50);
+  }
+
+  .risultati__azioni p {
+    margin: 0;
+    color: var(--grigio-700);
+  }
+
+  .risultati__azioni div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  @media (max-width: 900px) {
+    .trova {
+      grid-template-columns: 1fr;
+    }
+
+    .quiz {
+      position: static;
+    }
+  }
+</style>
