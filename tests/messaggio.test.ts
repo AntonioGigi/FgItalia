@@ -38,6 +38,11 @@ describe('moduli del sito', () => {
       nome: 'Anna Fisio',
       email: 'anna@example.com',
       dove: 'Nel mio studio',
+      indirizzo: 'Via Etnea 10',
+      cap: '95100',
+      citta: 'Catania',
+      provincia: 'ct',
+      posizione: '37.502669,15.087269',
       giorno: '2026-12-10',
       fascia: 'Mattina',
       privacy: 'on',
@@ -46,7 +51,10 @@ describe('moduli del sito', () => {
     const [salvato] = [...archivi.get('messaggi')!.values()] as any[];
     expect(salvato.tipo).toBe('dimostrazione');
     expect(salvato.dettagli).toContainEqual({ etichetta: 'Apparecchiatura', valore: 'BACK 4 TX' });
+    expect(salvato.dettagli).toContainEqual({ etichetta: 'Indirizzo', valore: 'Via Etnea 10, 95100 Catania (CT)' });
+    expect(salvato.dettagli).toContainEqual({ etichetta: 'Posizione', valore: '37.502669,15.087269' });
     expect(email[0].subject).toBe('Richiesta di dimostrazione da Anna Fisio');
+    expect(email[0].htmlContent).toContain('https://www.google.com/maps/search/?api=1&amp;query=37.502669%2C15.087269');
     expect(email[0].replyTo.email).toBe('anna@example.com');
   });
 

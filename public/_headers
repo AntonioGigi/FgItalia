@@ -8,7 +8,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: SAMEORIGIN
   Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), usb=()
+  Permissions-Policy: camera=(), microphone=(), geolocation=(self), usb=()
 
 # Pagine con dati personali: mai in cache e mai indicizzate; isolate da altre finestre
 # (non /admin/ e /cms-accesso/, che si parlano tra finestre)

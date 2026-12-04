@@ -281,7 +281,20 @@ const datiStrutturati = {
             <label><span>Studio / struttura</span><input name="struttura" autocomplete="organization" /></label>
             <label><span>Email *</span><input type="email" name="email" required autocomplete="email" /></label>
             <label><span>Telefono</span><input type="tel" name="telefono" autocomplete="tel" /></label>
-            <label><span>Città</span><input name="citta" autocomplete="address-level2" /></label>
+            <fieldset class="demo__indirizzo demo__intero" data-indirizzo-studio>
+              <legend>Indirizzo dello studio</legend>
+              <label class="demo__intero"><span>Via e numero civico *</span><input name="indirizzo" autocomplete="address-line1" data-obbligatorio-studio required /></label>
+              <label><span>Città *</span><input name="citta" autocomplete="address-level2" data-obbligatorio-studio required /></label>
+              <div class="demo__cap-prov">
+                <label><span>CAP</span><input name="cap" inputmode="numeric" maxlength="5" autocomplete="postal-code" /></label>
+                <label><span>Prov.</span><input name="provincia" maxlength="2" autocomplete="address-level1" /></label>
+              </div>
+              <div class="demo__posizione demo__intero">
+                <button type="button" class="pulsante pulsante--contorno" data-usa-posizione>📍 Usa la mia posizione</button>
+                <small data-esito-posizione>Facoltativo: ci aiuta a trovare subito lo studio.</small>
+                <input type="hidden" name="posizione" data-posizione />
+              </div>
+            </fieldset>
             <label><span>Giorno preferito</span><input type="date" name="giorno" data-giorno /></label>
             <label>
               <span>Orario</span>
@@ -399,6 +412,39 @@ const datiStrutturati = {
   if (demo) {
     const giorno = demo.querySelector<HTMLInputElement>('[data-giorno]');
     if (giorno) giorno.min = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+
+    // l'indirizzo serve (ed è obbligatorio) solo se la dimostrazione è nello studio del cliente
+    const indirizzo = demo.querySelector<HTMLFieldSetElement>('[data-indirizzo-studio]')!;
+    const aggiornaDove = () => {
+      const nelloStudio = demo.querySelector<HTMLInputElement>('input[name="dove"]:checked')?.value === 'Nel mio studio';
+      indirizzo.hidden = !nelloStudio;
+      indirizzo.disabled = !nelloStudio;
+    };
+    demo.querySelectorAll('input[name="dove"]').forEach((r) => r.addEventListener('change', aggiornaDove));
+    aggiornaDove();
+
+    // posizione dal telefono: si manda solo il punto sulla mappa, niente servizi esterni
+    const esitoPosizione = demo.querySelector<HTMLElement>('[data-esito-posizione]')!;
+    demo.querySelector<HTMLButtonElement>('[data-usa-posizione]')?.addEventListener('click', (e) => {
+      const bottone = e.currentTarget as HTMLButtonElement;
+      if (!navigator.geolocation) return void (esitoPosizione.textContent = 'Il tuo browser non permette di rilevare la posizione.');
+      bottone.disabled = true;
+      esitoPosizione.textContent = 'Rilevo la posizione…';
+      navigator.geolocation.getCurrentPosition(
+        (p) => {
+          const { latitude, longitude, accuracy } = p.coords;
+          demo.querySelector<HTMLInputElement>('[data-posizione]')!.value = `${latitude.toFixed(6)},${longitude.toFixed(6)}`;
+          esitoPosizione.textContent = `✓ Posizione rilevata (precisione circa ${Math.round(accuracy)} m). Compila comunque l’indirizzo.`;
+          esitoPosizione.dataset.ok = '';
+          bottone.disabled = false;
+        },
+        () => {
+          esitoPosizione.textContent = 'Posizione non disponibile: scrivi l’indirizzo qui sopra.';
+          bottone.disabled = false;
+        },
+        { enableHighAccuracy: true, timeout: 10_000 },
+      );
+    });
     document.querySelectorAll('[data-apri-demo]').forEach((b) => b.addEventListener('click', () => demo.showModal()));
     demo.querySelector('[data-chiudi-demo]')?.addEventListener('click', () => demo.close());
     // clic fuori dal riquadro: chiude
@@ -903,6 +949,56 @@ const datiStrutturati = {
     background: var(--blu-50);
   }
 
+  .demo__indirizzo {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 0;
+    padding: 14px;
+    border: 1px solid var(--grigio-200);
+    border-radius: 14px;
+    background: var(--blu-50);
+  }
+
+  .demo__indirizzo[hidden] {
+    display: none;
+  }
+
+  .demo__indirizzo legend {
+    padding: 0 6px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--blu-900);
+  }
+
+  .demo__cap-prov {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 12px;
+  }
+
+  .demo__posizione {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    align-items: center;
+  }
+
+  .demo__posizione .pulsante {
+    padding: 9px 16px;
+    font-size: 0.9rem;
+  }
+
+  .demo__posizione small {
+    font-size: 0.85rem;
+    color: var(--grigio-500);
+  }
+
+  .demo__posizione small[data-ok] {
+    color: #067647;
+    font-weight: 600;
+  }
+
   .demo__griglia {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -953,7 +1049,8 @@ const datiStrutturati = {
   }
 
   @media (max-width: 760px) {
-    .demo__griglia {
+    .demo__griglia,
+    .demo__indirizzo {
       grid-template-columns: 1fr;
     }
 
