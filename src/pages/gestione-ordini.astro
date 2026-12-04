@@ -435,6 +435,12 @@ import { sito } from '../lib/sito';
                 <div class="messaggio__azioni">
                   <a class="pulsante pulsante--primario" href="mailto:${escape(m.email)}?subject=${oggetto}">✉️ Rispondi per email</a>
                   ${wa ? `<a class="pulsante pulsante--contorno" href="https://wa.me/${escape(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+                  ${(() => {
+                    const dove = m.dettagli.find((d) => d.etichetta === 'Posizione') ?? m.dettagli.find((d) => d.etichetta === 'Indirizzo');
+                    return dove
+                      ? `<a class="pulsante pulsante--contorno" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dove.valore)}" target="_blank" rel="noopener">📍 Apri in Maps</a>`
+                      : '';
+                  })()}
                   ${m.tipo !== 'corsi' ? `<button type="button" class="pulsante pulsante--contorno" data-preventivo-da="${escape(m.id)}">📄 Fai il preventivo</button>` : ''}
                   <button type="button" class="pulsante pulsante--contorno" data-archivia="${escape(m.id)}">${m.archiviato ? 'Rimetti tra i messaggi' : 'Archivia'}</button>
                 </div>

@@ -279,6 +279,18 @@ const sagoma = [
     </div>
 
     <!-- ——— cosa succede sul paziente ——— -->
+    <div class="vista3d" data-vista3d>
+      <div class="vista3d__testa">
+        <div>
+          <span class="sopratitolo">Novità</span>
+          <h3>Prova sul paziente, in 3D</h3>
+          <p>Muovi il manipolo sulla schiena del paziente come faresti in studio: vedi il calore crescere dove passi, in base a corrente e potenza impostate sullo schermo qui sopra.</p>
+        </div>
+        <button type="button" class="pulsante pulsante--primario" data-avvia-3d>▶ Avvia la vista 3D</button>
+      </div>
+      <div class="vista3d__scena" data-scena-3d hidden></div>
+    </div>
+
     <div class="pannelli">
       <div class="pannello-sim">
         <h3>Manipoli e accessori</h3>
@@ -611,11 +623,42 @@ const sagoma = [
         }
       }
       aggiornaCalore(dt);
+      annuncia(adesso);
       requestAnimationFrame(ciclo);
     }
     requestAnimationFrame(ciclo);
 
     // ——— corpo del paziente: manipoli trascinabili, calore ———
+    // ——— collegamento con la demo 3D: stato della seduta ogni 150 ms, comandi in arrivo ———
+    let ultimoAnnuncio = 0;
+    function annuncia(adesso: number) {
+      if (adesso - ultimoAnnuncio < 150) return;
+      ultimoAnnuncio = adesso;
+      document.dispatchEvent(
+        new CustomEvent('back4:stato', {
+          detail: {
+            inCorso: inCorso && !inPausa,
+            correnti: correntiErogate().map((c) => ({
+              id: c.id,
+              nome: c.nome,
+              colore: c.colore,
+              tipo: c.tipo,
+              intensita: canali[c.id].intensita,
+              frequenza: frequenzeCanale(c.id, canali[c.id])[0],
+            })),
+          },
+        }),
+      );
+    }
+    document.addEventListener('back4:comando', (e) => {
+      const { azione } = (e as CustomEvent<{ azione: string }>).detail;
+      if (azione === 'avvio-rapido') {
+        if (!CORRENTI.some((c) => canali[c.id].attivo)) Object.assign(canali.cet, { attivo: true, intensita: 60, durata: 300 });
+        if (!inCorso || inPausa) avviaSeduta();
+        if ($('[data-vista="expert"]').hidden) mostra('expert');
+      } else if (azione === 'pausa' && inCorso) avviaSeduta();
+    });
+
     const correntiErogate = () => {
       if (!inCorso || inPausa) return [];
       const e = inErogazione(canali, trascorsi);
@@ -973,6 +1016,25 @@ const sagoma = [
         d.classList.toggle('dispositivo--grande');
       }
     }
+
+    // la scena 3D si carica solo quando la chiedi: il resto della pagina resta leggero
+    $('[data-avvia-3d]').addEventListener('click', async (e) => {
+      const bottone = e.currentTarget as HTMLButtonElement;
+      const scena = $('[data-scena-3d]');
+      bottone.disabled = true;
+      bottone.textContent = 'Carico la scena…';
+      try {
+        const { avvia3D } = await import('../lib/back4-3d');
+        scena.hidden = false;
+        avvia3D(scena);
+        bottone.hidden = true;
+        scena.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch (err) {
+        console.error(err);
+        bottone.disabled = false;
+        bottone.textContent = 'La vista 3D non è disponibile su questo dispositivo';
+      }
+    });
 
     mostra('home');
     aggiornaTutto();
@@ -2023,6 +2085,166 @@ const sagoma = [
     font-size: 1.4cqw;
     color: #6b7280;
     text-align: center;
+  }
+
+  /* ——— demo 3D ——— */
+  .vista3d {
+    margin-top: 24px;
+    padding: clamp(18px, 3vw, 28px);
+    border-radius: var(--raggio);
+    background: linear-gradient(135deg, var(--blu-900), #1b2c4a);
+    color: rgb(255 255 255 / 0.8);
+  }
+
+  .vista3d__testa {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 32px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .vista3d__testa h3 {
+    margin: 4px 0 6px;
+    font-size: 1.4rem;
+    color: var(--bianco);
+  }
+
+  .vista3d__testa p {
+    max-width: 62ch;
+    margin: 0;
+  }
+
+  .vista3d__testa .sopratitolo {
+    color: var(--accento);
+  }
+
+  .vista3d__scena {
+    position: relative;
+    margin-top: 20px;
+    aspect-ratio: 16 / 9;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #0b1220;
+    touch-action: none;
+  }
+
+  @media (max-width: 720px) {
+    .vista3d__scena {
+      aspect-ratio: 3 / 4;
+    }
+  }
+
+  .vista3d__scena :global(canvas) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+
+  .vista3d__scena :global(.hud3d) {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    font-size: 0.9rem;
+  }
+
+  .vista3d__scena :global(.hud3d__stato) {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgb(15 33 56 / 0.82);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .vista3d__scena :global(.hud3d__comandi) {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    pointer-events: auto;
+  }
+
+  .vista3d__scena :global(.hud3d__comandi button) {
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: rgb(15 33 56 / 0.85);
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .vista3d__scena :global(.hud3d__comandi button:first-child) {
+    background: var(--accento);
+    color: var(--blu-900);
+  }
+
+  .vista3d__scena :global(.hud3d__avviso) {
+    position: absolute;
+    top: 56px;
+    left: 50%;
+    max-width: 90%;
+    padding: 8px 14px;
+    border-radius: 12px;
+    background: #b42318;
+    color: #fff;
+    font-weight: 700;
+    text-align: center;
+    transform: translateX(-50%);
+  }
+
+  .vista3d__scena :global(.hud3d__aiuto) {
+    position: absolute;
+    left: 50%;
+    bottom: 64px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.9);
+    color: var(--blu-900);
+    font-weight: 600;
+    transform: translateX(-50%);
+    animation: aiuto 1.6s ease-in-out infinite alternate;
+  }
+
+  @keyframes aiuto {
+    to {
+      transform: translate(-50%, -6px);
+    }
+  }
+
+  @media (max-width: 720px) {
+    .vista3d__scena :global(.hud3d__comandi) {
+      left: 12px;
+      justify-content: stretch;
+    }
+
+    .vista3d__scena :global(.hud3d) {
+      font-size: 0.78rem;
+    }
+
+    .vista3d__scena :global(.hud3d__stato) {
+      right: 12px;
+      text-align: center;
+    }
+
+    .vista3d__scena :global(.hud3d__comandi button) {
+      flex: 1;
+      padding: 9px 6px;
+      font-size: 0.78rem;
+    }
+
+    .vista3d__scena :global(.hud3d__aiuto) {
+      bottom: 60px;
+      white-space: nowrap;
+    }
   }
 
   /* ——— pannelli sotto il dispositivo ——— */

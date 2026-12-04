@@ -17,10 +17,31 @@ const MODULI = {
   },
   dimostrazione: {
     titolo: 'Richiesta di dimostrazione',
-    campi: { prodotto: 'Apparecchiatura', struttura: 'Studio / struttura', dove: 'Dove', giorno: 'Giorno preferito', fascia: 'Orario', citta: 'Città' },
+    campi: { prodotto: 'Apparecchiatura', struttura: 'Studio / struttura', dove: 'Dove', giorno: 'Giorno preferito', fascia: 'Orario' },
     testo: 'messaggio',
   },
 } as const;
+
+/** Indirizzo dello studio e posizione (lat,lng dal telefono) per la dimostrazione */
+function luogo(campo: (nome: string, massimo?: number) => string) {
+  const via = campo('indirizzo', 160);
+  const citta = campo('citta', 80);
+  const cap = campo('cap', 5).replace(/\D/g, '');
+  const provincia = campo('provincia', 2).toUpperCase().replace(/[^A-Z]/g, '');
+  const indirizzo = [via, [cap, citta, provincia && `(${provincia})`].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  const posizione = campo('posizione', 40);
+  const coordinate = /^-?\d{1,2}\.\d+,-?\d{1,3}\.\d+$/.test(posizione) ? posizione : '';
+  return [
+    { etichetta: 'Indirizzo', valore: indirizzo },
+    { etichetta: 'Posizione', valore: coordinate },
+  ];
+}
+
+/** Link a Google Maps per indirizzo o posizione */
+export function linkMappa(d: { etichetta: string; valore: string }): string | undefined {
+  if (d.etichetta !== 'Indirizzo' && d.etichetta !== 'Posizione') return undefined;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.valore)}`;
+}
 
 const vai = (percorso: string) => new Response(null, { status: 303, headers: { Location: `${urlSito()}${percorso}` } });
 
@@ -61,9 +82,10 @@ export default async (req: Request, context?: Context) => {
     nome,
     email,
     telefono: campo('telefono', 40) || undefined,
-    dettagli: Object.entries(modulo.campi)
-      .map(([chiave, etichetta]) => ({ etichetta, valore: campo(chiave) }))
-      .filter((d) => d.valore),
+    dettagli: [
+      ...Object.entries(modulo.campi).map(([chiave, etichetta]) => ({ etichetta, valore: campo(chiave) })),
+      ...(tipo === 'dimostrazione' ? luogo(campo) : []),
+    ].filter((d) => d.valore),
     testo: testo || undefined,
     letto: false,
     archiviato: false,
@@ -75,7 +97,10 @@ export default async (req: Request, context?: Context) => {
       `<strong>Nome:</strong> ${escape(nome)}`,
       `<strong>Email:</strong> <a href="mailto:${escape(email)}">${escape(email)}</a>`,
       messaggio.telefono && `<strong>Telefono:</strong> <a href="tel:${escape(messaggio.telefono.replace(/[^\d+]/g, ''))}">${escape(messaggio.telefono)}</a>`,
-      ...messaggio.dettagli.map((d) => `<strong>${escape(d.etichetta)}:</strong> ${escape(d.valore)}`),
+      ...messaggio.dettagli.map((d) => {
+        const maps = linkMappa(d);
+        return `<strong>${escape(d.etichetta)}:</strong> ${escape(d.valore)}${maps ? ` · <a href="${escape(maps)}">Apri in Google Maps</a>` : ''}`;
+      }),
     ].filter(Boolean);
     await inviaEmail(
       { email: emailNegozio() },
