@@ -182,3 +182,25 @@ describe('accesso al pannello dei contenuti (/admin/)', () => {
     expect(await (await chiedi(valido)).json()).toEqual({ token: 'github_pat_prova' });
   });
 });
+
+describe('copia di sicurezza dal pannello', () => {
+  it('contiene i dati ma non password né segreti della verifica in due passaggi', async () => {
+    await api(registrazione('anna@example.com'));
+    const { creaGettone } = await import('../server/lib/accesso');
+    const r = await gestione(
+      new Request('https://x/api/gestione-ordini', {
+        method: 'POST',
+        body: JSON.stringify({ azione: 'copia-sicurezza' }),
+        headers: { authorization: `Bearer ${creaGettone('una-password-lunga')}`, 'cf-connecting-ip': '13.0.0.1' },
+      }),
+    );
+    const copia = await r.json();
+    expect(copia.clienti).toHaveLength(1);
+    expect(copia.clienti[0].email).toBe('anna@example.com');
+    expect(JSON.stringify(copia)).not.toContain('passwordHash');
+    expect(JSON.stringify(copia)).not.toMatch(/scrypt\$/);
+    // senza accesso al pannello niente copia
+    const senza = await gestione(new Request('https://x/api/gestione-ordini', { method: 'POST', body: JSON.stringify({ azione: 'copia-sicurezza' }) }));
+    expect(senza.status).toBe(401);
+  });
+});

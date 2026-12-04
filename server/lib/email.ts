@@ -111,7 +111,7 @@ ${sito.telefono ? `Tel. ${escape(sito.telefono)} · ` : ''}${escape(sito.email)}
 </td></tr></table></td></tr></table></body></html>`;
 }
 
-const pulsante = (testo: string, link: string) =>
+export const pulsante = (testo: string, link: string) =>
   `<p style="margin:24px 0"><a href="${escape(link)}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#e0a030;color:#0f2138;font-weight:bold;text-decoration:none">${escape(testo)}</a></p>`;
 
 const indirizzo = (i: Ordine['spedizione']) =>

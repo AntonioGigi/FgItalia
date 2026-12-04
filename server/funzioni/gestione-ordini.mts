@@ -294,6 +294,28 @@ export default async (req: Request, context?: Context) => {
       return json({ richiesta, emailInviata });
     }
 
+    // ——— copia di sicurezza di tutti i dati, da scaricare ———
+
+    case 'copia-sicurezza': {
+      const [ordini, clienti, preventivi, assistenza, messaggi] = await Promise.all([
+        elencoOrdini(),
+        elencoClienti(),
+        elencoPreventivi(),
+        elencoRichieste(),
+        elencoMessaggi(),
+      ]);
+      return json({
+        creata: new Date().toISOString(),
+        sito: 'FGItalia',
+        // niente password né segreti della verifica in due passaggi: non servono per ripristinare i dati
+        clienti: clienti.map(({ passwordHash: _p, dueFattori, ...c }) => ({ ...c, dueFattoriAttiva: !!dueFattori?.attivo })),
+        ordini,
+        preventivi,
+        assistenza,
+        messaggi,
+      });
+    }
+
     // ——— messaggi dai moduli del sito ———
 
     case 'messaggi-elenco':

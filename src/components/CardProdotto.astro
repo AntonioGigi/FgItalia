@@ -25,6 +25,12 @@ const marca = prodotto.data.marca ? await getEntry(prodotto.data.marca) : undefi
   data-categoria={categoria?.id}
   data-marca={marca?.id ?? ''}
   data-offerta={sconto ? 'si' : undefined}
+  data-prezzo={sconto?.prezzo ?? prodotto.data.prezzo ?? ''}
+  data-titolo={titolo}
+  data-immagine={immagini[0] ?? ''}
+  data-disponibilita={disponibilita}
+  data-sottocategoria={sottocategoria ?? ''}
+  data-evidenza={prodotto.data.in_evidenza ? 'si' : undefined}
   data-testo={`${titolo} ${marca?.data.nome ?? ''} ${prodotto.data.codice ?? ''} ${sottocategoria ?? ''} ${categoria?.data.titolo ?? ''} ${descrizione_breve}`.toLowerCase()}
 >
   <div class="card-prodotto__foto">

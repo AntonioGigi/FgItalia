@@ -8,6 +8,7 @@ import SimulatoreBack4 from '../../components/SimulatoreBack4.astro';
 import { prodottiPubblicati, type Prodotto } from '../../lib/catalogo';
 import { sito, soloCifre, linkWhatsApp, prezzo, statiDisponibilita, formatoData } from '../../lib/sito';
 import { scontoPer } from '../../lib/promozioni';
+import { consigliatiPer } from '../../lib/consigliati';
 
 export async function getStaticPaths() {
   const prodotti = await prodottiPubblicati();
@@ -30,6 +31,9 @@ const haDescrizione = prodotto.body?.trim().length;
 const categoria = await getEntry(prodotto.data.categoria);
 const marca = prodotto.data.marca ? await getEntry(prodotto.data.marca) : undefined;
 const { Content } = await render(prodotto);
+
+const consigliati = consigliatiPer(prodotto, tutti);
+const apparecchiatura = prodotto.data.categoria.id === 'apparecchiature';
 
 const correlati = tutti
   .filter((p) => p.id !== prodotto.id && p.data.categoria.id === prodotto.data.categoria.id)
@@ -179,6 +183,13 @@ const datiStrutturati = {
                 </a>
               )
             }
+            {
+              apparecchiatura && (
+                <button class="pulsante pulsante--scuro" type="button" data-apri-demo>
+                  <Icona nome="calendario" /> Prenota una dimostrazione
+                </button>
+              )
+            }
             <a class="pulsante pulsante--contorno" href={linkPreventivo}>Richiedi informazioni</a>
             {
               !whatsapp && sito.telefono && (
@@ -224,6 +235,95 @@ const datiStrutturati = {
   </section>
 
   {prodotto.data.simulatore === 'back4' && <SimulatoreBack4 />}
+
+  {
+    consigliati.length > 0 && (
+      <section class="sezione abbinare">
+        <div class="contenitore">
+          <span class="sopratitolo">Da abbinare</span>
+          <h2>{apparecchiatura ? 'Consumabili e accessori per questo dispositivo' : 'Spesso acquistati insieme'}</h2>
+          <div class="griglia griglia--prodotti abbinare__griglia">
+            {consigliati.map((p) => (
+              <CardProdotto prodotto={p} />
+            ))}
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  {
+    apparecchiatura && (
+      <dialog class="demo" aria-labelledby="demo-titolo" data-demo>
+        <form method="POST" action="/api/messaggio" class="demo__modulo">
+          <input type="hidden" name="form-name" value="dimostrazione" />
+          <input type="hidden" name="prodotto" value={nomeCompleto} />
+          <p hidden>
+            <label>Non compilare questo campo: <input name="sito-web" tabindex="-1" autocomplete="off" /></label>
+          </p>
+          <div class="demo__testa">
+            <div>
+              <h2 id="demo-titolo">Prenota una dimostrazione</h2>
+              <p>
+                Prova <strong>{titolo}</strong> prima di acquistarlo: veniamo nel tuo studio o lo provi da noi ad Acireale. Ti richiamiamo per fissare
+                giorno e ora.
+              </p>
+            </div>
+            <button type="button" class="demo__chiudi" data-chiudi-demo aria-label="Chiudi">×</button>
+          </div>
+          <fieldset class="demo__dove">
+            <legend>Dove preferisci?</legend>
+            <label><input type="radio" name="dove" value="Nel mio studio" checked /> Nel mio studio</label>
+            <label><input type="radio" name="dove" value="Nella sede FGItalia (Acireale)" /> Nella vostra sede</label>
+          </fieldset>
+          <div class="demo__griglia">
+            <label><span>Nome e cognome *</span><input name="nome" required autocomplete="name" /></label>
+            <label><span>Studio / struttura</span><input name="struttura" autocomplete="organization" /></label>
+            <label><span>Email *</span><input type="email" name="email" required autocomplete="email" /></label>
+            <label><span>Telefono</span><input type="tel" name="telefono" autocomplete="tel" /></label>
+            <label><span>Città</span><input name="citta" autocomplete="address-level2" /></label>
+            <label><span>Giorno preferito</span><input type="date" name="giorno" data-giorno /></label>
+            <label>
+              <span>Orario</span>
+              <select name="fascia">
+                <option>Indifferente</option>
+                <option>Mattina</option>
+                <option>Pomeriggio</option>
+              </select>
+            </label>
+            <label class="demo__intero"><span>Note</span><textarea name="messaggio" rows="2" placeholder="Es. trattamenti che fai più spesso, domande…"></textarea></label>
+            <label class="demo__privacy demo__intero">
+              <input type="checkbox" name="privacy" required />
+              <span>Ho letto l’<a href="/privacy/" target="_blank">informativa privacy</a>. *</span>
+            </label>
+          </div>
+          <button class="pulsante pulsante--primario demo__invia" type="submit">Invia la richiesta</button>
+        </form>
+      </dialog>
+    )
+  }
+
+  <div class="barra-mobile" data-barra-mobile hidden>
+    <div class="barra-mobile__info">
+      <strong>{titolo}</strong>
+      <span>{prezzoTesto ? `${prezzoTesto} + IVA` : 'Prezzo su richiesta'}</span>
+    </div>
+    {
+      acquistabileOnline ? (
+        <button class="pulsante pulsante--primario" type="button" data-aggiungi-rapido={prodotto.id}>
+          <Icona nome="carrello" dimensione={18} /> Aggiungi
+        </button>
+      ) : apparecchiatura ? (
+        <button class="pulsante pulsante--primario" type="button" data-apri-demo>
+          Prova gratis
+        </button>
+      ) : (
+        <a class="pulsante pulsante--primario" href={linkPreventivo}>
+          Chiedi info
+        </a>
+      )
+    }
+  </div>
 
   {
     (haDescrizione || specifiche.length > 0) && (
@@ -294,6 +394,39 @@ const datiStrutturati = {
     });
   });
 
+  // ——— prenota una dimostrazione ———
+  const demo = document.querySelector<HTMLDialogElement>('[data-demo]');
+  if (demo) {
+    const giorno = demo.querySelector<HTMLInputElement>('[data-giorno]');
+    if (giorno) giorno.min = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    document.querySelectorAll('[data-apri-demo]').forEach((b) => b.addEventListener('click', () => demo.showModal()));
+    demo.querySelector('[data-chiudi-demo]')?.addEventListener('click', () => demo.close());
+    // clic fuori dal riquadro: chiude
+    demo.addEventListener('click', (e) => e.target === demo && demo.close());
+  }
+
+  // ——— barra fissa su telefono: compare quando i pulsanti principali escono dallo schermo ———
+  const barra = document.querySelector<HTMLElement>('[data-barra-mobile]');
+  const azioni = document.querySelector('.scheda__prezzo');
+  if (barra && azioni && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([voce]) => {
+      const mostra = !voce.isIntersecting && voce.boundingClientRect.top < 0;
+      barra.hidden = !mostra;
+      document.documentElement.classList.toggle('con-barra-mobile', mostra);
+    }).observe(azioni);
+    barra.querySelector<HTMLElement>('[data-aggiungi-rapido]')?.addEventListener('click', (e) => {
+      const bottone = e.currentTarget as HTMLButtonElement;
+      const originale = bottone.innerHTML;
+      aggiungi(bottone.dataset.aggiungiRapido!, 1);
+      bottone.textContent = '✓ Aggiunto';
+      bottone.disabled = true;
+      setTimeout(() => {
+        bottone.innerHTML = originale;
+        bottone.disabled = false;
+      }, 1800);
+    });
+  }
+
   document.querySelectorAll<HTMLElement>('[data-galleria]').forEach((galleria) => {
     const principale = galleria.querySelector<HTMLImageElement>('[data-principale]');
     const miniature = galleria.querySelectorAll<HTMLButtonElement>('[data-miniatura]');
@@ -339,6 +472,11 @@ const datiStrutturati = {
     grid-template-columns: 1.05fr 1fr;
     gap: clamp(32px, 5vw, 64px);
     align-items: start;
+  }
+
+  /* destinazione del passaggio animato dalla card del catalogo */
+  .galleria__principale img {
+    view-transition-name: foto-prodotto;
   }
 
   .galleria__principale {
@@ -672,6 +810,200 @@ const datiStrutturati = {
     .scheda__griglia,
     .dettagli__griglia {
       grid-template-columns: 1fr;
+    }
+  }
+
+  /* ——— da abbinare ——— */
+  .abbinare {
+    padding-top: clamp(32px, 5vw, 56px);
+  }
+
+  .abbinare h2 {
+    margin: 6px 0 24px;
+  }
+
+  /* ——— prenota una dimostrazione ——— */
+  .demo {
+    width: min(640px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    padding: 0;
+    border: 0;
+    border-radius: var(--raggio);
+    box-shadow: var(--ombra-forte);
+  }
+
+  .demo::backdrop {
+    background: rgb(8 22 63 / 0.55);
+    backdrop-filter: blur(3px);
+  }
+
+  .demo__modulo {
+    display: grid;
+    gap: 16px;
+    padding: clamp(20px, 4vw, 32px);
+  }
+
+  .demo__testa {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+  }
+
+  .demo__testa h2 {
+    margin: 0 0 6px;
+    font-size: 1.4rem;
+  }
+
+  .demo__testa p {
+    margin: 0;
+    color: var(--grigio-700);
+  }
+
+  .demo__chiudi {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--grigio-100);
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .demo__dove {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .demo__dove legend {
+    margin-bottom: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--grigio-700);
+  }
+
+  .demo__dove label {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    padding: 10px 16px;
+    border: 1px solid var(--grigio-300);
+    border-radius: 999px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .demo__dove label:has(input:checked) {
+    border-color: var(--blu-900);
+    background: var(--blu-50);
+  }
+
+  .demo__griglia {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .demo__griglia label > span {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--grigio-700);
+  }
+
+  .demo__griglia input:not([type='checkbox']),
+  .demo__griglia select,
+  .demo__griglia textarea {
+    width: 100%;
+    padding: 11px 13px;
+    border: 1px solid var(--grigio-300);
+    border-radius: 12px;
+    background: var(--bianco);
+    font: inherit;
+  }
+
+  .demo__intero {
+    grid-column: 1 / -1;
+  }
+
+  .demo__privacy {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    font-size: 0.9rem;
+  }
+
+  .demo__privacy span {
+    font-weight: 400 !important;
+  }
+
+  .demo__invia {
+    justify-self: start;
+  }
+
+  /* ——— barra fissa su telefono ——— */
+  .barra-mobile {
+    display: none;
+  }
+
+  @media (max-width: 760px) {
+    .demo__griglia {
+      grid-template-columns: 1fr;
+    }
+
+    .barra-mobile:not([hidden]) {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 40;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+      background: rgb(255 255 255 / 0.96);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 -6px 24px rgb(8 22 63 / 0.12);
+      animation: sale 0.25s ease;
+    }
+
+    .barra-mobile__info {
+      flex: 1;
+      min-width: 0;
+      display: grid;
+      line-height: 1.25;
+    }
+
+    .barra-mobile__info strong {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      font-size: 0.92rem;
+    }
+
+    .barra-mobile__info span {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--blu-700);
+    }
+
+    .barra-mobile .pulsante {
+      flex-shrink: 0;
+      padding: 11px 18px;
+    }
+
+    :global(.con-barra-mobile .whatsapp-fisso) {
+      bottom: 84px !important;
+    }
+  }
+
+  @keyframes sale {
+    from {
+      transform: translateY(100%);
     }
   }
 </style>

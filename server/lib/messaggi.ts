@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 /** Messaggi arrivati dai moduli del sito (richiesta preventivo, iscrizione ai corsi) */
 export interface Messaggio {
   id: string;
-  tipo: 'preventivo' | 'corsi';
+  tipo: 'preventivo' | 'corsi' | 'dimostrazione';
   ricevuto: string;
   nome: string;
   email: string;
