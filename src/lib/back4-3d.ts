@@ -6,6 +6,7 @@
  * Il manichino è disegnato con forme semplici: si potrà sostituire con un modello realistico (.glb).
  */
 import * as THREE from 'three';
+import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
 
 interface CorrenteInErogazione {
   id: string;
@@ -26,7 +27,10 @@ const PANTALONCINI = 0x1b3557;
 const LETTINO = 0x24466f;
 const MASSIMO_PUNTI = 160;
 
-export function avvia3D(contenitore: HTMLElement) {
+/** Larghezza in pixel con cui lo schermo vero del simulatore viene "montato" sulla macchina 3D */
+const SCHERMO_PX = { larghezza: 900, altezza: 600 };
+
+export function avvia3D(contenitore: HTMLElement, schermo?: HTMLElement) {
   // ——— motore ———
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -34,6 +38,22 @@ export function avvia3D(contenitore: HTMLElement) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   contenitore.append(renderer.domElement);
+
+  // lo schermo interattivo della BACK4 (HTML vero) sta sopra la scena, posizionato in 3D sul display della macchina
+  const css = new CSS3DRenderer();
+  css.domElement.className = 'scena3d__html';
+  contenitore.append(css.domElement);
+  // sicurezza in più per i browser senza "overflow: clip": se qualcosa fa scorrere i livelli, li riporto a zero
+  for (const el of [contenitore, css.domElement])
+    el.addEventListener('scroll', () => {
+      el.scrollTop = 0;
+      el.scrollLeft = 0;
+    }, true);
+  const scenaHtml = new THREE.Scene();
+  // lo schermo HTML si calcola in una scena 1000 volte più grande: con scale minuscole il browser
+  // sbaglia (per arrotondamento) il punto toccato col dito sugli elementi trasformati in 3D
+  const K = 1000;
+  const cameraHtml = new THREE.PerspectiveCamera();
 
   const scena = new THREE.Scene();
   scena.background = new THREE.Color(0xe9edf2);
@@ -48,9 +68,11 @@ export function avvia3D(contenitore: HTMLElement) {
     altoVerticale: { pos: new THREE.Vector3(-0.08, 3.05, 0.02), guarda: new THREE.Vector3(-0.08, 0.78, 0), su: new THREE.Vector3(-1, 0, 0) },
     latoVerticale: { pos: new THREE.Vector3(-2.3, 2.1, 1.2), guarda: new THREE.Vector3(-0.3, 0.8, 0), su: new THREE.Vector3(0, 1, 0) },
   };
-  let vista: 'alto' | 'lato' = 'alto';
+  let vista: 'alto' | 'lato' | 'macchina' = 'alto';
   let verticale = false;
-  const inquadratura = () => VISTE[verticale ? (`${vista}Verticale` as const) : vista];
+  // vista "macchina": davanti al display, calcolata dalla posizione del pannello (più vicina su telefono)
+  const vistaMacchina = { pos: new THREE.Vector3(), guarda: new THREE.Vector3(), su: new THREE.Vector3(0, 1, 0) };
+  const inquadratura = () => (vista === 'macchina' ? vistaMacchina : VISTE[verticale ? (`${vista}Verticale` as const) : vista]);
   const guardaAttuale = VISTE.alto.guarda.clone();
   camera.position.copy(VISTE.alto.pos);
   camera.lookAt(guardaAttuale);
@@ -152,6 +174,87 @@ export function avvia3D(contenitore: HTMLElement) {
   );
   scena.add(cavoPiastra);
 
+  // ——— la BACK4 sul carrello, accanto al lettino dalla parte del terapista ———
+  const macchina = new THREE.Group();
+  macchina.position.set(-1.05, 0, 0.78);
+  macchina.rotation.y = 0.35;
+  scena.add(macchina);
+  const alluminio = new THREE.MeshStandardMaterial({ color: 0xd3d7dc, metalness: 0.55, roughness: 0.35 });
+  const bianco = new THREE.MeshStandardMaterial({ color: 0xeef0f2, roughness: 0.4 });
+  const scuro = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.6 });
+  // carrello: base con ruote, colonna, ripiano
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.45), scuro);
+  base.position.y = 0.06;
+  const colonna = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.7, 20), alluminio);
+  colonna.position.y = 0.43;
+  const ripiano = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.03, 0.46), scuro);
+  ripiano.position.y = 0.79;
+  macchina.add(base, colonna, ripiano);
+  for (const x of [-0.21, 0.21])
+    for (const z of [-0.18, 0.18]) {
+      const ruota = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.025, 16), scuro);
+      ruota.rotation.z = Math.PI / 2;
+      ruota.position.set(x, 0.03, z);
+      macchina.add(ruota);
+    }
+  // corpo della BACK4: base bianca e coperchio in alluminio inclinato con il display
+  const scocca = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.13, 0.42), bianco);
+  scocca.position.y = 0.87;
+  macchina.add(scocca);
+  const pannello = new THREE.Group();
+  pannello.position.set(0, 0.95, 0.02);
+  pannello.rotation.x = -0.62; // inclinato verso il terapista
+  macchina.add(pannello);
+  const LARGHEZZA_PANNELLO = 0.44;
+  const ALTEZZA_PANNELLO = LARGHEZZA_PANNELLO * (540 / 750);
+  const coperchio = new THREE.Mesh(new THREE.BoxGeometry(LARGHEZZA_PANNELLO + 0.02, 0.025, ALTEZZA_PANNELLO + 0.02), alluminio);
+  coperchio.rotation.x = Math.PI / 2;
+  coperchio.position.z = -0.014;
+  pannello.add(coperchio);
+  // la foto vera del frontale (logo BACK4, cornice del display)
+  const fotoFrontale = new THREE.TextureLoader().load('/uploads/prodotti/back4-schermo.webp');
+  fotoFrontale.colorSpace = THREE.SRGBColorSpace;
+  const frontale = new THREE.Mesh(new THREE.PlaneGeometry(LARGHEZZA_PANNELLO, ALTEZZA_PANNELLO), new THREE.MeshStandardMaterial({ map: fotoFrontale, roughness: 0.5 }));
+  frontale.position.z = 0.0002;
+  pannello.add(frontale);
+  macchina.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+
+  // il display nella foto va dal 20,27% al 80% in larghezza e dal 31,1% al 86,3% in altezza
+  const display = { larghezza: LARGHEZZA_PANNELLO * 0.5973, altezza: ALTEZZA_PANNELLO * 0.552 };
+  const centroDisplay = new THREE.Vector3(LARGHEZZA_PANNELLO * (0.2027 + 0.5973 / 2 - 0.5), ALTEZZA_PANNELLO * (0.5 - (0.311 + 0.552 / 2)), 0.001);
+  let schermoHtml: CSS3DObject | undefined;
+  let segnaposto: HTMLElement | undefined;
+  if (schermo) {
+    segnaposto = document.createElement('div');
+    segnaposto.className = 'schermo-segnaposto';
+    segnaposto.textContent = 'Lo schermo è nella vista 3D qui sotto';
+    schermo.before(segnaposto);
+    const telaio = document.createElement('div');
+    telaio.className = 'schermo-3d';
+    telaio.style.width = `${SCHERMO_PX.larghezza}px`;
+    telaio.style.height = `${SCHERMO_PX.altezza}px`;
+    telaio.append(schermo);
+    schermoHtml = new CSS3DObject(telaio);
+    schermoHtml.scale.setScalar((display.larghezza * K) / SCHERMO_PX.larghezza);
+    scenaHtml.add(schermoHtml);
+  }
+  // posizione nel mondo del display: serve allo schermo HTML e all'inquadratura "macchina"
+  function aggiornaDisplay() {
+    scena.updateMatrixWorld();
+    const centro = pannello.localToWorld(centroDisplay.clone());
+    const q = pannello.getWorldQuaternion(new THREE.Quaternion());
+    const normale = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+    if (schermoHtml) {
+      schermoHtml.position.copy(centro).multiplyScalar(K);
+      schermoHtml.quaternion.copy(q);
+    }
+    vistaMacchina.guarda.copy(centro);
+    // distanza per far stare il display nella larghezza (telefono in verticale) o nell'altezza (orizzontale)
+    vistaMacchina.pos.copy(centro).addScaledVector(normale, verticale ? 0.41 : 0.36);
+    vistaMacchina.su.set(0, 1, 0);
+  }
+  aggiornaDisplay();
+
   // ——— manipolo TX ———
   const tx = new THREE.Group();
   const materialeTx = new THREE.MeshStandardMaterial({ color: 0x2e3440, roughness: 0.35, metalness: 0.2 });
@@ -219,8 +322,10 @@ export function avvia3D(contenitore: HTMLElement) {
     <div class="hud3d__stato" data-hud-stato></div>
     <div class="hud3d__comandi">
       <button type="button" data-hud-avvia>▶ Avvia la seduta</button>
+      <button type="button" data-hud-macchina>🖥 Usa lo schermo</button>
       <button type="button" data-hud-vista>Vista di lato</button>
       <button type="button" data-hud-pulisci>Azzera calore</button>
+      <button type="button" data-hud-intero aria-label="Schermo intero">⤢</button>
     </div>
     <div class="hud3d__avviso" data-hud-avviso hidden>⚠ Muovi il manipolo: fermo nello stesso punto concentra troppo calore</div>
     <div class="hud3d__aiuto" data-hud-aiuto>Trascina il manipolo sulla schiena</div>`;
@@ -233,9 +338,21 @@ export function avvia3D(contenitore: HTMLElement) {
   $('[data-hud-avvia]').addEventListener('click', () =>
     document.dispatchEvent(new CustomEvent('back4:comando', { detail: { azione: stato.inCorso ? 'pausa' : 'avvio-rapido' } })),
   );
-  $('[data-hud-vista]').addEventListener('click', () => {
-    vista = vista === 'alto' ? 'lato' : 'alto';
-    $('[data-hud-vista]').textContent = vista === 'alto' ? 'Vista di lato' : 'Vista dall’alto';
+  function scegliVista(nuova: typeof vista) {
+    vista = nuova;
+    $('[data-hud-vista]').textContent = vista === 'lato' ? 'Vista dall’alto' : 'Vista di lato';
+    $('[data-hud-macchina]').textContent = vista === 'macchina' ? '↩ Torna al paziente' : '🖥 Usa lo schermo';
+    contenitore.classList.toggle('scena3d--macchina', vista === 'macchina');
+  }
+  $('[data-hud-vista]').addEventListener('click', () => scegliVista(vista === 'lato' ? 'alto' : 'lato'));
+  $('[data-hud-macchina]').addEventListener('click', () => scegliVista(vista === 'macchina' ? 'alto' : 'macchina'));
+  $('[data-hud-intero]').addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await contenitore.requestFullscreen();
+    } catch {
+      contenitore.classList.toggle('scena3d--grande');
+    }
   });
   $('[data-hud-pulisci]').addEventListener('click', () => (punti.length = 0));
 
@@ -269,13 +386,14 @@ export function avvia3D(contenitore: HTMLElement) {
     }
   }
   canvas.addEventListener('pointerdown', (e) => {
+    if (vista === 'macchina') return;
     trascinando = true;
     canvas.setPointerCapture(e.pointerId);
     aggiornaPuntatore(e);
   });
   canvas.addEventListener('pointermove', (e) => {
     // col mouse il manipolo segue anche senza tenere premuto; col dito solo trascinando
-    if (trascinando || e.pointerType === 'mouse') aggiornaPuntatore(e);
+    if (vista !== 'macchina' && (trascinando || e.pointerType === 'mouse')) aggiornaPuntatore(e);
   });
   const lascia = () => (trascinando = false);
   canvas.addEventListener('pointerup', lascia);
@@ -285,10 +403,12 @@ export function avvia3D(contenitore: HTMLElement) {
   function dimensiona() {
     const { width, height } = contenitore.getBoundingClientRect();
     renderer.setSize(width, height, false);
+    css.setSize(width, height);
     camera.aspect = width / height;
     verticale = width / height < 1;
     camera.fov = verticale ? 50 : 38;
     camera.updateProjectionMatrix();
+    aggiornaDisplay();
   }
   const osservaDimensioni = new ResizeObserver(dimensiona);
   osservaDimensioni.observe(contenitore);
@@ -400,6 +520,14 @@ export function avvia3D(contenitore: HTMLElement) {
     $('[data-hud-avvia]').textContent = stato.inCorso ? '❚❚ Pausa' : '▶ Avvia la seduta';
 
     renderer.render(scena, camera);
+    cameraHtml.fov = camera.fov;
+    cameraHtml.aspect = camera.aspect;
+    cameraHtml.near = camera.near * K;
+    cameraHtml.far = camera.far * K;
+    cameraHtml.updateProjectionMatrix();
+    cameraHtml.position.copy(camera.position).multiplyScalar(K);
+    cameraHtml.quaternion.copy(camera.quaternion);
+    css.render(scenaHtml, cameraHtml);
     requestAnimationFrame(ciclo);
   }
   requestAnimationFrame(ciclo);
@@ -410,6 +538,10 @@ export function avvia3D(contenitore: HTMLElement) {
       osservaDimensioni.disconnect();
       osservaVisibile.disconnect();
       renderer.dispose();
+      // lo schermo torna al suo posto nella foto del dispositivo
+      if (schermo && segnaposto) {
+        segnaposto.replaceWith(schermo);
+      }
       contenitore.replaceChildren();
     },
   };

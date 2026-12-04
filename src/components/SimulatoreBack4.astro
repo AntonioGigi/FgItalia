@@ -1026,7 +1026,7 @@ const sagoma = [
       try {
         const { avvia3D } = await import('../lib/back4-3d');
         scena.hidden = false;
-        avvia3D(scena);
+        avvia3D(scena, $<HTMLElement>('[data-schermo]'));
         bottone.hidden = true;
         scena.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } catch (err) {
@@ -2126,13 +2126,86 @@ const sagoma = [
     border-radius: 16px;
     overflow: hidden;
     background: #0b1220;
+    overflow: clip;
     touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
   }
 
   @media (max-width: 720px) {
     .vista3d__scena {
       aspect-ratio: 3 / 4;
     }
+  }
+
+  /* schermo vero del simulatore montato sulla macchina 3D: occupa tutto il suo telaio */
+  .vista3d__scena :global(.scena3d__html) {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    /* "clip" e non "hidden": il browser non deve far scorrere il livello quando un pulsante prende il focus */
+    overflow: clip !important;
+  }
+
+  .vista3d__scena :global(.scena3d__html > div) {
+    overflow: clip !important;
+  }
+
+  .vista3d__scena :global(.schermo-3d) {
+    pointer-events: auto;
+  }
+
+  :global(.schermo-3d) [data-schermo] {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    border-radius: 10px;
+  }
+
+  /* nella foto del dispositivo, al posto dello schermo spostato in 3D */
+  :global(.schermo-segnaposto) {
+    position: absolute;
+    left: 20.27%;
+    top: 31.1%;
+    width: 59.73%;
+    height: 55.2%;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    border-radius: 6px;
+    background: #10131a;
+    color: #cbd5e1;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  @media (max-width: 720px) {
+    :global(.schermo-segnaposto) {
+      position: static;
+      width: 100%;
+      min-height: 160px;
+    }
+  }
+
+  .vista3d__scena:fullscreen,
+  .vista3d__scena:global(.scena3d--grande) {
+    aspect-ratio: auto;
+    border-radius: 0;
+  }
+
+  .vista3d__scena:global(.scena3d--grande) {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    margin: 0;
+  }
+
+  .vista3d__scena:global(.scena3d--macchina) :global(.hud3d__aiuto),
+  .vista3d__scena:global(.scena3d--macchina) :global(.hud3d__avviso) {
+    display: none;
   }
 
   .vista3d__scena :global(canvas) {
