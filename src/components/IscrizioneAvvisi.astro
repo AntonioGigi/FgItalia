@@ -47,7 +47,9 @@ const {
         const dati = await risposta.json().catch(() => ({}));
         if (!risposta.ok) throw new Error(dati.errore);
         modulo.reset();
-        esito.textContent = 'Fatto! Ti avviseremo dei prossimi corsi e delle offerte.';
+        esito.textContent = dati.conferma
+          ? 'Quasi fatto! Ti abbiamo mandato un’email: clicca il link per confermare l’iscrizione (controlla anche lo spam).'
+          : 'Fatto! Ti avviseremo dei prossimi corsi e delle offerte.';
         esito.dataset.tipo = 'ok';
       } catch (err) {
         esito.textContent = (err as Error).message || 'Iscrizione non riuscita, riprova più tardi.';

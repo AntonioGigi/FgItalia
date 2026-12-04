@@ -255,10 +255,34 @@ describe('iscrizione agli avvisi', () => {
     return new Request('https://x/api/iscrizione', { method: 'POST', body: f });
   };
 
-  it('aggiunge il contatto alla lista Brevo', async () => {
-    const r = await iscrizione(modulo({ email: ' Anna@Example.com ', nome: 'Anna', privacy: 'on' }));
-    expect(r.status).toBe(200);
-    expect(emailInviate[0]).toMatchObject({ percorso: '/contacts', corpo: { email: 'anna@example.com', listIds: [3] } });
+  it('doppia conferma: prima l’email con il link, poi il contatto entra nella lista Brevo', async () => {
+    process.env.SESSION_SECRET = 'segreto-di-prova-per-le-iscrizioni';
+    try {
+      const r = await iscrizione(modulo({ email: ' Anna@Example.com ', nome: 'Anna', privacy: 'on' }));
+      expect(await r.json()).toEqual({ ok: true, conferma: true });
+      expect(emailInviate.map((e) => e.percorso)).toEqual(['/smtp/email']);
+      const link = String(emailInviate[0].corpo.htmlContent).match(/href="([^"]*api\/iscrizione\?t=[^"]+)"/)![1].replace(/&amp;/g, '&');
+
+      // un link manomesso non iscrive nessuno
+      const falso = await iscrizione(new Request(link.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A'))));
+      expect(falso.headers.get('location')).toContain('esito=scaduto');
+      expect(emailInviate.filter((e) => e.percorso === '/contacts')).toHaveLength(0);
+
+      const conferma = await iscrizione(new Request(link));
+      expect(conferma.status).toBe(303);
+      expect(conferma.headers.get('location')).toMatch(/\/iscrizione-confermata\/$/);
+      expect(emailInviate.find((e) => e.percorso === '/contacts')).toMatchObject({ corpo: { email: 'anna@example.com', listIds: [3] } });
+    } finally {
+      delete process.env.SESSION_SECRET;
+    }
+  });
+
+  it('il link di conferma scade dopo 7 giorni', async () => {
+    const { creaGettoneIscrizione, leggiGettoneIscrizione } = await import('../server/funzioni/iscrizione.mts');
+    const g = creaGettoneIscrizione('anna@example.com', 'Anna', 'chiave', 0);
+    expect(leggiGettoneIscrizione(g, 'chiave', 6 * 86_400_000)).toEqual({ email: 'anna@example.com', nome: 'Anna' });
+    expect(leggiGettoneIscrizione(g, 'chiave', 8 * 86_400_000)).toBeNull();
+    expect(leggiGettoneIscrizione(g, 'altra-chiave', 0)).toBeNull();
   });
 
   it('richiede consenso ed email valida, ignora i bot', async () => {

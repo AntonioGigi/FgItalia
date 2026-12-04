@@ -15,6 +15,11 @@ const MODULI = {
     campi: { corso: 'Corso', professione: 'Professione' },
     testo: undefined,
   },
+  dimostrazione: {
+    titolo: 'Richiesta di dimostrazione',
+    campi: { prodotto: 'Apparecchiatura', struttura: 'Studio / struttura', dove: 'Dove', giorno: 'Giorno preferito', fascia: 'Orario', citta: 'Città' },
+    testo: 'messaggio',
+  },
 } as const;
 
 const vai = (percorso: string) => new Response(null, { status: 303, headers: { Location: `${urlSito()}${percorso}` } });
@@ -32,7 +37,7 @@ export default async (req: Request, context?: Context) => {
   const tipo = String(dati.get('form-name') ?? '') as keyof typeof MODULI;
   const modulo = MODULI[tipo];
   if (!modulo) return vai('/contatti/');
-  const ritorno = tipo === 'corsi' ? '/corsi/#iscrizione' : '/contatti/#preventivo';
+  const ritorno = tipo === 'corsi' ? '/corsi/#iscrizione' : tipo === 'dimostrazione' ? '/prodotti/' : '/contatti/#preventivo';
 
   // campo nascosto anti-spam: le persone non lo vedono, i robot sì
   if (dati.get('sito-web')) return vai('/grazie/');
@@ -45,7 +50,9 @@ export default async (req: Request, context?: Context) => {
   const email = campo('email', 200).toLowerCase();
   const nome = campo('nome', 120);
   const testo = modulo.testo ? campo(modulo.testo, 5000) : '';
-  if (!nome || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || (modulo.testo && !testo) || dati.get('privacy') !== 'on') return vai(ritorno);
+  // nella richiesta di dimostrazione il messaggio è facoltativo
+  const testoObbligatorio = modulo.testo && tipo !== 'dimostrazione';
+  if (!nome || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || (testoObbligatorio && !testo) || dati.get('privacy') !== 'on') return vai(ritorno);
 
   const messaggio: Messaggio = {
     id: nuovoIdMessaggio(),
@@ -87,7 +94,7 @@ export default async (req: Request, context?: Context) => {
     // il messaggio è comunque salvato nel pannello
     console.error('Email di avviso del messaggio non inviata', e);
   }
-  return vai('/grazie/');
+  return vai(tipo === 'dimostrazione' ? '/grazie/?dimostrazione=1' : '/grazie/');
 };
 
 export const config: Config = { path: '/api/messaggio' };

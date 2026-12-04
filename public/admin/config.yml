@@ -124,6 +124,16 @@ collections:
         min: 0
         required: false
         hint: Per le apparecchiature. Il cliente riceve un promemoria prima della scadenza. Vuoto = 12 mesi per le apparecchiature; 0 = nessuna manutenzione.
+      - label: Da abbinare (consumabili e accessori)
+        name: consigliati
+        widget: relation
+        collection: prodotti
+        value_field: '{{slug}}'
+        search_fields: [titolo, codice]
+        display_fields: [titolo]
+        multiple: true
+        required: false
+        hint: 'Compaiono nella scheda sotto "Da abbinare". Se lo lasci vuoto il sito sceglie da solo (es. creme conduttrici per la tecar, elettrodi per l’elettroterapia).'
       - label: Simulatore interattivo
         name: simulatore
         widget: select

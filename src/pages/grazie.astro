@@ -7,13 +7,20 @@ import Icona from '../components/Icona.astro';
   <section class="contenitore grazie">
     <span class="grazie__icona"><Icona nome="spunta" dimensione={40} /></span>
     <h1>Grazie, richiesta inviata!</h1>
-    <p class="testo-intro">Abbiamo ricevuto il tuo messaggio. Ti risponderemo il prima possibile.</p>
+    <p class="testo-intro" data-testo-grazie>Abbiamo ricevuto il tuo messaggio. Ti risponderemo il prima possibile.</p>
     <div class="grazie__azioni">
       <a class="pulsante pulsante--primario" href="/prodotti/">Torna al catalogo</a>
       <a class="pulsante pulsante--contorno" href="/">Vai alla home</a>
     </div>
   </section>
 </Base>
+
+<script>
+  if (new URLSearchParams(location.search).has('dimostrazione')) {
+    const testo = document.querySelector<HTMLElement>('[data-testo-grazie]');
+    if (testo) testo.textContent = 'Abbiamo ricevuto la richiesta di dimostrazione: ti chiamiamo a breve per fissare giorno e ora.';
+  }
+</script>
 
 <style>
   .grazie {

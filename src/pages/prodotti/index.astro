@@ -24,11 +24,22 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
   />
 
   <section class="contenitore catalogo">
-    <form class="filtri" role="search" data-filtri>
+    <form class="filtri" role="search" id="filtri-catalogo" data-filtri>
       <label class="filtri__cerca">
         <Icona nome="cerca" dimensione={20} />
         <span class="solo-lettori">Cerca un prodotto</span>
-        <input type="search" name="q" placeholder="Cerca un prodotto, un marchio o un codice…" autocomplete="off" />
+        <input
+          type="search"
+          name="q"
+          placeholder="Cerca un prodotto, un marchio o un codice…"
+          autocomplete="off"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="false"
+          aria-controls="suggerimenti"
+          data-cerca
+        />
+        <ul class="suggerimenti" id="suggerimenti" role="listbox" aria-label="Suggerimenti" data-suggerimenti hidden></ul>
       </label>
       <div class="filtri__selezioni">
         <label>
@@ -54,9 +65,24 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
       </div>
     </form>
 
-    <p class="catalogo__conteggio" aria-live="polite" data-conteggio>
-      {prodotti.length} {prodotti.length === 1 ? 'prodotto' : 'prodotti'}
-    </p>
+    <div class="catalogo__barra">
+      <p class="catalogo__conteggio" aria-live="polite" data-conteggio>
+        {prodotti.length} {prodotti.length === 1 ? 'prodotto' : 'prodotti'}
+      </p>
+      <div class="catalogo__opzioni" data-opzioni>
+        <label class="interruttore"><input type="checkbox" name="disponibili" form="filtri-catalogo" /> Solo disponibili</label>
+        <label class="interruttore"><input type="checkbox" name="offerta" form="filtri-catalogo" /> In offerta</label>
+        <label class="ordina">
+          <span>Ordina per</span>
+          <select name="ordine" form="filtri-catalogo">
+            <option value="">Consigliati</option>
+            <option value="prezzo">Prezzo crescente</option>
+            <option value="-prezzo">Prezzo decrescente</option>
+            <option value="nome">Nome A–Z</option>
+          </select>
+        </label>
+      </div>
+    </div>
 
     <div class="griglia griglia--prodotti" data-griglia>
       {prodotti.map((p) => <CardProdotto prodotto={p} />)}
@@ -74,47 +100,124 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
 </Base>
 
 <script>
-  const form = document.querySelector<HTMLFormElement>('[data-filtri]');
-  const schede = Array.from(document.querySelectorAll<HTMLElement>('[data-prodotto]'));
+  const form = document.querySelector<HTMLFormElement>('[data-filtri]')!;
+  const griglia = document.querySelector<HTMLElement>('[data-griglia]')!;
+  const schede = Array.from(document.querySelectorAll<HTMLElement>('[data-griglia] [data-prodotto]'));
+  schede.forEach((s, i) => (s.dataset.posizione = String(i)));
   const conteggio = document.querySelector<HTMLElement>('[data-conteggio]');
   const vuoto = document.querySelector<HTMLElement>('[data-vuoto]');
+  const cerca = form.querySelector<HTMLInputElement>('[data-cerca]')!;
+  const suggerimenti = form.querySelector<HTMLElement>('[data-suggerimenti]')!;
+
+  /** minuscole e senza accenti: "crèma" trova "crema" */
+  const normale = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  for (const s of schede) s.dataset.cerca = normale(s.dataset.testo ?? '');
+  const corrisponde = (scheda: HTMLElement, testo: string) => !testo || testo.split(/\s+/).every((p) => scheda.dataset.cerca!.includes(p));
+  const prezzo = (s: HTMLElement) => (s.dataset.prezzo ? Number(s.dataset.prezzo) : Infinity);
 
   function filtra() {
-    if (!form) return;
     const dati = new FormData(form);
-    const testo = String(dati.get('q') ?? '').trim().toLowerCase();
+    const testo = normale(String(dati.get('q') ?? '').trim());
     const categoria = String(dati.get('categoria') ?? '');
     const marca = String(dati.get('marca') ?? '');
+    const disponibili = dati.get('disponibili') === 'on';
+    const offerta = dati.get('offerta') === 'on';
+    const ordine = String(dati.get('ordine') ?? '');
 
     let visibili = 0;
     for (const scheda of schede) {
       const ok =
         (!categoria || scheda.dataset.categoria === categoria) &&
         (!marca || scheda.dataset.marca === marca) &&
-        (!testo || testo.split(/\s+/).every((parola) => scheda.dataset.testo?.includes(parola)));
+        (!disponibili || scheda.dataset.disponibilita === 'disponibile') &&
+        (!offerta || scheda.dataset.offerta === 'si') &&
+        corrisponde(scheda, testo);
       scheda.hidden = !ok;
       if (ok) visibili++;
     }
+
+    const ordinate = [...schede].sort((a, b) => {
+      if (ordine === 'prezzo') return prezzo(a) - prezzo(b);
+      if (ordine === '-prezzo') return (prezzo(b) === Infinity ? -1 : prezzo(b)) - (prezzo(a) === Infinity ? -1 : prezzo(a));
+      if (ordine === 'nome') return a.dataset.titolo!.localeCompare(b.dataset.titolo!, 'it', { numeric: true });
+      return Number(a.dataset.posizione) - Number(b.dataset.posizione);
+    });
+    griglia.append(...ordinate);
+
     if (conteggio) conteggio.textContent = `${visibili} ${visibili === 1 ? 'prodotto' : 'prodotti'}`;
     if (vuoto) vuoto.hidden = visibili > 0;
 
     const parametri = new URLSearchParams();
-    if (testo) parametri.set('q', testo);
-    if (categoria) parametri.set('categoria', categoria);
-    if (marca) parametri.set('marca', marca);
+    for (const [k, v] of dati) if (v) parametri.set(k, String(v));
     const query = parametri.toString();
     history.replaceState(null, '', query ? `?${query}` : location.pathname);
   }
 
+  // ——— suggerimenti mentre si scrive ———
+  let attivo = -1;
+  function mostraSuggerimenti() {
+    const testo = normale(cerca.value.trim());
+    const trovati = testo.length < 2 ? [] : schede.filter((s) => corrisponde(s, testo)).slice(0, 6);
+    attivo = -1;
+    suggerimenti.replaceChildren(
+      ...trovati.map((s, i) => {
+        const li = document.createElement('li');
+        li.id = `sugg-${i}`;
+        li.setAttribute('role', 'option');
+        const a = document.createElement('a');
+        a.href = s.getAttribute('href')!;
+        if (s.dataset.immagine) {
+          const img = document.createElement('img');
+          img.src = s.dataset.immagine;
+          img.alt = '';
+          img.loading = 'lazy';
+          a.append(img);
+        }
+        const nome = document.createElement('span');
+        nome.textContent = s.dataset.titolo!;
+        a.append(nome);
+        li.append(a);
+        return li;
+      }),
+    );
+    suggerimenti.hidden = trovati.length === 0;
+    cerca.setAttribute('aria-expanded', String(trovati.length > 0));
+  }
+  function evidenzia(n: number) {
+    const voci = [...suggerimenti.children] as HTMLElement[];
+    if (!voci.length) return;
+    attivo = (n + voci.length) % voci.length;
+    voci.forEach((v, i) => v.setAttribute('aria-selected', String(i === attivo)));
+    cerca.setAttribute('aria-activedescendant', voci[attivo].id);
+  }
+  cerca.addEventListener('input', mostraSuggerimenti);
+  cerca.addEventListener('focus', mostraSuggerimenti);
+  cerca.addEventListener('keydown', (e) => {
+    if (suggerimenti.hidden) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      evidenzia(attivo + (e.key === 'ArrowDown' ? 1 : -1));
+    } else if (e.key === 'Enter' && attivo >= 0) {
+      e.preventDefault();
+      suggerimenti.querySelectorAll('a')[attivo]?.click();
+    } else if (e.key === 'Escape') suggerimenti.hidden = true;
+  });
+  document.addEventListener('click', (e) => {
+    if (!(e.target as Element).closest('.filtri__cerca')) suggerimenti.hidden = true;
+  });
+
   // Ripristina i filtri dall'indirizzo (es. link condivisi)
   const iniziali = new URLSearchParams(location.search);
   for (const [chiave, valore] of iniziali) {
-    const campo = form?.elements.namedItem(chiave);
-    if (campo instanceof HTMLInputElement || campo instanceof HTMLSelectElement) campo.value = valore;
+    const campo = form.elements.namedItem(chiave);
+    if (campo instanceof HTMLInputElement && campo.type === 'checkbox') campo.checked = valore === 'on';
+    else if (campo instanceof HTMLInputElement || campo instanceof HTMLSelectElement) campo.value = valore;
   }
 
-  form?.addEventListener('input', filtra);
-  form?.addEventListener('submit', (e) => e.preventDefault());
+  form.addEventListener('input', filtra);
+  // ordinamento e interruttori stanno fuori dal riquadro dei filtri (attributo form=…): gli eventi non risalgono al form
+  document.querySelector('[data-opzioni]')?.addEventListener('change', filtra);
+  form.addEventListener('submit', (e) => e.preventDefault());
   if (iniziali.size > 0) filtra();
 </script>
 
@@ -216,5 +319,108 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
     max-width: 52ch;
     margin: 0 auto 24px;
     color: var(--grigio-700);
+  }
+
+  .filtri__cerca {
+    position: relative;
+  }
+
+  .suggerimenti {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+    border-radius: 16px;
+    background: var(--bianco);
+    box-shadow: var(--ombra-forte);
+  }
+
+  .suggerimenti[hidden] {
+    display: none;
+  }
+
+  .suggerimenti :global(a) {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: 10px;
+    color: var(--grigio-900);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .suggerimenti :global(li[aria-selected='true'] a),
+  .suggerimenti :global(a:hover) {
+    background: var(--blu-50);
+  }
+
+  .suggerimenti :global(img) {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+    border-radius: 8px;
+    background: var(--grigio-100);
+  }
+
+  .catalogo__barra {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    align-items: center;
+    justify-content: space-between;
+    margin: 28px 0 16px;
+  }
+
+  .catalogo__barra .catalogo__conteggio {
+    margin: 0;
+  }
+
+  .catalogo__opzioni {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+    align-items: center;
+  }
+
+  .interruttore {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--grigio-700);
+    cursor: pointer;
+  }
+
+  .interruttore input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--blu-700);
+  }
+
+  .ordina {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--grigio-700);
+  }
+
+  .ordina select {
+    padding: 8px 32px 8px 12px;
+    border: 1px solid var(--grigio-300);
+    border-radius: 10px;
+    background: var(--bianco)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7b87' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      no-repeat right 10px center;
+    font: inherit;
+    appearance: none;
+    cursor: pointer;
   }
 </style>

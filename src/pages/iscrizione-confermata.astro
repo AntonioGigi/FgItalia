@@ -1,0 +1,58 @@
+---
+import Base from '../layouts/Base.astro';
+import Icona from '../components/Icona.astro';
+---
+
+<Base titolo="Iscrizione agli avvisi" descrizione="Conferma dell’iscrizione agli avvisi su corsi e offerte FGItalia." senzaAvvisoPro>
+  <section class="contenitore conferma" data-conferma>
+    <div data-stato="ok">
+      <span class="conferma__icona"><Icona nome="spunta" dimensione={40} /></span>
+      <h1>Iscrizione confermata!</h1>
+      <p class="testo-intro">Ti scriveremo quando escono nuovi corsi e offerte. Puoi cancellarti quando vuoi dal link in fondo a ogni email.</p>
+    </div>
+    <div data-stato="scaduto" hidden>
+      <h1>Link non valido o scaduto</h1>
+      <p class="testo-intro">Il link di conferma vale 7 giorni. Iscriviti di nuovo: ti mandiamo un link nuovo.</p>
+    </div>
+    <div data-stato="errore" hidden>
+      <h1>Qualcosa non ha funzionato</h1>
+      <p class="testo-intro">Non siamo riusciti a completare l’iscrizione. Riprova tra poco cliccando di nuovo il link nell’email.</p>
+    </div>
+    <div class="conferma__azioni">
+      <a class="pulsante pulsante--primario" href="/corsi/">Vedi i corsi</a>
+      <a class="pulsante pulsante--contorno" href="/offerte/">Le offerte</a>
+    </div>
+  </section>
+</Base>
+
+<script>
+  const esito = new URLSearchParams(location.search).get('esito');
+  if (esito === 'scaduto' || esito === 'errore')
+    for (const s of document.querySelectorAll<HTMLElement>('[data-stato]')) s.hidden = s.dataset.stato !== esito;
+</script>
+
+<style>
+  .conferma {
+    text-align: center;
+    padding-block: clamp(64px, 12vw, 140px);
+  }
+
+  .conferma__icona {
+    display: inline-flex;
+    width: 88px;
+    height: 88px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #dcfae6;
+    color: #067647;
+  }
+
+  .conferma__azioni {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 32px;
+  }
+</style>
