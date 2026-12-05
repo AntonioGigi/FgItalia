@@ -36,6 +36,16 @@ export interface Preventivo {
   /** "fgitalia" per i preventivi fatti a mano dal pannello, assente per quelli scaricati dal carrello */
   autore?: 'fgitalia';
   modificato?: string;
+  /** collaboratore che l'ha creato; assente se l'ha fatto il titolare (o il cliente dal carrello) */
+  creatoDa?: { id: string; nome: string };
+  /**
+   * da_approvare: un collaboratore ha superato lo sconto massimo, il titolare deve confermare prima
+   * che si possa scaricare o inviare; annullato: il collaboratore l'ha ritirato (resta visibile al titolare)
+   */
+  stato?: 'da_approvare' | 'approvato' | 'annullato';
+  approvazione?: { scontoRichiesto: number; richiesta: string; approvato?: string; impronta?: string };
+  /** cronologia: chi ha fatto cosa */
+  storico?: { data: string; chi: string; azione: string }[];
 }
 
 export const archivioPreventivi = () => getStore({ name: 'preventivi', consistency: 'strong' });

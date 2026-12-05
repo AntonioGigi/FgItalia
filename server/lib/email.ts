@@ -382,3 +382,60 @@ ${pulsante('Prenota la manutenzione', linkAccount('dispositivi'))}
     ),
   };
 }
+
+// ——— collaboratori del pannello ———
+
+const linkPannello = (sezione = 'preventivi') => `${urlSito()}/gestione-ordini/#${sezione}`;
+const righePreventivo = (p: Preventivo) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">
+${p.righe.map((r) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e2e8ec">${r.quantita} × ${escape(r.titolo)}${r.sconto ? ` <strong style="color:#b45309">(−${r.sconto}%)</strong>` : ''}</td><td align="right" style="border-bottom:1px solid #e2e8ec;white-space:nowrap">${euro(r.totaleNettoCent)} + IVA</td></tr>`).join('')}
+<tr><td style="padding:8px 0;font-weight:bold">Totale IVA inclusa</td><td align="right" style="font-weight:bold">${euro(p.totaleCent)}</td></tr></table>`;
+
+export function emailInvitoCollaboratore(nome: string, link: string) {
+  return {
+    oggetto: `Accesso al pannello di ${sito.nome_breve}`,
+    html: pagina(
+      `Benvenuto nel pannello, ${nome}`,
+      `<p>Sei stato aggiunto come collaboratore al pannello di ${escape(sito.nome_breve)}: potrai preparare preventivi, gestire i messaggi dal sito e le richieste di assistenza.</p>
+<p>Scegli la tua password e attiva la verifica in due passaggi (ti serve un’app come Google Authenticator sul telefono).</p>
+${pulsante('Attiva il tuo accesso', link)}
+<p style="font-size:13px;color:#5b6b78">Il link vale 48 ore e funziona una sola volta. Se non aspettavi questa email, ignorala.</p>`,
+    ),
+  };
+}
+
+export function emailApprovazioneRichiesta(p: Preventivo, scontoMassimo: number) {
+  return {
+    oggetto: `🔔 Da approvare: preventivo ${p.numero} di ${p.creatoDa?.nome ?? 'un collaboratore'} (sconto ${p.approvazione?.scontoRichiesto}%)`,
+    html: pagina(
+      `Preventivo ${p.numero} da approvare`,
+      `<p><strong>${escape(p.creatoDa?.nome)}</strong> ha preparato un preventivo per <strong>${escape(p.cliente.fatturazione.ragioneSociale || p.cliente.nome)}</strong> con uno sconto del <strong>${p.approvazione?.scontoRichiesto}%</strong>, oltre il massimo consentito ai collaboratori (${scontoMassimo}%).</p>
+${righePreventivo(p)}
+<p>Finché non lo approvi il collaboratore non può scaricarlo né inviarlo al cliente.</p>
+${pulsante('Apri il pannello', linkPannello())}`,
+    ),
+  };
+}
+
+export function emailPreventivoDaCollaboratore(p: Preventivo) {
+  return {
+    oggetto: `📄 ${p.creatoDa?.nome ?? 'Un collaboratore'} ha inviato il preventivo ${p.numero} – ${euro(p.totaleCent)}`,
+    html: pagina(
+      `Preventivo ${p.numero} inviato`,
+      `<p><strong>${escape(p.creatoDa?.nome)}</strong> ha inviato un preventivo a <strong>${escape(p.cliente.fatturazione.ragioneSociale || p.cliente.nome)}</strong>${p.cliente.email ? ` (${escape(p.cliente.email)})` : ''}.</p>
+${righePreventivo(p)}
+${pulsante('Vedi nel pannello', linkPannello())}`,
+    ),
+  };
+}
+
+export function emailPreventivoApprovato(p: Preventivo) {
+  return {
+    oggetto: `✅ Preventivo ${p.numero} approvato`,
+    html: pagina(
+      `Preventivo ${p.numero} approvato`,
+      `<p>Il preventivo per <strong>${escape(p.cliente.fatturazione.ragioneSociale || p.cliente.nome)}</strong> è stato approvato: ora puoi scaricarlo e inviarlo al cliente.</p>
+${pulsante('Apri il pannello', linkPannello())}`,
+    ),
+  };
+}
