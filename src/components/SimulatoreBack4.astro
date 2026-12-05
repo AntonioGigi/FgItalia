@@ -5,7 +5,7 @@
  * Niente attributi style inline (li bloccherebbe la Content Security Policy): i valori dinamici
  * si impostano da script con le variabili CSS.
  */
-import { CORRENTI, CONFIGURAZIONI, FASI, LIVELLI, STRATI, ZONE } from '../lib/back4';
+import { CARE, CATEGORIE_CARE, CONDIZIONI, CORRENTI, CONFIGURAZIONI, GUIDATI, STRATI, TESSUTI } from '../lib/back4';
 
 const sagoma = [
   'M50 2.5a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13z',
@@ -77,50 +77,107 @@ const sagoma = [
           </div>
         </div>
 
-        <!-- ——— Academy ——— -->
+        <!-- ——— Academy: Guided Selection e Care+ Programs, come sullo schermo vero ——— -->
         <div class="vista academy" data-vista="academy" hidden>
-          <div class="testata">
-            <button type="button" class="testata__icona" data-academy-indietro aria-label="Indietro">‹</button>
-            <span class="testata__titolo" data-titolo-academy>Seleziona la zona da trattare</span>
-            <button type="button" class="testata__icona" data-vai="expert" aria-label="Passa a Expert mode">⚙︎</button>
+          <div class="ac-testa">
+            <span class="ac-lingua" aria-hidden="true">EN</span>
+            <div class="ac-schede" role="tablist">
+              <button type="button" role="tab" aria-selected="true" data-scheda-academy="guidata">Guided Selection</button>
+              <button type="button" role="tab" aria-selected="false" data-scheda-academy="care">Care+ Programs</button>
+            </div>
+            <button type="button" class="ac-chiudi" data-vai="home" aria-label="Chiudi Academy">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" /></svg>
+            </button>
           </div>
-          <div class="academy__corpo">
-            <svg class="academy__sagoma" viewBox="12 0 76 108" aria-label="Zone del corpo">
-              <g class="academy__figura">{sagoma.map((d) => <path d={d} />)}</g>
-              {
-                ZONE.map((z) => (
-                  <g class="academy__punto" data-zona={z.id} role="button" tabindex="0" aria-label={z.nome}>
-                    <circle cx={z.x} cy={z.y} r="5" class="academy__alone" />
-                    <circle cx={z.x} cy={z.y} r="2" />
-                  </g>
-                ))
-              }
-            </svg>
-            <div class="academy__lato">
-              <div data-academy-passo="1">
-                <div class="academy__lista">
-                  {ZONE.map((z) => (
-                    <button type="button" data-zona={z.id}>
-                      {z.nome}
-                    </button>
-                  ))}
+
+          <div class="ac-filtri" data-filtri="guidata">
+            <div class="ac-tendina">
+              <button type="button" data-apri-filtro="tessuto"><i class="freccia"></i> <span data-etichetta-filtro="tessuto">TISSUE</span></button>
+              <div class="ac-menu" data-menu-filtro="tessuto" hidden>
+                {TESSUTI.map((t) => <button type="button" data-filtro-tessuto={t.id}>{t.nome}</button>)}
+              </div>
+            </div>
+            <div class="ac-tendina">
+              <button type="button" data-apri-filtro="condizione"><i class="freccia"></i> <span data-etichetta-filtro="condizione">CONDITION</span></button>
+              <div class="ac-menu" data-menu-filtro="condizione" hidden>
+                {CONDIZIONI.map((c) => <button type="button" data-filtro-condizione={c.id}>{c.nome}</button>)}
+              </div>
+            </div>
+            <button type="button" class="ac-pulisci" data-pulisci-filtri disabled>× CLEAR</button>
+          </div>
+          <div class="ac-filtri ac-filtri--care" data-filtri="care" hidden>
+            <button type="button" class="ac-tecnica" data-tecnica="mani" aria-pressed="false" aria-label="Programmi con il manipolo">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10.5v-7a1.5 1.5 0 0 1 3 0v7M14 10.5v-5a1.5 1.5 0 0 1 3 0v8.5c0 4-2.5 7-6.5 7-2.6 0-4-1.2-5.3-3.2L3 15a1.5 1.5 0 0 1 2.4-1.8L8 15.5" />
+              </svg>
+            </button>
+            <button type="button" class="ac-tecnica" data-tecnica="elettrodi" aria-pressed="false" aria-label="Programmi con elettrodi adesivi">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="15" rx="2" /><path d="M10 7h4M10 10.5h4M12 17.5v4" /></svg>
+            </button>
+            <span class="ac-divisore" aria-hidden="true"></span>
+            {
+              CATEGORIE_CARE.map((c, i) => (
+                <button type="button" class="ac-categoria" data-categoria={c.id} aria-pressed={i === 0 ? 'true' : 'false'}>
+                  {c.nome}
+                </button>
+              ))
+            }
+          </div>
+
+          <div class="ac-elenco" data-elenco="guidata">
+            {
+              GUIDATI.map((v, i) => (
+                <div class="ac-riga" data-riga-guidata={i} data-tessuto={v.tessuto} data-condizione={v.condizione}>
+                  <span class={`ac-punto ac-punto--${v.condizione}`} aria-hidden="true" />
+                  <strong>{v.nome}</strong>
+                  <span>{TESSUTI.find((t) => t.id === v.tessuto)!.nome}</span>
+                  <span>{CONDIZIONI.find((c) => c.id === v.condizione)!.nome}</span>
+                  <span class="ac-tempo">{String(v.minuti).padStart(2, '0')}:00</span>
+                  <button type="button" class="ac-info" data-info-guidata={i} aria-label={`Informazioni: ${v.nome}`}>i</button>
+                  <button type="button" class="ac-avvia" data-avvia-guidata={i} aria-label={`Avvia ${v.nome}`}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7v10l8-5z" /></svg>
+                  </button>
                 </div>
-              </div>
-              <div data-academy-passo="2" hidden>
-                <div class="academy__lista academy__lista--fasi">
-                  {FASI.map((f) => (
-                    <button type="button" data-fase={f.id}>
-                      <strong>{f.nome}</strong>
-                      <small>{f.descrizione}</small>
-                    </button>
-                  ))}
+              ))
+            }
+          </div>
+          <div class="ac-elenco" data-elenco="care" hidden>
+            {
+              CARE.map((p, i) => (
+                <div class="ac-riga ac-riga--care" data-riga-care={i} data-categoria-riga={p.categoria} data-tecnica-riga={p.tecnica}>
+                  <span class="ac-simbolo" aria-hidden="true">
+                    {p.tecnica === 'mani' ? (
+                      <svg viewBox="0 0 24 24">
+                        <path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10.5v-7a1.5 1.5 0 0 1 3 0v7M14 10.5v-5a1.5 1.5 0 0 1 3 0v8.5c0 4-2.5 7-6.5 7-2.6 0-4-1.2-5.3-3.2L3 15a1.5 1.5 0 0 1 2.4-1.8L8 15.5" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="15" rx="2" /><path d="M10 7h4M10 10.5h4M12 17.5v4" /></svg>
+                    )}
+                  </span>
+                  <strong>{p.nome}</strong>
+                  <span class="ac-descrizione">{p.descrizione}</span>
+                  <span class="ac-tempo">{String(p.minuti).padStart(2, '0')}:00</span>
+                  <button type="button" class="ac-info" data-info-care={i} aria-label={`Informazioni: ${p.nome}`}>i</button>
+                  <button type="button" class="ac-avvia" data-avvia-care={i} aria-label={`Avvia ${p.nome}`}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7v10l8-5z" /></svg>
+                  </button>
                 </div>
-              </div>
-              <div data-academy-passo="3" hidden>
-                <ol class="academy__programma" data-academy-programma></ol>
-                <button type="button" class="academy__avvia" data-academy-avvia>Avvia il protocollo ▶</button>
-                <p class="academy__nota">Protocollo di esempio per la demo</p>
-              </div>
+              ))
+            }
+          </div>
+
+          <div class="ac-scheda" data-scheda-info hidden>
+            <div class="ac-scheda__box" role="dialog" aria-label="Dettagli del programma">
+              <button type="button" class="ac-chiudi" data-chiudi-info aria-label="Chiudi">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" /></svg>
+              </button>
+              <p class="ac-scheda__titolo" data-info-titolo></p>
+              <p class="ac-scheda__sotto" data-info-sotto></p>
+              <ul class="ac-scheda__correnti" data-info-correnti></ul>
+              <button type="button" class="ac-scheda__avvia" data-info-avvia>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7v10l8-5z" /></svg> START
+              </button>
+              <p class="ac-scheda__nota">Programma dimostrativo: i protocolli veri sono nel dispositivo.</p>
             </div>
           </div>
         </div>
@@ -235,7 +292,11 @@ const sagoma = [
                 <circle cx="50" cy="50" r="44" class="timer__tacche" />
                 <circle cx="50" cy="50" r="44" class="timer__fatto" data-anello />
               </svg>
-              <span class="timer__tempo" data-totale>00:00</span>
+              <div class="timer__rotella">
+                <button type="button" class="timer__vicino" data-minuti="-1" aria-label="Un minuto in meno"><span data-minuto-prima>14</span></button>
+                <span class="timer__tempo" data-totale>15'</span>
+                <button type="button" class="timer__vicino" data-minuti="1" aria-label="Un minuto in più"><span data-minuto-dopo>16</span></button>
+              </div>
               <div class="timer__tasti">
                 <button type="button" data-avvia aria-label="Avvia o metti in pausa">
                   <svg viewBox="0 0 24 24" aria-hidden="true" class="icona-avvia"><path d="M8 5v14l11-7z" /></svg>
@@ -266,11 +327,150 @@ const sagoma = [
             </div>
           </div>
 
-          <div class="foglio" data-foglio hidden>
-            <p class="foglio__titolo">Impostazioni</p>
-            <label><input type="checkbox" data-opzione="suoni" /> Suoni dei tasti</label>
-            <label><input type="checkbox" data-opzione="vibrazione" checked /> Vibrazione (telefono)</label>
-            <button type="button" data-chiudi-foglio>Chiudi</button>
+          <div class="cautela" data-cautela hidden>
+            <div class="cautela__box" role="alertdialog" aria-labelledby="cautela-titolo">
+              <button type="button" class="ac-chiudi" data-chiudi-cautela aria-label="Chiudi">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" /></svg>
+              </button>
+              <p class="cautela__titolo" id="cautela-titolo">CAUTION!</p>
+              <p class="cautela__testo">Electrodes must be clipped and must not be screwed/unscrewed.</p>
+              <div class="cautela__figure">
+                {
+                  ['si', 'no'].map((v) => (
+                    <figure class={`cautela__figura cautela__figura--${v}`}>
+                      <span class="cautela__segno" aria-hidden="true">{v === 'si' ? '✓' : '×'}</span>
+                      <svg viewBox="0 0 80 60" aria-hidden="true">
+                        <path d="M18 14h34c5 0 9 4 9 9v4c0 5-4 9-9 9H18z" class="cautela__tx" />
+                        <path d="M18 14c-4 0-7 5-7 11s3 11 7 11" class="cautela__tx" />
+                        <path d="M44 36v8" class="cautela__stelo" />
+                        <ellipse cx="44" cy="48" rx="13" ry="4" class="cautela__elettrodo" />
+                        {v === 'si' ? <path d="M58 40l-6 6" class="cautela__freccia" /> : <path d="M60 44a8 8 0 1 1-4-6.5M56 37l.5 3.5-3.5.5" class="cautela__freccia" />}
+                      </svg>
+                      <figcaption>{v === 'si' ? 'Aggancia' : 'Non avvitare'}</figcaption>
+                    </figure>
+                  ))
+                }
+              </div>
+              <div class="cautela__piede">
+                <label class="interruttore">
+                  <input type="checkbox" data-non-mostrare /> <span aria-hidden="true"></span> Do not show again
+                </label>
+                <button type="button" class="cautela__ok" data-chiudi-cautela aria-label="Ho capito">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12.5 4 4 8-9" /></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ——— Settings, come sul dispositivo ——— -->
+        <div class="impostazioni" data-impostazioni-vista hidden>
+          <nav class="imp-menu" aria-label="Impostazioni">
+            <p class="imp-menu__titolo">Settings</p>
+            {
+              [
+                ['update', 'Update', '<path d="M19 12a7 7 0 1 1-2-4.9M19 4v4h-4" />'],
+                ['wifi', 'Wi-Fi', '<path d="M3 9.5a13 13 0 0 1 18 0M6 13a8.5 8.5 0 0 1 12 0M9 16.5a4 4 0 0 1 6 0" /><circle cx="12" cy="19.5" r="1" />'],
+                ['audio', 'Audio', '<path d="M4 10v4h3.5L12 18V6L7.5 10zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />'],
+                ['modo', 'Mode menu', '<rect x="3" y="5" width="18" height="14" rx="2" /><path d="M8 9h3v6H8zM13 9h3v6h-3z" />'],
+                ['accessori', 'Accessory', '<path d="M8 4h8v7a4 4 0 0 1-8 0zM12 15v5M8 20h8" />'],
+                ['info', 'Information', '<circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" />'],
+              ].map(([id, nome, icona], i) => (
+                <button type="button" class="imp-voce" data-voce-imp={id} aria-pressed={i === 0 ? 'true' : 'false'}>
+                  <span class="imp-voce__icona">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" set:html={icona} />
+                  </span>
+                  <span>
+                    {nome}
+                    {id === 'wifi' && <small data-wifi-nome>WIFI_WINBACK</small>}
+                  </span>
+                </button>
+              ))
+            }
+          </nav>
+          <div class="imp-pannello">
+            <button type="button" class="ac-chiudi" data-chiudi-impostazioni aria-label="Chiudi impostazioni">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" /></svg>
+            </button>
+            <section data-pannello-imp="update">
+              <h4>Update</h4>
+              <p class="imp-nota">Your Back4 is up to date</p>
+            </section>
+            <section data-pannello-imp="wifi" hidden>
+              <h4>
+                Wi-Fi
+                <label class="interruttore"><input type="checkbox" data-wifi checked /> <span aria-hidden="true"></span></label>
+              </h4>
+              <div data-reti>
+                <p class="imp-rete">WIFI_WINBACK <span class="imp-rete__avviso" title="Nessun accesso a Internet: è una simulazione">!</span></p>
+                <p class="imp-nota">Other networks…</p>
+              </div>
+            </section>
+            <section data-pannello-imp="audio" hidden>
+              <h4>Audio</h4>
+              <label class="imp-riga">
+                <span>Volume</span>
+                <input type="range" min="0" max="100" value="0" data-volume aria-label="Volume dei suoni del simulatore" />
+              </label>
+              <div class="imp-riga">
+                <span>Voice</span>
+                <div class="imp-segmenti" role="radiogroup" aria-label="Voce">
+                  <button type="button" role="radio" aria-checked="true" data-voce="Lea">Lea</button>
+                  <button type="button" role="radio" aria-checked="false" data-voce="Leo">Leo</button>
+                </div>
+              </div>
+              <label class="imp-riga">
+                <span>Vibration</span>
+                <span class="interruttore"><input type="checkbox" data-opzione="vibrazione" checked /> <span aria-hidden="true"></span></span>
+              </label>
+            </section>
+            <section data-pannello-imp="modo" hidden>
+              <h4>Mode menu</h4>
+              <div class="imp-modi">
+                <div class="imp-miniature" aria-hidden="true">
+                  <button type="button" class="imp-mini imp-mini--home" data-vai="home" tabindex="-1"></button>
+                  <button type="button" class="imp-mini imp-mini--academy" data-vai="academy" tabindex="-1"></button>
+                  <button type="button" class="imp-mini imp-mini--expert" data-vai="expert" tabindex="-1"></button>
+                </div>
+                <label class="imp-sempre">
+                  <span class="interruttore"><input type="checkbox" checked data-mostra-menu /> <span aria-hidden="true"></span></span>
+                  Always show when turning on the device
+                </label>
+              </div>
+            </section>
+            <section data-pannello-imp="accessori" hidden>
+              <h4>Accessory</h4>
+              <ul class="imp-accessori" data-elenco-accessori></ul>
+            </section>
+            <section data-pannello-imp="info" hidden>
+              <h4>Information</h4>
+              <dl class="imp-info">
+                {
+                  [
+                    ['GMU config', '12.2'],
+                    ['GMU version', '4.13'],
+                    ['Boot version', '3.0'],
+                    ['Config SW', '4'],
+                    ['Way 1', ''],
+                    ['TECAR config', '12.2'],
+                    ['TECAR type', '3'],
+                    ['TECAR version', '4.13'],
+                    ['TX config', '12.2'],
+                    ['TX type', '2'],
+                    ['TX version', '4.13'],
+                    ['Way 2', ''],
+                    ['TECAR config', '12.2'],
+                    ['TECAR type', '3'],
+                    ['TECAR version', '4.13'],
+                    ['Serial number', 'SIMULATORE FGITALIA'],
+                  ].map(([k, v]) => (v ? (
+                    <div><dt>{k}</dt><dd>{v}</dd></div>
+                  ) : (
+                    <div class="imp-info__gruppo"><dt>{k}</dt></div>
+                  )))
+                }
+              </dl>
+            </section>
           </div>
         </div>
       </div>
@@ -359,25 +559,31 @@ const sagoma = [
   import {
     CONFIGURAZIONI,
     CORRENTI,
+    CARE,
+    CONDIZIONI,
     DURATA_MAX,
-    FASI,
+    GUIDATI,
     LIVELLI,
     PASSO_DURATA,
     STRATI,
+    TESSUTI,
+    ZONA_TESSUTO,
     ZONE,
     corrente,
     durataSeduta,
     frequenzeCanale,
+    impostaDurataTotale,
     inErogazione,
     limita,
     modalita,
     profondita,
-    programmaEsempio,
+    programmaAcademy,
     tempo,
     type Canale,
+    type IdCondizione,
     type IdConfigurazione,
     type IdCorrente,
-    type IdFase,
+    type IdTessuto,
     type IdZona,
   } from '../lib/back4';
 
@@ -407,23 +613,32 @@ const sagoma = [
     let swap = false;
     let configurazione: IdConfigurazione = 'piastra';
     let zona: IdZona = 'spalla';
-    let fase: IdFase | undefined;
+    // Academy
+    let schedaAcademy: 'guidata' | 'care' = 'guidata';
+    let filtroTessuto: IdTessuto | undefined;
+    let filtroCondizione: IdCondizione | undefined;
+    let categoria = 'therapeutic';
+    const tecniche = new Set<string>();
+    let inInfo: { tessuto: IdTessuto; condizione: IdCondizione; minuti: number } | undefined;
+    /** minuti sulla rotella del timer quando nessuna corrente è ancora accesa (sul dispositivo parte da 15') */
+    let minutiPredefiniti = 15;
+    let cautelaVista = false;
     let calore = 0;
     let fermoDa = 0;
-    const opzioni = { suoni: false, vibrazione: true };
+    const opzioni = { volume: 0, vibrazione: true };
     /** posizione dei manipoli sul corpo (coordinate del disegno) */
     let posizioni: [number, number][] = [];
 
     // ——— suoni e vibrazione ———
     let audio: AudioContext | undefined;
     function clic(frequenza = 1800, durata = 0.03) {
-      if (!opzioni.suoni) return;
+      if (!opzioni.volume) return;
       try {
         audio ??= new AudioContext();
         const o = audio.createOscillator();
         const g = audio.createGain();
         o.frequency.value = frequenza;
-        g.gain.setValueAtTime(0.05, audio.currentTime);
+        g.gain.setValueAtTime(0.08 * (opzioni.volume / 100), audio.currentTime);
         g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + durata);
         o.connect(g).connect(audio.destination);
         o.start();
@@ -437,47 +652,94 @@ const sagoma = [
     // ——— viste ———
     function mostra(vista: 'home' | 'academy' | 'expert') {
       for (const v of $$('[data-vista]')) v.hidden = v.dataset.vista !== vista;
-      if (vista === 'academy') passoAcademy(1);
+      $('[data-impostazioni-vista]').hidden = true;
+      if (vista === 'academy') aggiornaAcademy();
+      // come sul dispositivo: all'ingresso in Expert ricorda come si montano gli elettrodi
+      if (vista === 'expert' && !cautelaVista) {
+        cautelaVista = true;
+        $('[data-cautela]').hidden = false;
+      }
       clic(1200);
     }
 
-    // ——— Academy ———
-    function passoAcademy(n: 1 | 2 | 3) {
-      for (const p of $$('[data-academy-passo]')) p.hidden = p.dataset.academyPasso !== String(n);
-      for (const z of $$('[data-zona]')) z.classList.toggle('scelta', z.dataset.zona === zona);
-      radice.classList.toggle('sim--scegli-zona', n === 1);
-      const nomeZona = ZONE.find((z) => z.id === zona)!.nome;
-      $('[data-titolo-academy]').textContent =
-        n === 1 ? 'Seleziona la zona da trattare' : n === 2 ? `${nomeZona} · Seleziona la fase` : `${nomeZona} · ${FASI.find((f) => f.id === fase)!.nome}`;
-      if (n === 3 && fase) {
-        const prog = programmaEsempio(zona, fase);
-        $('[data-academy-programma]').replaceChildren(
-          ...CORRENTI.filter((c) => prog[c.id].attivo).map((c) => {
-            const k = prog[c.id];
-            const li = document.createElement('li');
-            li.style.setProperty('--colore', c.colore);
-            const nome = document.createElement('strong');
-            nome.textContent = c.nome;
-            const dett = document.createElement('span');
-            dett.textContent = `${modalita(c.id, k.modalita).nome}${k.livello ? ` · ${LIVELLI.find((l) => l.id === k.livello)!.nome}` : ''} · ${frequenzeCanale(c.id, k).join(' / ')}`;
-            const dati = document.createElement('em');
-            dati.textContent = `${k.intensita}% · ${tempo(k.durata)}`;
-            li.append(nome, dett, dati);
-            return li;
-          }),
-        );
-      }
+    // ——— Academy: Guided Selection e Care+ Programs ———
+    function aggiornaAcademy() {
+      for (const b of $$('[data-scheda-academy]')) b.setAttribute('aria-selected', String(b.dataset.schedaAcademy === schedaAcademy));
+      for (const f of $$('[data-filtri]')) f.hidden = f.dataset.filtri !== schedaAcademy;
+      for (const e of $$('[data-elenco]')) e.hidden = e.dataset.elenco !== schedaAcademy;
+      for (const m of $$('[data-menu-filtro]')) m.hidden = true;
+      $('[data-etichetta-filtro="tessuto"]').textContent = filtroTessuto ? TESSUTI.find((t) => t.id === filtroTessuto)!.nome.toUpperCase() : 'TISSUE';
+      $('[data-etichetta-filtro="condizione"]').textContent = filtroCondizione ? CONDIZIONI.find((c) => c.id === filtroCondizione)!.nome.toUpperCase() : 'CONDITION';
+      $<HTMLButtonElement>('[data-pulisci-filtri]').disabled = !filtroTessuto && !filtroCondizione;
+      for (const b of $$('[data-filtro-tessuto]')) b.setAttribute('aria-pressed', String(b.dataset.filtroTessuto === filtroTessuto));
+      for (const b of $$('[data-filtro-condizione]')) b.setAttribute('aria-pressed', String(b.dataset.filtroCondizione === filtroCondizione));
+      for (const r of $$('[data-riga-guidata]'))
+        r.hidden = (!!filtroTessuto && r.dataset.tessuto !== filtroTessuto) || (!!filtroCondizione && r.dataset.condizione !== filtroCondizione);
+      for (const b of $$('[data-categoria]')) b.setAttribute('aria-pressed', String(b.dataset.categoria === categoria));
+      for (const b of $$('[data-tecnica]')) b.setAttribute('aria-pressed', String(tecniche.has(b.dataset.tecnica!)));
+      for (const r of $$('[data-riga-care]')) r.hidden = r.dataset.categoriaRiga !== categoria || (tecniche.size > 0 && !tecniche.has(r.dataset.tecnicaRiga!));
     }
 
-    function caricaProgramma() {
-      if (!fase) return;
+    const voceAcademy = (t: Element) => {
+      const g = t.closest<HTMLElement>('[data-info-guidata], [data-avvia-guidata]');
+      if (g) {
+        const v = GUIDATI[Number(g.dataset.infoGuidata ?? g.dataset.avviaGuidata)];
+        const tess = TESSUTI.find((x) => x.id === v.tessuto)!;
+        const cond = CONDIZIONI.find((x) => x.id === v.condizione)!;
+        return { info: !!g.dataset.infoGuidata, titolo: v.nome, sotto: `${v.it} · ${tess.it}, fase ${cond.it} · ${v.minuti} minuti`, tessuto: v.tessuto, condizione: v.condizione, minuti: v.minuti };
+      }
+      const c = t.closest<HTMLElement>('[data-info-care], [data-avvia-care]');
+      if (c) {
+        const p = CARE[Number(c.dataset.infoCare ?? c.dataset.avviaCare)];
+        return { info: !!c.dataset.infoCare, titolo: p.nome, sotto: `${p.it} · ${p.minuti} minuti`, tessuto: p.base[0], condizione: p.base[1], minuti: p.minuti };
+      }
+    };
+
+    function mostraInfo(v: NonNullable<ReturnType<typeof voceAcademy>>) {
+      inInfo = v;
+      $('[data-info-titolo]').textContent = v.titolo;
+      $('[data-info-sotto]').textContent = v.sotto;
+      const prog = programmaAcademy(v.tessuto, v.condizione, v.minuti);
+      $('[data-info-correnti]').replaceChildren(
+        ...CORRENTI.filter((c) => prog[c.id].attivo).map((c) => {
+          const k = prog[c.id];
+          const li = document.createElement('li');
+          li.style.setProperty('--colore', c.colore);
+          const nome = document.createElement('strong');
+          nome.textContent = c.nome;
+          const dett = document.createElement('span');
+          dett.textContent = `${modalita(c.id, k.modalita).nome}${k.livello ? ` · ${LIVELLI.find((l) => l.id === k.livello)!.nome}` : ''} · ${frequenzeCanale(c.id, k).join(' / ')}`;
+          const dati = document.createElement('em');
+          dati.textContent = `${k.intensita}% · ${tempo(k.durata)}`;
+          li.append(nome, dett, dati);
+          return li;
+        }),
+      );
+      $('[data-scheda-info]').hidden = false;
+      clic(1400);
+    }
+
+    function caricaProgramma(v: { tessuto: IdTessuto; condizione: IdCondizione; minuti: number }) {
       ferma();
-      Object.assign(canali, programmaEsempio(zona, fase));
-      configurazione = zona === 'lombare' || zona === 'dorsale' ? 'due-tx' : 'piastra';
+      Object.assign(canali, programmaAcademy(v.tessuto, v.condizione, v.minuti));
+      zona = ZONA_TESSUTO[v.tessuto];
+      configurazione = v.tessuto === 'muscle' || v.tessuto === 'skin' ? 'due-tx' : 'piastra';
       posizioni = [];
+      $('[data-scheda-info]').hidden = true;
       mostra('expert');
       aggiornaTutto();
       avviaSeduta();
+    }
+
+    /** accende un canale: la seduta resta lunga quanto segna la rotella del timer */
+    function accendi(id: IdCorrente) {
+      const k = canali[id];
+      if (k.attivo) return;
+      const prima = durataSeduta(canali) || minutiPredefiniti * 60;
+      k.attivo = true;
+      if (k.intensita === 0) k.intensita = 30;
+      if (k.durata === 0) k.durata = 150;
+      impostaDurataTotale(canali, prima);
     }
 
     // ——— colonne Expert ———
@@ -512,9 +774,14 @@ const sagoma = [
     function aggiornaTotale(inErog = inErogazione(canali, trascorsi)) {
       const totale = durataSeduta(canali);
       const restante = inCorso ? Math.max(0, totale - trascorsi) : totale;
-      $('[data-totale]').textContent = tempo(restante);
+      // ferma: la rotella dei minuti (14 15' 16); in corso: il conto alla rovescia
+      const minuti = totale ? Math.ceil(totale / 60) : minutiPredefiniti;
+      $('[data-totale]').textContent = inCorso ? tempo(restante) : `${minuti}'`;
+      $('[data-minuto-prima]').textContent = minuti > 1 ? String(minuti - 1) : '';
+      $('[data-minuto-dopo]').textContent = minuti < DURATA_MAX / 60 ? String(minuti + 1) : '';
       $('[data-anello]').style.setProperty('--fatto', String(inCorso && totale ? trascorsi / totale : 0));
       radice.classList.toggle('sim--in-corso', inCorso && !inPausa);
+      radice.classList.toggle('sim--in-pausa', inCorso && inPausa);
       for (const c of CORRENTI) aggiornaColonna(c.id, inErog);
     }
 
@@ -527,9 +794,8 @@ const sagoma = [
 
     function attiva(id: IdCorrente, valore = !canali[id].attivo) {
       const k = canali[id];
-      k.attivo = valore;
-      if (valore && k.intensita === 0) k.intensita = 30;
-      if (valore && k.durata === 0) k.durata = 150;
+      if (valore) accendi(id);
+      else k.attivo = false;
       if (!valore && (id === 'ret' || id === 'tens')) swap = false;
       scelto = id;
       clic(valore ? 1500 : 900);
@@ -543,7 +809,7 @@ const sagoma = [
       const nuovo = limita(valore, 0, 100);
       if (nuovo === k.intensita) return;
       k.intensita = nuovo;
-      if (nuovo > 0 && !k.attivo) k.attivo = true;
+      if (nuovo > 0) accendi(id);
       scelto = id;
       // uno scatto ogni 5%, come una manopola
       const scatto = Math.floor(nuovo / 5);
@@ -564,7 +830,7 @@ const sagoma = [
       if (cosa === 'modo') k.modalita = prossimo(c.modalita.map((m) => m.id), k.modalita);
       if (cosa === 'livello') k.livello = prossimo(LIVELLI.map((l) => l.id), k.livello ?? 'medium');
       if (cosa === 'frequenza' && c.frequenzeScelta) k.frequenza = prossimo(c.frequenzeScelta, k.frequenza ?? c.frequenzeScelta[0]);
-      if (!k.attivo) k.attivo = true;
+      accendi(id);
       scelto = id;
       clic(1600);
       aggiornaTotale();
@@ -653,7 +919,10 @@ const sagoma = [
     document.addEventListener('back4:comando', (e) => {
       const { azione } = (e as CustomEvent<{ azione: string }>).detail;
       if (azione === 'avvio-rapido') {
-        if (!CORRENTI.some((c) => canali[c.id].attivo)) Object.assign(canali.cet, { attivo: true, intensita: 60, durata: 300 });
+        if (!CORRENTI.some((c) => canali[c.id].attivo)) {
+          canali.cet.intensita = 60;
+          accendi('cet');
+        }
         if (!inCorso || inPausa) avviaSeduta();
         if ($('[data-vista="expert"]').hidden) mostra('expert');
       } else if (azione === 'pausa' && inCorso) avviaSeduta();
@@ -904,25 +1173,99 @@ const sagoma = [
       const t = e.target as Element;
       const vai = t.closest<HTMLElement>('[data-vai]');
       if (vai) return mostra(vai.dataset.vai as 'home' | 'academy' | 'expert');
-      const z = t.closest<HTMLElement>('[data-zona]');
-      if (z) {
-        zona = z.dataset.zona as IdZona;
-        posizioni = [];
+      // Academy
+      const scheda = t.closest<HTMLElement>('[data-scheda-academy]');
+      if (scheda) {
+        schedaAcademy = scheda.dataset.schedaAcademy as 'guidata' | 'care';
         clic(1400);
-        aggiornaAccessori();
-        return passoAcademy(2);
+        return aggiornaAcademy();
       }
-      const f = t.closest<HTMLElement>('[data-fase]');
-      if (f) {
-        fase = f.dataset.fase as IdFase;
+      const apri = t.closest<HTMLElement>('[data-apri-filtro]');
+      if (apri) {
+        const menu = $(`[data-menu-filtro="${apri.dataset.apriFiltro}"]`);
+        const eraChiuso = menu.hidden;
+        for (const m of $$('[data-menu-filtro]')) m.hidden = true;
+        menu.hidden = !eraChiuso;
+        return clic(1300);
+      }
+      const ft = t.closest<HTMLElement>('[data-filtro-tessuto]');
+      if (ft) {
+        filtroTessuto = filtroTessuto === ft.dataset.filtroTessuto ? undefined : (ft.dataset.filtroTessuto as IdTessuto);
         clic(1400);
-        return passoAcademy(3);
+        return aggiornaAcademy();
       }
-      if (t.closest('[data-academy-indietro]')) {
-        const visibile = $$('[data-academy-passo]').find((p) => !p.hidden)?.dataset.academyPasso;
-        return visibile === '1' ? mostra('home') : passoAcademy(visibile === '3' ? 2 : 1);
+      const fc = t.closest<HTMLElement>('[data-filtro-condizione]');
+      if (fc) {
+        filtroCondizione = filtroCondizione === fc.dataset.filtroCondizione ? undefined : (fc.dataset.filtroCondizione as IdCondizione);
+        clic(1400);
+        return aggiornaAcademy();
       }
-      if (t.closest('[data-academy-avvia]')) return caricaProgramma();
+      if (t.closest('[data-pulisci-filtri]')) {
+        filtroTessuto = filtroCondizione = undefined;
+        return aggiornaAcademy();
+      }
+      const cat = t.closest<HTMLElement>('[data-categoria]');
+      if (cat) {
+        categoria = cat.dataset.categoria!;
+        clic(1400);
+        return aggiornaAcademy();
+      }
+      const tec = t.closest<HTMLElement>('[data-tecnica]');
+      if (tec) {
+        const id = tec.dataset.tecnica!;
+        if (tecniche.has(id)) tecniche.delete(id);
+        else tecniche.add(id);
+        clic(1400);
+        return aggiornaAcademy();
+      }
+      const voce = voceAcademy(t);
+      if (voce) return voce.info ? mostraInfo(voce) : caricaProgramma(voce);
+      if (t.closest('[data-info-avvia]') && inInfo) return caricaProgramma(inInfo);
+      if (t.closest('[data-chiudi-info]') || t.matches('[data-scheda-info]')) return void ($('[data-scheda-info]').hidden = true);
+      if (!t.closest('.ac-tendina')) for (const m of $$('[data-menu-filtro]')) m.hidden = true;
+
+      // avviso CAUTION all'ingresso in Expert
+      if (t.closest('[data-chiudi-cautela]')) {
+        $('[data-cautela]').hidden = true;
+        // "Do not show again": non ricompare nemmeno ricaricando la pagina
+        if ($<HTMLInputElement>('[data-non-mostrare]').checked)
+          try {
+            localStorage.setItem('back4-cautela', '1');
+          } catch {
+            /* memoria del browser non disponibile */
+          }
+        return clic(1500);
+      }
+
+      // rotella dei minuti
+      const min = t.closest<HTMLElement>('[data-minuti]');
+      if (min && !inCorso) {
+        const passo = Number(min.dataset.minuti);
+        const totale = durataSeduta(canali);
+        if (totale) impostaDurataTotale(canali, (Math.ceil(totale / 60) + passo) * 60);
+        else minutiPredefiniti = limita(minutiPredefiniti + passo, 1, DURATA_MAX / 60);
+        clic(1500 + passo * 200);
+        vibra(6);
+        return aggiornaTotale();
+      }
+
+      // impostazioni
+      const voceImp = t.closest<HTMLElement>('[data-voce-imp]');
+      if (voceImp) {
+        for (const b of $$('[data-voce-imp]')) b.setAttribute('aria-pressed', String(b === voceImp));
+        for (const p of $$('[data-pannello-imp]')) p.hidden = p.dataset.pannelloImp !== voceImp.dataset.voceImp;
+        if (voceImp.dataset.voceImp === 'accessori') elencaAccessori();
+        return clic(1400);
+      }
+      if (t.closest('[data-chiudi-impostazioni]')) {
+        $('[data-impostazioni-vista]').hidden = true;
+        return clic(1200);
+      }
+      const voceVoce = t.closest<HTMLElement>('[data-voce]');
+      if (voceVoce) {
+        for (const b of $$('[data-voce]')) b.setAttribute('aria-checked', String(b === voceVoce));
+        return clic(voceVoce.dataset.voce === 'Leo' ? 900 : 1600, 0.12);
+      }
 
       const col = t.closest<HTMLElement>('[data-canale]');
       const id = col?.dataset.canale as IdCorrente | undefined;
@@ -936,8 +1279,8 @@ const sagoma = [
       const tempoBtn = t.closest<HTMLElement>('[data-tempo]');
       if (id && tempoBtn) {
         const k = canali[id];
+        accendi(id);
         k.durata = limita(k.durata + Number(tempoBtn.dataset.tempo) * PASSO_DURATA, PASSO_DURATA, DURATA_MAX);
-        if (!k.attivo) k.attivo = true;
         clic(1500);
         return aggiornaTotale();
       }
@@ -947,8 +1290,7 @@ const sagoma = [
       if (id && freq) {
         canali[id].frequenza = freq.dataset.frequenza;
         canali[id].modalita = 'static';
-        if (!canali[id].attivo) canali[id].attivo = true;
-        if (canali[id].intensita === 0) canali[id].intensita = 30;
+        accendi(id);
         clic(1700);
         aggiornaTotale();
         return aggiornaProfondita();
@@ -970,8 +1312,10 @@ const sagoma = [
         swap = false;
         return aggiornaTutto();
       }
-      if (t.closest('[data-impostazioni]')) return void ($('[data-foglio]').hidden = false);
-      if (t.closest('[data-chiudi-foglio]')) return void ($('[data-foglio]').hidden = true);
+      if (t.closest('[data-impostazioni]')) {
+        $('[data-impostazioni-vista]').hidden = false;
+        return clic(1400);
+      }
       const acc = t.closest<HTMLElement>('[data-accessorio]');
       if (acc) {
         // dalla barra in basso: piastra sì/no
@@ -990,17 +1334,49 @@ const sagoma = [
       }
       if (t.closest('[data-schermo-intero]')) return void schermoIntero();
     });
-    radice.addEventListener('keydown', (e) => {
-      const z = (e.target as Element).closest?.('.academy__punto');
-      if (z && (e.key === 'Enter' || e.key === ' ')) {
-        e.preventDefault();
-        (z as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    radice.addEventListener('change', (e) => {
+      const i = e.target as HTMLInputElement;
+      if (i.dataset.opzione === 'vibrazione') opzioni.vibrazione = i.checked;
+      if (i.matches('[data-wifi]')) {
+        $('[data-reti]').hidden = !i.checked;
+        $('[data-wifi-nome]').textContent = i.checked ? 'WIFI_WINBACK' : 'Off';
+        radice.classList.toggle('sim--senza-wifi', !i.checked);
       }
     });
-    radice.addEventListener('change', (e) => {
-      const o = (e.target as HTMLInputElement).dataset.opzione as keyof typeof opzioni | undefined;
-      if (o) opzioni[o] = (e.target as HTMLInputElement).checked;
+    radice.addEventListener('input', (e) => {
+      const i = e.target as HTMLInputElement;
+      if (!i.matches('[data-volume]')) return;
+      opzioni.volume = Number(i.value);
+      i.style.setProperty('--valore', `${i.value}%`);
+      clic(1500, 0.04);
     });
+
+    function elencaAccessori() {
+      const conf = CONFIGURAZIONI.find((c) => c.id === configurazione)!;
+      const voci: [string, boolean][] = [
+        ['Return plate', conf.piastra],
+        ['TX 1', conf.tx >= 1],
+        ['TX 2', conf.tx >= 2],
+        ['RET bracelets', configurazione === 'bracciali'],
+      ];
+      $('[data-elenco-accessori]').replaceChildren(
+        ...voci.map(([nome, ok]) => {
+          const li = document.createElement('li');
+          li.classList.toggle('collegato', ok);
+          const n = document.createElement('span');
+          n.textContent = nome;
+          const st = document.createElement('small');
+          st.textContent = ok ? 'Connected' : 'Not connected';
+          li.append(n, st);
+          return li;
+        }),
+      );
+    }
+    try {
+      cautelaVista = localStorage.getItem('back4-cautela') === '1';
+    } catch {
+      /* memoria del browser non disponibile */
+    }
 
     // ——— schermo intero (sul telefono anche in orizzontale) ———
     async function schermoIntero() {
@@ -1090,7 +1466,7 @@ const sagoma = [
     height: 55.2%;
     overflow: hidden;
     border-radius: 0.4%;
-    background: radial-gradient(120% 90% at 50% 0%, #1b1e27, #0e1016 70%);
+    background: radial-gradient(130% 100% at 50% 0%, #2a3f8f, #18245a 75%);
     color: #eef1f5;
     font-family: 'Montserrat', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
     container-type: inline-size;
@@ -1169,7 +1545,7 @@ const sagoma = [
 
   /* ——— home ——— */
   .home {
-    background: #15171c;
+    background: radial-gradient(90% 80% at 50% 50%, #1f2d6b, #121a44 80%);
   }
 
   .home__onde {
@@ -1221,7 +1597,7 @@ const sagoma = [
     aspect-ratio: 1;
     border: 0;
     border-radius: 2.6cqw;
-    background: rgb(40 43 50 / 0.82);
+    background: rgb(38 56 128 / 0.82);
     backdrop-filter: blur(1cqw);
     box-shadow: 0 1cqw 3cqw rgb(0 0 0 / 0.35);
     cursor: pointer;
@@ -1231,7 +1607,7 @@ const sagoma = [
   .home__scelta:hover,
   .home__scelta:focus-visible {
     transform: scale(1.03);
-    background: rgb(52 56 64 / 0.9);
+    background: rgb(52 76 160 / 0.92);
   }
 
   .home__scelta:active {
@@ -1316,8 +1692,8 @@ const sagoma = [
     flex-direction: column;
     min-height: 0;
     border-radius: 1.8cqw;
-    background: linear-gradient(180deg, #1d2028, #16181e);
-    opacity: 0.38;
+    background: linear-gradient(180deg, #24367f, #1b2964);
+    opacity: 0.45;
     transition: opacity 0.3s ease;
   }
 
@@ -1669,7 +2045,7 @@ const sagoma = [
     background:
       repeating-radial-gradient(circle at 0 50%, transparent 0 0.8cqw, rgb(255 255 255 / 0.03) 0.8cqw 0.95cqw),
       repeating-radial-gradient(circle at 100% 50%, transparent 0 0.8cqw, rgb(255 255 255 / 0.03) 0.8cqw 0.95cqw),
-      #1a1d23;
+      #1c2a66;
   }
 
   .fondo__accessori {
@@ -1778,19 +2154,50 @@ const sagoma = [
 
   .timer__fatto {
     --fatto: 0;
-    stroke: #1a1d23;
+    stroke: #1c2a66;
     stroke-width: 6;
     stroke-dasharray: 276.5;
     stroke-dashoffset: calc(276.5 * (1 - var(--fatto)));
     transition: stroke-dashoffset 0.3s linear;
   }
 
-  .timer__tempo {
+  .timer__rotella {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: baseline;
+    gap: 0.6cqw;
     margin-top: 1.6cqw;
+  }
+
+  .timer__tempo {
     font-size: 2.6cqw;
-    font-weight: 500;
+    font-weight: 600;
     letter-spacing: 0.03em;
     font-variant-numeric: tabular-nums;
+  }
+
+  .timer__vicino {
+    min-width: 2.4cqw;
+    padding: 0.3cqw 0;
+    border: 0;
+    background: none;
+    font-size: 1.25cqw !important;
+    color: #9fb0e0 !important;
+    cursor: pointer;
+  }
+
+  .timer__vicino:active {
+    color: #fff !important;
+  }
+
+  .sim--in-corso .timer__vicino,
+  .sim--in-pausa .timer__vicino {
+    visibility: hidden;
+  }
+
+  .sim--senza-wifi .fondo__wifi {
+    opacity: 0.25;
   }
 
   .timer__tasti {
@@ -1809,7 +2216,7 @@ const sagoma = [
     padding: 0.85cqw;
     border: 0;
     border-radius: 50%;
-    background: #2a2e37;
+    background: #2d428f;
     cursor: pointer;
   }
 
@@ -1866,7 +2273,7 @@ const sagoma = [
   }
 
   .fondo__icona .foro {
-    fill: #1a1d23;
+    fill: #1c2a66;
   }
 
   .fondo__academy {
@@ -1896,195 +2303,815 @@ const sagoma = [
     color: #9aa1ab;
   }
 
-  .foglio {
+  /* ——— Academy ——— */
+  .academy {
+    background: linear-gradient(180deg, #24367d, #1a275f);
+  }
+
+  .ac-testa {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 6.4cqw;
+    padding: 0 2cqw;
+    background: linear-gradient(180deg, #3f63d6, #3555c2);
+  }
+
+  .ac-lingua {
     position: absolute;
-    right: 3cqw;
-    bottom: 14cqw;
-    display: grid;
-    gap: 1.2cqw;
-    padding: 2cqw;
-    border-radius: 1.6cqw;
-    background: #262a32;
-    box-shadow: 0 1.5cqw 4cqw rgb(0 0 0 / 0.6);
-    font-size: 1.9cqw;
-  }
-
-  .foglio[hidden] {
-    display: none;
-  }
-
-  .foglio__titolo {
-    margin: 0;
+    left: 1.6cqw;
+    padding: 0.25cqw 0.6cqw;
+    border-radius: 0.5cqw;
+    background: rgb(255 255 255 / 0.22);
+    font-size: 1.2cqw;
     font-weight: 700;
   }
 
-  .foglio label {
+  .ac-schede {
     display: flex;
-    gap: 1cqw;
-    align-items: center;
+    gap: 7cqw;
   }
 
-  .foglio button {
+  .ac-schede button {
+    padding: 0.6cqw 0;
+    border: 0;
+    background: none;
+    font-size: 1.9cqw !important;
+    font-weight: 600;
+    color: rgb(255 255 255 / 0.4) !important;
+    cursor: pointer;
+  }
+
+  .ac-schede button[aria-selected='true'] {
+    color: #fff !important;
+  }
+
+  .ac-chiudi {
+    position: absolute;
+    right: 1.4cqw;
+    top: 1cqw;
+    width: 4.2cqw;
+    height: 4.2cqw;
     padding: 0.8cqw;
     border: 0;
-    border-radius: 0.8cqw;
-    background: #3a3f4a;
+    background: none;
     cursor: pointer;
   }
 
-  /* ——— Academy ——— */
-  .academy {
-    background: radial-gradient(90% 80% at 30% 40%, #1e2230, #0e1016 75%);
-  }
-
-  .academy__corpo {
-    flex: 1;
-    display: grid;
-    grid-template-columns: 0.9fr 1.1fr;
-    gap: 2cqw;
-    min-height: 0;
-    padding: 0 3cqw 2.5cqw;
-  }
-
-  .academy__sagoma {
-    height: 100%;
+  .ac-chiudi svg {
     width: 100%;
-    min-height: 0;
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2.2;
+    stroke-linecap: round;
   }
 
-  .academy__figura path {
-    fill: rgb(120 140 180 / 0.13);
-    stroke: rgb(160 180 220 / 0.35);
-    stroke-width: 0.35;
+  .ac-filtri {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6cqw;
+    min-height: 5.4cqw;
+    background: linear-gradient(180deg, #3555c2, #2e4aa8);
+    box-shadow: 0 0.6cqw 1.4cqw rgb(0 0 0 / 0.18);
   }
 
-  .academy__punto {
-    cursor: pointer;
-    outline: none;
-  }
-
-  .academy__punto circle {
-    fill: #7dd3fc;
-  }
-
-  .academy__punto .academy__alone {
-    fill: rgb(125 211 252 / 0.18);
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: pulsa 2.2s ease-in-out infinite;
-  }
-
-  .academy__punto.scelta circle {
-    fill: #f2733a;
-  }
-
-  .academy__punto.scelta .academy__alone {
-    fill: rgb(242 115 58 / 0.3);
-  }
-
-  .academy__punto:hover .academy__alone,
-  .academy__punto:focus-visible .academy__alone {
-    fill: rgb(125 211 252 / 0.4);
-  }
-
-  @keyframes pulsa {
-    50% {
-      transform: scale(1.35);
-      opacity: 0.6;
-    }
-  }
-
-  .academy__lato {
-    min-height: 0;
-    overflow-y: auto;
-    scrollbar-width: none;
-  }
-
-  .academy__lato [hidden] {
+  .ac-filtri[hidden],
+  .ac-elenco[hidden],
+  .ac-menu[hidden],
+  .ac-riga[hidden],
+  .ac-scheda[hidden],
+  .cautela[hidden],
+  .impostazioni[hidden],
+  .imp-pannello section[hidden],
+  [data-reti][hidden] {
     display: none;
   }
 
-  .academy__lista {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1cqw;
+  .ac-tendina {
+    position: relative;
   }
 
-  .academy__lista--fasi {
-    grid-template-columns: 1fr;
-  }
-
-  .academy__lista button {
-    display: grid;
-    gap: 0.4cqw;
-    padding: 1.5cqw 1.6cqw;
+  .ac-tendina > button,
+  .ac-pulisci {
+    display: flex;
+    align-items: center;
+    gap: 0.8cqw;
+    padding: 0.6cqw 0.4cqw;
     border: 0;
-    border-radius: 1.4cqw;
-    background: rgb(40 43 50 / 0.85);
-    font-size: 1.9cqw !important;
+    background: none;
+    font-size: 1.45cqw !important;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+  }
+
+  .freccia {
+    width: 0.9cqw;
+    height: 0.9cqw;
+    border-right: 0.3cqw solid currentColor;
+    border-bottom: 0.3cqw solid currentColor;
+    transform: translateY(-25%) rotate(45deg);
+  }
+
+  .ac-pulisci:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  .ac-menu {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    display: grid;
+    min-width: 16cqw;
+    padding: 0.6cqw;
+    border-radius: 1cqw;
+    background: #2a3f92;
+    box-shadow: 0 1.2cqw 3cqw rgb(0 0 0 / 0.45);
+  }
+
+  .ac-menu button {
+    padding: 0.9cqw 1.2cqw;
+    border: 0;
+    border-radius: 0.6cqw;
+    background: none;
+    font-size: 1.6cqw !important;
     text-align: left;
     cursor: pointer;
   }
 
-  .academy__lista button.scelta,
-  .academy__lista button:hover {
-    background: rgb(60 64 74 / 0.95);
-    box-shadow: inset 0.35cqw 0 0 #f2733a;
+  .ac-menu button:hover,
+  .ac-menu button[aria-pressed='true'] {
+    background: rgb(255 255 255 / 0.14);
   }
 
-  .academy__lista small {
-    font-size: 1.5cqw;
-    color: #9aa1ab;
-    line-height: 1.35;
+  .ac-filtri--care {
+    gap: 2.6cqw;
   }
 
-  .academy__programma {
+  .ac-tecnica {
+    width: 3.6cqw;
+    height: 3.6cqw;
+    padding: 0.5cqw;
+    border: 0;
+    border-radius: 0.8cqw;
+    background: none;
+    cursor: pointer;
+  }
+
+  .ac-tecnica[aria-pressed='true'] {
+    background: rgb(46 230 197 / 0.2);
+  }
+
+  .ac-tecnica svg,
+  .ac-simbolo svg {
+    width: 100%;
+    fill: none;
+    stroke: #e7ecff;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .ac-divisore {
+    width: 1px;
+    height: 3cqw;
+    background: rgb(255 255 255 / 0.3);
+  }
+
+  .ac-categoria {
+    padding: 0.6cqw 0;
+    border: 0;
+    background: none;
+    font-size: 1.4cqw !important;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+  }
+
+  .ac-categoria[aria-pressed='true'] {
+    color: #2ee6c5 !important;
+  }
+
+  .ac-elenco {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.6cqw 3cqw 1.6cqw 3cqw;
+    scrollbar-width: thin;
+    scrollbar-color: #4f74e6 transparent;
+  }
+
+  .ac-riga {
     display: grid;
-    gap: 1cqw;
-    margin: 0 0 1.6cqw;
+    grid-template-columns: 2cqw 1.6fr 0.6fr 0.7fr 0.5fr 4cqw 4.4cqw;
+    align-items: center;
+    min-height: 7.6cqw;
+    border-bottom: 1px solid rgb(255 255 255 / 0.08);
+    font-size: 1.5cqw;
+  }
+
+  .ac-riga--care {
+    grid-template-columns: 3.4cqw 15cqw 1fr 6.5cqw 4cqw 4.4cqw;
+  }
+
+  .ac-riga strong {
+    font-weight: 700;
+    font-size: 1.55cqw;
+  }
+
+  .ac-punto {
+    width: 0.9cqw;
+    height: 0.9cqw;
+    border-radius: 50%;
+  }
+
+  .ac-punto--acute {
+    background: #2ee6c5;
+  }
+
+  .ac-punto--subacute {
+    background: #f5d76e;
+  }
+
+  .ac-punto--chronic {
+    background: #f472b6;
+  }
+
+  .ac-simbolo {
+    width: 2.2cqw;
+  }
+
+  .ac-tempo {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    padding-right: 1cqw;
+  }
+
+  .ac-info {
+    justify-self: center;
+    width: 2.8cqw;
+    height: 2.8cqw;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #33499b;
+    font-family: Georgia, serif !important;
+    font-size: 1.5cqw !important;
+    font-weight: 700;
+    font-style: italic;
+    cursor: pointer;
+  }
+
+  .ac-avvia {
+    justify-self: end;
+    width: 3.8cqw;
+    height: 3.8cqw;
+    padding: 0.7cqw;
+    border: 0;
+    border-radius: 50%;
+    background: #2ee6a0;
+    box-shadow: 0 0 1.4cqw rgb(46 230 160 / 0.45);
+    cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+
+  .ac-avvia:active {
+    transform: scale(0.9);
+  }
+
+  .ac-avvia svg {
+    width: 100%;
+    fill: #fff;
+  }
+
+  /* scheda "i" del programma */
+  .ac-scheda {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    background: rgb(10 16 45 / 0.6);
+  }
+
+  .ac-scheda__box,
+  .cautela__box {
+    position: relative;
+    width: min(70cqw, 92%);
+    padding: 2.6cqw 3cqw;
+    border-radius: 1.8cqw;
+    background: linear-gradient(180deg, #3050b8, #233a8a);
+    box-shadow: 0 2cqw 5cqw rgb(0 0 0 / 0.5);
+  }
+
+  .ac-scheda__titolo,
+  .cautela__titolo {
+    margin: 0;
+    color: #fff;
+    font-size: 2.6cqw;
+    font-weight: 700;
+  }
+
+  .ac-scheda__sotto {
+    margin: 0.4cqw 0 1.6cqw;
+    font-size: 1.6cqw;
+    color: #c5d0f5;
+  }
+
+  .ac-scheda__correnti {
+    display: grid;
+    gap: 0.8cqw;
+    margin: 0 0 1.8cqw;
     padding: 0;
     list-style: none;
   }
 
-  .academy__programma :global(li) {
+  .ac-scheda__correnti :global(li) {
     display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 0 1.4cqw;
-    padding: 1.2cqw 1.6cqw;
+    grid-template-columns: 9cqw 1fr auto;
+    gap: 1.4cqw;
+    align-items: center;
+    padding: 0.9cqw 1.4cqw;
     border-left: 0.6cqw solid var(--colore);
-    border-radius: 1cqw;
-    background: rgb(40 43 50 / 0.85);
-    font-size: 1.7cqw;
+    border-radius: 0.8cqw;
+    background: rgb(255 255 255 / 0.08);
+    font-size: 1.5cqw;
   }
 
-  .academy__programma :global(strong) {
-    grid-row: span 2;
-    align-self: center;
-    font-size: 2.1cqw;
-  }
-
-  .academy__programma :global(em) {
+  .ac-scheda__correnti :global(em) {
     font-style: normal;
-    color: #9aa1ab;
+    color: #c5d0f5;
   }
 
-  .academy__avvia {
+  .ac-scheda__avvia {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6cqw;
     width: 100%;
-    padding: 1.6cqw;
+    padding: 1.3cqw;
     border: 0;
-    border-radius: 1.4cqw;
-    background: linear-gradient(90deg, #f2733a, #e0452b);
-    font-size: 2.1cqw !important;
-    font-weight: 700;
-    letter-spacing: 0.06em;
+    border-radius: 999px;
+    background: #2ee6a0;
+    color: #0b2a2a !important;
+    font-size: 1.9cqw !important;
+    font-weight: 800;
+    letter-spacing: 0.1em;
     cursor: pointer;
   }
 
-  .academy__nota {
+  .ac-scheda__avvia svg {
+    width: 2.6cqw;
+    fill: currentColor;
+  }
+
+  .ac-scheda__nota {
     margin: 1cqw 0 0;
-    font-size: 1.4cqw;
-    color: #6b7280;
+    font-size: 1.2cqw;
+    color: #9fb0e0;
     text-align: center;
+  }
+
+  /* ——— CAUTION all'ingresso in Expert ——— */
+  .cautela {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    display: grid;
+    place-items: center;
+    background: rgb(10 16 45 / 0.55);
+  }
+
+  .cautela__titolo {
+    text-align: center;
+  }
+
+  .cautela__testo {
+    margin: 0.4cqw 0 1.8cqw;
+    font-size: 1.5cqw;
+    text-align: center;
+  }
+
+  .cautela__figure {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2cqw;
+  }
+
+  .cautela__figura {
+    position: relative;
+    margin: 0;
+    padding: 1.2cqw;
+    border-radius: 1.2cqw;
+    background: rgb(255 255 255 / 0.07);
+    text-align: center;
+    font-size: 1.3cqw;
+    color: #c5d0f5;
+  }
+
+  .cautela__segno {
+    position: absolute;
+    top: 0.8cqw;
+    left: 0.8cqw;
+    display: grid;
+    place-items: center;
+    width: 2.4cqw;
+    height: 2.4cqw;
+    border: 0.2cqw solid #2ee6a0;
+    border-radius: 50%;
+    color: #2ee6a0;
+    font-size: 1.5cqw;
+  }
+
+  .cautela__figura--no .cautela__segno {
+    border-color: #f87171;
+    color: #f87171;
+  }
+
+  .cautela__figura svg {
+    width: 70%;
+    margin: 0 auto 0.6cqw;
+    fill: none;
+    stroke-linecap: round;
+  }
+
+  .cautela__tx {
+    fill: #dfe5f2;
+    stroke: #9aa6c4;
+  }
+
+  .cautela__stelo {
+    stroke: #9aa6c4;
+    stroke-width: 3;
+  }
+
+  .cautela__elettrodo {
+    fill: #b9c2d6;
+    stroke: #7f8aa8;
+  }
+
+  .cautela__freccia {
+    stroke: #2ee6a0;
+    stroke-width: 2.4;
+  }
+
+  .cautela__figura--no .cautela__freccia {
+    stroke: #f87171;
+  }
+
+  .cautela__piede {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 1.8cqw;
+    font-size: 1.4cqw;
+  }
+
+  .cautela__ok {
+    width: 4.4cqw;
+    height: 4.4cqw;
+    padding: 0.9cqw;
+    border: 0;
+    border-radius: 50%;
+    background: #2ee6a0;
+    cursor: pointer;
+  }
+
+  .cautela__ok svg {
+    width: 100%;
+    fill: none;
+    stroke: #fff;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* interruttore come sullo schermo (verde acqua quando acceso) */
+  .interruttore {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 1cqw;
+    cursor: pointer;
+  }
+
+  .interruttore input {
+    position: absolute;
+    opacity: 0;
+  }
+
+  .interruttore input + span {
+    position: relative;
+    flex: none;
+    width: 4.4cqw;
+    height: 2.4cqw;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.22);
+    transition: background-color 0.2s ease;
+  }
+
+  .interruttore input + span::after {
+    content: '';
+    position: absolute;
+    top: 0.3cqw;
+    left: 0.3cqw;
+    width: 1.8cqw;
+    height: 1.8cqw;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.2s ease;
+  }
+
+  .interruttore input:checked + span {
+    background: #2ee6c5;
+  }
+
+  .interruttore input:checked + span::after {
+    transform: translateX(2cqw);
+  }
+
+  .interruttore input:focus-visible + span {
+    outline: 0.3cqw solid #fff;
+  }
+
+  /* ——— Settings ——— */
+  .impostazioni {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    display: grid;
+    grid-template-columns: 30cqw 1fr;
+    background: #2b3e88;
+  }
+
+  .imp-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4cqw;
+    padding: 3cqw 0 2cqw;
+    background: #24357a;
+  }
+
+  .imp-menu__titolo {
+    margin: 0 0 2.4cqw 3.4cqw;
+    font-size: 3.4cqw;
+    font-weight: 700;
+  }
+
+  .imp-voce {
+    display: flex;
+    align-items: center;
+    gap: 1.6cqw;
+    padding: 1.1cqw 3cqw;
+    border: 0;
+    background: none;
+    font-size: 1.6cqw !important;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .imp-voce[aria-pressed='true'] {
+    background: rgb(255 255 255 / 0.08);
+  }
+
+  .imp-voce small {
+    display: block;
+    font-size: 0.95cqw;
+    letter-spacing: 0.04em;
+  }
+
+  .imp-voce__icona {
+    display: grid;
+    place-items: center;
+    width: 3cqw;
+    height: 3cqw;
+    padding: 0.5cqw;
+    border-radius: 0.7cqw;
+    background: #4062c9;
+  }
+
+  .imp-voce[aria-pressed='true'] .imp-voce__icona {
+    background: #2ee6a0;
+  }
+
+  .imp-voce__icona svg {
+    width: 100%;
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .imp-pannello {
+    position: relative;
+    padding: 4.6cqw 5cqw 2cqw 4cqw;
+    overflow-y: auto;
+  }
+
+  .imp-pannello h4 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 0 1.6cqw;
+    padding-bottom: 1.6cqw;
+    border-bottom: 1px solid rgb(255 255 255 / 0.18);
+    font-size: 2cqw;
+    font-weight: 700;
+    color: #fff;
+  }
+
+  .imp-nota {
+    margin: 0;
+    font-size: 1.4cqw;
+    color: #c5d0f5;
+  }
+
+  .imp-rete {
+    display: flex;
+    justify-content: space-between;
+    margin: 0 0 1.4cqw;
+    padding: 1.4cqw 1.6cqw;
+    border-radius: 0.8cqw;
+    background: rgb(255 255 255 / 0.08);
+    font-size: 1.5cqw;
+    font-weight: 700;
+  }
+
+  .imp-rete__avviso {
+    display: grid;
+    place-items: center;
+    width: 2cqw;
+    height: 2cqw;
+    border: 0.2cqw solid #f87171;
+    border-radius: 50%;
+    color: #f87171;
+    font-size: 1.2cqw;
+  }
+
+  .imp-riga {
+    display: flex;
+    align-items: center;
+    gap: 3cqw;
+    margin-bottom: 2.4cqw;
+    font-size: 1.5cqw;
+    font-weight: 600;
+  }
+
+  .imp-riga > span:first-child {
+    width: 8cqw;
+  }
+
+  .imp-riga input[type='range'] {
+    --valore: 0%;
+    flex: 1;
+    height: 1cqw;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #2ee6c5 var(--valore), rgb(255 255 255 / 0.22) var(--valore));
+    appearance: none;
+    cursor: pointer;
+  }
+
+  .imp-riga input[type='range']::-webkit-slider-thumb {
+    width: 2.6cqw;
+    height: 2.6cqw;
+    border-radius: 50%;
+    background: #fff;
+    appearance: none;
+  }
+
+  .imp-riga input[type='range']::-moz-range-thumb {
+    width: 2.6cqw;
+    height: 2.6cqw;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+  }
+
+  .imp-segmenti {
+    display: flex;
+    gap: 0.6cqw;
+    padding: 0.4cqw;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.1);
+  }
+
+  .imp-segmenti button {
+    min-width: 8cqw;
+    padding: 0.6cqw 1.6cqw;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    font-size: 1.4cqw !important;
+    cursor: pointer;
+  }
+
+  .imp-segmenti button[aria-checked='true'] {
+    background: #4062c9;
+  }
+
+  .imp-modi {
+    display: flex;
+    align-items: center;
+    gap: 3cqw;
+  }
+
+  .imp-miniature {
+    display: flex;
+    gap: 1cqw;
+  }
+
+  .imp-mini {
+    width: 8cqw;
+    aspect-ratio: 3 / 2;
+    border: 0.2cqw solid rgb(255 255 255 / 0.25);
+    border-radius: 0.6cqw;
+    cursor: pointer;
+  }
+
+  .imp-mini--home {
+    background:
+      linear-gradient(90deg, #ff5a7a 0 12%, transparent 12% 88%, #3b82f6 88%),
+      radial-gradient(circle at 38% 50%, #3a4f9e 0 14%, transparent 15%),
+      radial-gradient(circle at 62% 50%, #3a4f9e 0 14%, transparent 15%),
+      #1a2550;
+  }
+
+  .imp-mini--academy {
+    background:
+      linear-gradient(#3f63d6 0 22%, transparent 22%),
+      repeating-linear-gradient(180deg, transparent 0 14%, rgb(255 255 255 / 0.25) 14% 16%),
+      #24367d;
+  }
+
+  .imp-mini--expert {
+    background:
+      linear-gradient(90deg, #f2733a 0 3%, transparent 3% 20%, #4f46e5 20% 23%, transparent 23% 40%, #2dd4bf 40% 43%, transparent 43%),
+      #1b2964;
+  }
+
+  .imp-sempre {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.8cqw;
+    max-width: 12cqw;
+    font-size: 1.1cqw;
+    text-align: center;
+  }
+
+  .imp-accessori {
+    display: grid;
+    gap: 0.8cqw;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .imp-accessori :global(li) {
+    display: flex;
+    justify-content: space-between;
+    padding: 1.2cqw 1.6cqw;
+    border-radius: 0.8cqw;
+    background: rgb(255 255 255 / 0.06);
+    font-size: 1.5cqw;
+    font-weight: 600;
+  }
+
+  .imp-accessori :global(small) {
+    color: #9fb0e0;
+  }
+
+  .imp-accessori :global(li.collegato small) {
+    color: #2ee6a0;
+  }
+
+  .imp-info {
+    margin: 0;
+    font-size: 1.15cqw;
+  }
+
+  .imp-info div {
+    display: flex;
+    justify-content: space-between;
+    max-width: 30cqw;
+    line-height: 1.5;
+  }
+
+  .imp-info dd {
+    margin: 0;
+  }
+
+  .imp-info__gruppo {
+    margin-top: 0.8cqw;
+    font-size: 1.4cqw;
+    font-weight: 700;
   }
 
   /* ——— demo 3D ——— */
@@ -2552,7 +3579,6 @@ const sagoma = [
   @media (prefers-reduced-motion: reduce) {
     .home__banda,
     .col__onda,
-    .academy__punto .academy__alone,
     .corpo :global(.flusso) {
       animation: none;
     }
