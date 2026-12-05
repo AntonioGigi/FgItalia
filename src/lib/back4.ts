@@ -232,21 +232,164 @@ export const ZONE = [
 ] as const;
 export type IdZona = (typeof ZONE)[number]['id'];
 
-export const FASI = [
-  { id: 'acuta', nome: 'Fase acuta', descrizione: 'Dolore e infiammazione recenti: drenaggio e controllo del dolore.' },
-  { id: 'subacuta', nome: 'Fase subacuta', descrizione: 'Riparazione dei tessuti: circolazione e mobilità.' },
-  { id: 'cronica', nome: 'Fase cronica', descrizione: 'Dolore persistente e rigidità: azione profonda.' },
-] as const;
-export type IdFase = (typeof FASI)[number]['id'];
+// ——— modalità Academy: le stesse voci dello schermo vero (Guided Selection e Care+ Programs) ———
 
-const ARTICOLARI: IdZona[] = ['spalla', 'gomito', 'polso', 'ginocchio', 'caviglia', 'anca'];
+export const TESSUTI = [
+  { id: 'skin', nome: 'Skin', it: 'Cute' },
+  { id: 'muscle', nome: 'Muscle', it: 'Muscolo' },
+  { id: 'joint', nome: 'Joint', it: 'Articolazione' },
+  { id: 'tendon', nome: 'Tendon', it: 'Tendine' },
+  { id: 'nerve', nome: 'Nerve', it: 'Nervo' },
+] as const;
+export type IdTessuto = (typeof TESSUTI)[number]['id'];
+
+/** il pallino colorato di ogni riga indica la fase: acuta azzurro, subacuta giallo, cronica rosa */
+export const CONDIZIONI = [
+  { id: 'acute', nome: 'Acute', it: 'acuta', colore: '#2ee6c5' },
+  { id: 'subacute', nome: 'Subacute', it: 'subacuta', colore: '#f5d76e' },
+  { id: 'chronic', nome: 'Chronic', it: 'cronica', colore: '#f472b6' },
+] as const;
+export type IdCondizione = (typeof CONDIZIONI)[number]['id'];
+
+export interface VoceGuidata {
+  nome: string;
+  /** spiegazione in italiano per il pulsante "i" */
+  it: string;
+  tessuto: IdTessuto;
+  condizione: IdCondizione;
+  minuti: number;
+}
+
+const OBIETTIVI: Record<string, string> = {
+  Microcirculation: 'Riattiva la microcircolazione',
+  'Elasticity enhancement': 'Migliora l’elasticità dei tessuti',
+  'Pain relief': 'Riduce il dolore',
+  'Tension relief': 'Scioglie le tensioni',
+  'Warm up': 'Riscaldamento prima dell’attività',
+  'Pressure relief': 'Allevia la pressione articolare',
+  'Calm down': 'Calma l’infiammazione',
+};
+const voce = (nome: string, tessuto: IdTessuto, condizione: IdCondizione, minuti: number): VoceGuidata => ({
+  nome,
+  tessuto,
+  condizione,
+  minuti,
+  it: OBIETTIVI[nome] ?? nome,
+});
+
+export const GUIDATI: VoceGuidata[] = [
+  voce('Microcirculation', 'skin', 'acute', 6),
+  voce('Elasticity enhancement', 'skin', 'chronic', 8),
+  voce('Pain relief', 'muscle', 'acute', 8),
+  voce('Tension relief', 'muscle', 'acute', 5),
+  voce('Warm up', 'muscle', 'subacute', 6),
+  voce('Tension relief', 'muscle', 'chronic', 7),
+  voce('Elasticity enhancement', 'muscle', 'chronic', 10),
+  voce('Pain relief', 'joint', 'acute', 8),
+  voce('Pressure relief', 'joint', 'acute', 10),
+  voce('Tension relief', 'joint', 'subacute', 10),
+  voce('Pain relief', 'joint', 'chronic', 12),
+  voce('Elasticity enhancement', 'joint', 'chronic', 10),
+  voce('Microcirculation', 'tendon', 'acute', 5),
+  voce('Pain relief', 'tendon', 'acute', 6),
+  voce('Calm down', 'tendon', 'acute', 5),
+  voce('Warm up', 'tendon', 'subacute', 8),
+  voce('Elasticity enhancement', 'tendon', 'chronic', 10),
+  voce('Pain relief', 'nerve', 'acute', 15),
+  voce('Pain relief', 'nerve', 'subacute', 15),
+  voce('Pain relief', 'nerve', 'chronic', 15),
+];
+
+export const CATEGORIE_CARE = [
+  { id: 'therapeutic', nome: 'THERAPEUTIC' },
+  { id: 'sport', nome: 'SPORT' },
+  { id: 'women', nome: 'WO(MEN)' },
+  { id: 'aesthetic', nome: 'AESTHETIC' },
+] as const;
+export type IdCategoriaCare = (typeof CATEGORIE_CARE)[number]['id'];
+
+export interface ProgrammaCare {
+  nome: string;
+  descrizione: string;
+  it: string;
+  minuti: number;
+  categoria: IdCategoriaCare;
+  /** "mani" = si lavora col manipolo, "elettrodi" = elettrodi adesivi a mani libere */
+  tecnica: 'mani' | 'elettrodi';
+  /** su quale tessuto e fase si basa il programma dimostrativo */
+  base: [IdTessuto, IdCondizione];
+}
+
+const care = (
+  categoria: IdCategoriaCare,
+  tecnica: ProgrammaCare['tecnica'],
+  nome: string,
+  descrizione: string,
+  minuti: number,
+  it: string,
+  base: ProgrammaCare['base'],
+): ProgrammaCare => ({ categoria, tecnica, nome, descrizione, minuti, it, base });
+
+export const CARE: ProgrammaCare[] = [
+  care('therapeutic', 'elettrodi', 'Rehab+', 'Muscle activation and strength', 20, 'Riattivazione e forza muscolare', ['muscle', 'subacute']),
+  care('therapeutic', 'elettrodi', 'Painfree+', 'Tension & pain relief', 20, 'Tensioni e dolore', ['muscle', 'acute']),
+  care('therapeutic', 'elettrodi', 'Pushback+', 'Circulatory action', 25, 'Azione sulla circolazione', ['skin', 'acute']),
+  care('sport', 'elettrodi', 'Recover+', 'Post-workout recovery', 20, 'Recupero dopo l’allenamento', ['muscle', 'subacute']),
+  care('sport', 'elettrodi', 'Fit+', 'Resistance & body sculpting', 20, 'Resistenza e tonificazione', ['muscle', 'chronic']),
+  care('sport', 'elettrodi', 'Perf+', 'Strength & explosiveness', 20, 'Forza ed esplosività', ['muscle', 'chronic']),
+  care('sport', 'elettrodi', 'MuscleBack+', 'Anti-sedentary muscle strength', 20, 'Forza muscolare contro la sedentarietà', ['muscle', 'subacute']),
+  care('women', 'elettrodi', 'Mom+', 'Resuming work after childbirth', 20, 'Ripresa dopo il parto', ['muscle', 'subacute']),
+  care('women', 'elettrodi', 'Slim+', 'Body firming', 30, 'Rassodamento', ['skin', 'chronic']),
+  care('women', 'elettrodi', 'MuscleBack+', 'Anti-sedentary muscle strength', 20, 'Forza muscolare contro la sedentarietà', ['muscle', 'subacute']),
+  care('aesthetic', 'elettrodi', 'Slim+', 'Body firming', 30, 'Rassodamento', ['skin', 'chronic']),
+  care('aesthetic', 'mani', 'Fatty area', 'Sculpting, silhouette toning', 15, 'Modellamento della silhouette', ['skin', 'chronic']),
+  care('aesthetic', 'mani', 'Face toning', 'Combating facial sagging', 25, 'Contro il rilassamento del viso', ['skin', 'chronic']),
+  care('aesthetic', 'mani', 'Liquid retention', 'Blood flow enhancement', 20, 'Ritenzione idrica: migliora il flusso', ['skin', 'acute']),
+  care('aesthetic', 'mani', 'Fibrous cellulite', 'Release anchor points', 20, 'Cellulite fibrosa', ['skin', 'chronic']),
+  care('aesthetic', 'mani', 'Aqueous cellulite', 'Drainage and sculpting', 20, 'Cellulite acquosa: drenaggio', ['skin', 'acute']),
+  care('aesthetic', 'mani', 'Adipose cellulite', 'Sculpting and toning', 25, 'Cellulite adiposa', ['skin', 'chronic']),
+  care('aesthetic', 'mani', 'Sagging skin', 'Lifting', 15, 'Pelle rilassata: effetto lifting', ['skin', 'chronic']),
+  care('aesthetic', 'mani', 'Touch of radiance', 'Purification and toning', 20, 'Luminosità della pelle', ['skin', 'acute']),
+  care('aesthetic', 'mani', 'Neckline', 'Sculpting and toning', 20, 'Décolleté', ['skin', 'chronic']),
+  care('aesthetic', 'mani', 'Bloated face', 'Double chin sculpting', 20, 'Viso gonfio e doppio mento', ['skin', 'acute']),
+];
+
+/** zona del corpo (pannello "Sul paziente") usata per ogni tessuto */
+export const ZONA_TESSUTO: Record<IdTessuto, IdZona> = {
+  skin: 'dorsale',
+  muscle: 'lombare',
+  joint: 'ginocchio',
+  tendon: 'gomito',
+  nerve: 'cervicale',
+};
+
+/**
+ * Porta la seduta alla durata indicata: le durate dei canali attivi crescono o calano in proporzione
+ * (a passi di 30 secondi), come quando si gira la rotella del tempo sul dispositivo.
+ */
+export function impostaDurataTotale(canali: Record<IdCorrente, Canale>, secondi: number) {
+  const obiettivo = limita(secondi, PASSO_DURATA, DURATA_MAX);
+  for (const via of [1, 2] as const) {
+    const attivi = CORRENTI.filter((c) => c.via === via && canali[c.id].attivo);
+    const somma = attivi.reduce((s, c) => s + canali[c.id].durata, 0);
+    if (!somma) continue;
+    let resto = obiettivo;
+    attivi.forEach((c, i) => {
+      const k = canali[c.id];
+      const ultimo = i === attivi.length - 1;
+      k.durata = ultimo ? Math.max(PASSO_DURATA, resto) : Math.max(PASSO_DURATA, Math.round((k.durata / somma) * obiettivo / PASSO_DURATA) * PASSO_DURATA);
+      resto -= k.durata;
+    });
+  }
+  return canali;
+}
 
 /**
  * Programma di ESEMPIO per la demo, costruito con le correnti della scheda tecnica.
  * I protocolli veri sono nella libreria Academy del dispositivo e vanno scelti dal professionista.
  */
-export function programmaEsempio(zona: IdZona, fase: IdFase): Record<IdCorrente, Canale> {
-  const articolare = ARTICOLARI.includes(zona);
+export function programmaAcademy(tessuto: IdTessuto, condizione: IdCondizione, minuti: number): Record<IdCorrente, Canale> {
+  const articolare = tessuto === 'joint' || tessuto === 'tendon';
   const spento = (modalita: string, extra: Partial<Canale> = {}): Canale => ({ attivo: false, modalita, intensita: 0, durata: 150, ...extra });
   const canali: Record<IdCorrente, Canale> = {
     cet: spento('soft', { livello: 'low' }),
@@ -255,11 +398,11 @@ export function programmaEsempio(zona: IdZona, fase: IdFase): Record<IdCorrente,
     ems: spento('radial'),
     mix: spento('pulse', { livello: 'medium', frequenza: '5 Hz' }),
   };
-  if (fase === 'acuta') {
+  if (condizione === 'acute') {
     Object.assign(canali.cet, { attivo: true, modalita: 'soft', livello: 'low', intensita: 40, durata: 180 });
     Object.assign(canali.tens, { attivo: true, modalita: 'static', frequenza: '25 Hz', intensita: 45, durata: 180 });
     Object.assign(canali.ems, { attivo: true, modalita: 'drain', intensita: 35, durata: 120 });
-  } else if (fase === 'subacuta') {
+  } else if (condizione === 'subacute') {
     Object.assign(canali.cet, { attivo: true, modalita: 'dynamic', livello: 'medium', intensita: 60, durata: 150 });
     Object.assign(canali.ret, { attivo: true, modalita: articolare ? 'dynamic' : 'soft', livello: 'medium', intensita: 50, durata: 150 });
     Object.assign(canali.tens, { attivo: true, modalita: 'static', frequenza: '5 Hz', intensita: 40, durata: 150 });
@@ -270,5 +413,15 @@ export function programmaEsempio(zona: IdZona, fase: IdFase): Record<IdCorrente,
     Object.assign(canali.tens, { attivo: true, modalita: 'static', frequenza: '2 Hz', intensita: 45, durata: 150 });
     Object.assign(canali.mix, { attivo: !articolare, intensita: 50, durata: 120 });
   }
-  return canali;
+  if (tessuto === 'skin') {
+    // cute: solo correnti superficiali
+    Object.assign(canali.ret, { attivo: false });
+    Object.assign(canali.cet, { modalita: 'soft' });
+    Object.assign(canali.mix, { attivo: true, intensita: 45, durata: 150 });
+  }
+  if (tessuto === 'nerve') {
+    Object.assign(canali.tens, { attivo: true, modalita: 'dynamic', intensita: 50 });
+    Object.assign(canali.ems, { attivo: false });
+  }
+  return impostaDurataTotale(canali, minuti * 60);
 }

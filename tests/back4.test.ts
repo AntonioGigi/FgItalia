@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CORRENTI, FASI, ZONE, durataSeduta, frequenzeCanale, inErogazione, limita, modalita, profondita, programmaEsempio, tempo } from '../src/lib/back4';
+import { CARE, CORRENTI, GUIDATI, durataSeduta, frequenzeCanale, impostaDurataTotale, inErogazione, limita, modalita, profondita, programmaAcademy, tempo } from '../src/lib/back4';
 
 const canale = (attivo: boolean, modalita: string, intensita: number, durata: number, extra = {}) => ({ attivo, modalita, intensita, durata, ...extra });
 
@@ -41,12 +41,21 @@ describe('simulatore BACK4', () => {
     expect(p.molli.livello).toBe(0);
   });
 
-  it('ogni zona e fase dà un programma di esempio valido', () => {
-    for (const z of ZONE)
-      for (const f of FASI) {
-        const attivi = Object.values(programmaEsempio(z.id, f.id)).filter((c) => c.attivo);
-        expect(attivi.length).toBeGreaterThan(0);
-        for (const c of attivi) expect(c.intensita).toBeGreaterThan(0);
-      }
+  it('ogni voce Academy carica un programma valido, lungo quanto indicato sullo schermo', () => {
+    for (const v of [...GUIDATI, ...CARE.map((c) => ({ tessuto: c.base[0], condizione: c.base[1], minuti: c.minuti }))]) {
+      const canali = programmaAcademy(v.tessuto, v.condizione, v.minuti);
+      const attivi = Object.values(canali).filter((c) => c.attivo);
+      expect(attivi.length).toBeGreaterThan(0);
+      for (const c of attivi) expect(c.intensita).toBeGreaterThan(0);
+      expect(durataSeduta(canali)).toBe(v.minuti * 60);
+    }
+  });
+
+  it('la rotella del tempo allunga o accorcia la seduta in proporzione', () => {
+    const canali = programmaAcademy('muscle', 'chronic', 10);
+    impostaDurataTotale(canali, 16 * 60);
+    expect(durataSeduta(canali)).toBe(16 * 60);
+    impostaDurataTotale(canali, 1);
+    expect(durataSeduta(canali)).toBeGreaterThanOrEqual(30);
   });
 });
