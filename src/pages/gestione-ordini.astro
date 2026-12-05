@@ -17,21 +17,54 @@ import { sito } from '../lib/sito';
   </head>
   <body>
     <BarraPannello attiva="ordini">
+      <span class="barra__utente" data-utente hidden></span>
       <button class="barra__esci" type="button" data-esci hidden>Esci</button>
     </BarraPannello>
 
     <main class="pannello">
       <form class="accesso" data-accesso hidden>
         <Icona nome="lucchetto" dimensione={32} />
-        <h1>Pannello ordini</h1>
-        <label><span>Password</span><input type="password" name="password" required autocomplete="current-password" /></label>
+        <h1 data-titolo-accesso>Pannello ordini</h1>
+        <label data-campo-email hidden><span>La tua email</span><input type="email" name="email" autocomplete="username" /></label>
+        <label><span data-etichetta-password>Password</span><input type="password" name="password" required autocomplete="current-password" /></label>
         <label data-campo-codice hidden>
           <span>Codice dall’app di autenticazione</span>
           <input name="codice" inputmode="numeric" autocomplete="one-time-code" maxlength="11" placeholder="123456" />
         </label>
         <button class="pulsante pulsante--primario" type="submit">Entra</button>
         <p class="errore" role="alert" data-errore-accesso hidden></p>
+        <button class="collegamento accesso__modo" type="button" data-modo-accesso>Sei un collaboratore? Entra con la tua email</button>
       </form>
+
+      <section class="accesso invito" data-invito hidden>
+        <Icona nome="lucchetto" dimensione={32} />
+        <h1 data-invito-titolo>Benvenuto</h1>
+        <p data-invito-testo>Controllo l’invito…</p>
+        <form class="invito__passo" data-invito-password hidden>
+          <label><span>Scegli una password (almeno 8 caratteri)</span><input type="password" name="password" required minlength="8" autocomplete="new-password" /></label>
+          <label><span>Ripetila</span><input type="password" name="ripeti" required minlength="8" autocomplete="new-password" /></label>
+          <button class="pulsante pulsante--primario" type="submit">Continua</button>
+        </form>
+        <form class="invito__passo" data-invito-2fa hidden>
+          <p>
+            <strong>Ultimo passo: la verifica in due passaggi.</strong> Installa sul telefono un’app di autenticazione (Google Authenticator,
+            Microsoft Authenticator…), tocca “+” e inquadra il codice QR.
+          </p>
+          <div class="sicurezza__immagine" data-invito-qr></div>
+          <p class="invito__chiave">Oppure inserisci a mano la chiave: <code data-invito-chiave></code> · <a data-invito-link href="#">dal telefono tocca qui</a></p>
+          <label><span>Codice a 6 cifre dell’app</span><input name="codice" required inputmode="numeric" autocomplete="one-time-code" maxlength="6" /></label>
+          <button class="pulsante pulsante--primario" type="submit">Attiva l’accesso</button>
+        </form>
+        <div class="invito__passo sicurezza__codici" data-invito-codici hidden>
+          <p>
+            <strong>Salva subito questi codici di recupero</strong> (stampali o tienili in un posto sicuro). Servono per entrare se perdi il
+            telefono: ognuno vale una volta sola e non verranno più mostrati.
+          </p>
+          <ul data-invito-elenco></ul>
+          <button class="pulsante pulsante--primario" type="button" data-invito-entra>Ho salvato i codici, entra nel pannello</button>
+        </div>
+        <p class="errore" role="alert" data-invito-errore hidden></p>
+      </section>
 
       <section data-elenco hidden>
         <div class="filtri" role="tablist">
@@ -39,21 +72,49 @@ import { sito } from '../lib/sito';
           <button type="button" data-filtro="spediti" aria-pressed="false">Spediti</button>
           <button type="button" data-filtro="tutti" aria-pressed="false">Tutti</button>
           <button type="button" data-filtro="assistenza" aria-pressed="false">Assistenza <span data-conta="assistenza"></span></button>
-          <button type="button" data-filtro="preventivi" aria-pressed="false">Preventivi</button>
+          <button type="button" data-filtro="preventivi" aria-pressed="false">Preventivi <span data-conta="preventivi"></span></button>
           <button type="button" data-filtro="messaggi" aria-pressed="false">Messaggi <span data-conta="messaggi"></span></button>
-          <button type="button" data-prova-email>Prova email</button>
-          <button type="button" data-copia-sicurezza title="Scarica tutti i dati in un file">Copia di sicurezza</button>
-          <button type="button" data-apri-sicurezza>Sicurezza</button>
+          <button type="button" data-filtro="collaboratori" aria-pressed="false" data-solo-titolare>Collaboratori</button>
+          <button type="button" data-filtro="registro" aria-pressed="false" data-solo-titolare>Registro attività</button>
+          <button type="button" data-prova-email data-solo-titolare>Prova email</button>
+          <button type="button" data-copia-sicurezza title="Scarica tutti i dati in un file" data-solo-titolare>Copia di sicurezza</button>
+          <button type="button" data-apri-sicurezza data-solo-titolare>Sicurezza</button>
           <button type="button" class="filtri__aggiorna" data-ricarica aria-label="Aggiorna">↻</button>
         </div>
         <p class="esito esito--prova" role="status" data-esito-prova hidden></p>
-        <p class="avviso-sicurezza" data-avviso-2fa hidden>
+        <p class="avviso-sicurezza" data-avviso-2fa data-solo-titolare hidden>
           🔒 <strong>Proteggi il pannello:</strong> attiva la verifica in due passaggi, così per entrare non basterà la password.
           <button type="button" class="collegamento" data-apri-sicurezza>Attivala ora</button>
         </p>
         <div class="nuovo-preventivo" data-barra-preventivi hidden>
           <p>Prepara un preventivo con i prodotti del sito o con qualsiasi altra voce, scarica il PDF o mandalo al cliente per email.</p>
           <button type="button" class="pulsante pulsante--primario" data-nuovo-preventivo>+ Nuovo preventivo</button>
+        </div>
+        <div class="nuovo-preventivo collaboratori" data-barra-collaboratori hidden>
+          <p>
+            I collaboratori entrano con la loro email, una password scelta da loro e il codice dell’app sul telefono. Possono fare
+            preventivi (vedono solo i propri), rispondere a messaggi e assistenza e vedere gli ordini senza modificarli. Non possono
+            toccare prodotti e contenuti del sito. Ogni loro azione finisce nel registro attività.
+          </p>
+          <form class="collaboratori__invita" data-invita-collaboratore>
+            <label><span>Nome</span><input name="nome" required placeholder="Es. Marco Russo" /></label>
+            <label><span>Email</span><input name="email" type="email" required /></label>
+            <button class="pulsante pulsante--primario" type="submit">Invia l’invito</button>
+          </form>
+          <form class="collaboratori__sconto" data-sconto-massimo>
+            <label>
+              <span>Sconto massimo senza la tua approvazione</span>
+              <span class="collaboratori__percentuale"><input name="scontoMassimo" inputmode="decimal" required /> %</span>
+            </label>
+            <button class="pulsante pulsante--contorno" type="submit">Salva</button>
+          </form>
+          <p class="esito" role="status" data-esito-collaboratori hidden></p>
+        </div>
+        <div class="nuovo-preventivo" data-barra-registro hidden>
+          <p>Tutto quello che succede nel pannello: accessi, preventivi, risposte, cambi di stato. Lo vedi solo tu.</p>
+          <label class="interruttore"><span>Mostra</span>
+            <select data-filtro-registro><option value="">tutti</option><option value="collaboratori">solo i collaboratori</option></select>
+          </label>
         </div>
         <div class="nuovo-preventivo" data-barra-messaggi hidden>
           <p>Le richieste dal modulo “Contatti”, le richieste di dimostrazione e le iscrizioni ai corsi. Ti arrivano anche per email: rispondendo scrivi direttamente al cliente.</p>
@@ -111,7 +172,7 @@ import { sito } from '../lib/sito';
         <button class="indietro" type="button" data-indietro><Icona nome="frecciaSinistra" dimensione={18} /> Tutti gli ordini</button>
         <div data-contenuto></div>
 
-        <form class="aggiorna fattura" data-fattura>
+        <form class="aggiorna fattura" data-fattura data-solo-titolare>
           <h2>Fattura</h2>
           <p data-fattura-stato></p>
           <div data-fattura-carica>
@@ -123,7 +184,7 @@ import { sito } from '../lib/sito';
           <p class="esito" role="status" data-esito-fattura hidden></p>
         </form>
 
-        <form class="aggiorna" data-aggiorna>
+        <form class="aggiorna" data-aggiorna data-solo-titolare>
           <h2>Aggiorna lo stato</h2>
           <div class="stati">
             <label><input type="radio" name="stato" value="in_lavorazione" /> In lavorazione</label>
@@ -166,6 +227,10 @@ import { sito } from '../lib/sito';
           <div class="scheda__testa">
             <div><h1 data-titolo-preventivo>Nuovo preventivo</h1><p class="sottotitolo" data-sottotitolo-preventivo></p></div>
           </div>
+          <div class="stato-preventivo" data-stato-preventivo hidden>
+            <p data-testo-stato-preventivo></p>
+            <button class="pulsante pulsante--primario" type="button" data-approva-preventivo data-solo-titolare hidden>Approva lo sconto</button>
+          </div>
 
           <fieldset>
             <legend>Destinatario</legend>
@@ -201,6 +266,7 @@ import { sito } from '../lib/sito';
               <button type="button" class="pulsante pulsante--contorno" data-voce-libera>+ Voce libera</button>
             </div>
             <p class="suggerimento">Prezzi in euro <strong>IVA esclusa</strong>. Puoi cambiare descrizione e prezzo anche dei prodotti del sito; lo sconto in % compare nel PDF con il prezzo pieno barrato.</p>
+            <p class="suggerimento suggerimento--sconto" data-solo-collaboratore data-nota-sconto></p>
             <div class="voci" data-voci></div>
             <p class="vuoto-voci" data-vuoto-voci>Nessun prodotto: cercane uno qui sopra o aggiungi una voce libera.</p>
           </fieldset>
@@ -225,9 +291,14 @@ import { sito } from '../lib/sito';
             <button class="pulsante pulsante--primario" type="submit">Salva e scarica il PDF</button>
             <button class="pulsante pulsante--contorno" type="button" data-scarica-preventivo hidden>Scarica il PDF</button>
             <button class="pulsante pulsante--contorno" type="button" data-duplica-preventivo hidden>Duplica</button>
-            <button class="collegamento elimina" type="button" data-elimina-preventivo hidden>Elimina</button>
+            <button class="collegamento elimina" type="button" data-elimina-preventivo data-solo-titolare hidden>Elimina</button>
+            <button class="collegamento elimina" type="button" data-annulla-preventivo data-solo-collaboratore hidden>Annulla il preventivo</button>
           </div>
           <p class="esito" role="status" data-esito-preventivo hidden></p>
+          <details class="cronologia" data-cronologia-preventivo hidden>
+            <summary>Cronologia</summary>
+            <ul class="storico" data-elenco-cronologia></ul>
+          </details>
         </form>
       </section>
     </main>
@@ -329,7 +400,20 @@ import { sito } from '../lib/sito';
       let richieste: Richiesta[] = [];
       let richiestaAperta: Richiesta | undefined;
       let messaggi: Messaggio[] = [];
-      const SCHEDE_CON_LINK = ['assistenza', 'preventivi', 'messaggi'];
+      const SCHEDE_CON_LINK = ['assistenza', 'preventivi', 'messaggi', 'collaboratori', 'registro'];
+      // chi usa il pannello: i permessi veri li controlla il server, qui si nasconde solo ciò che non serve
+      let ruolo: 'admin' | 'collaboratore' = gettone.startsWith('c.') ? 'collaboratore' : 'admin';
+      let scontoMassimo = 10;
+      const titolare = () => ruolo === 'admin';
+      function impostaUtente(r: typeof ruolo, nome?: string) {
+        ruolo = r;
+        document.body.dataset.ruolo = r;
+        const utente = $('[data-utente]');
+        utente.textContent = r === 'collaboratore' && nome ? `${nome} · collaboratore` : '';
+        utente.hidden = !utente.textContent;
+        if (!titolare() && ['collaboratori', 'registro'].includes(filtro)) filtro = 'aperti';
+      }
+      impostaUtente(ruolo);
 
       async function api(corpo: Record<string, unknown>) {
         const risposta = await fetch('/api/gestione-ordini', {
@@ -343,19 +427,22 @@ import { sito } from '../lib/sito';
         return dati;
       }
 
-      function vista(nome: 'accesso' | 'elenco' | 'scheda' | 'richiesta' | 'sicurezza' | 'preventivo') {
+      function vista(nome: 'accesso' | 'elenco' | 'scheda' | 'richiesta' | 'sicurezza' | 'preventivo' | 'invito') {
+        $('[data-invito]').hidden = nome !== 'invito';
         $('[data-preventivo]').hidden = nome !== 'preventivo';
         $('[data-sicurezza]').hidden = nome !== 'sicurezza';
         $('[data-accesso]').hidden = nome !== 'accesso';
         $('[data-elenco]').hidden = nome !== 'elenco';
         $('[data-scheda]').hidden = nome !== 'scheda';
         $('[data-richiesta]').hidden = nome !== 'richiesta';
-        $('[data-esci]').hidden = nome === 'accesso';
+        $('[data-esci]').hidden = nome === 'accesso' || nome === 'invito';
+        if (nome === 'accesso' || nome === 'invito') $('[data-utente]').hidden = true;
         window.scrollTo(0, 0);
       }
 
       function esci() {
         gettone = '';
+        $('[data-campo-codice]').hidden = true;
         try {
           localStorage.removeItem(CHIAVE);
         } catch {}
@@ -374,8 +461,12 @@ import { sito } from '../lib/sito';
         $('[data-conta="messaggi"]').textContent = String(messaggi.filter((m) => !m.letto && !m.archiviato).length || '');
         $('[data-barra-preventivi]').hidden = filtro !== 'preventivi';
         $('[data-barra-messaggi]').hidden = filtro !== 'messaggi';
+        $('[data-barra-collaboratori]').hidden = filtro !== 'collaboratori';
+        $('[data-barra-registro]').hidden = filtro !== 'registro';
         $('[data-vuoto]').textContent = 'Nessun ordine in questa sezione.';
         if (filtro === 'messaggi') return disegnaMessaggi();
+        if (filtro === 'collaboratori') return void disegnaCollaboratori();
+        if (filtro === 'registro') return void disegnaRegistro();
         if (filtro === 'assistenza') return disegnaRichieste();
         if (filtro === 'preventivi') return void disegnaPreventivi();
         const scelti = ordini.filter((o) =>
@@ -492,6 +583,10 @@ import { sito } from '../lib/sito';
       async function caricaElenco() {
         vista('elenco');
         $('[data-ordini]').innerHTML = '<li class="caricamento">Caricamento…</li>';
+        const io = await api({ azione: 'chi-sono' });
+        impostaUtente(io.ruolo, io.nome);
+        scontoMassimo = io.scontoMassimo;
+        $('[data-nota-sconto]').textContent = `Puoi applicare fino al ${String(scontoMassimo).replace('.', ',')}% di sconto (anche abbassando il prezzo di un prodotto del sito). Oltre, il preventivo va al titolare per l’approvazione prima di poterlo scaricare o inviare.`;
         [ordini, richieste, messaggi] = await Promise.all([
           api({ azione: 'elenco' }),
           api({ azione: 'assistenza-elenco' }).catch(() => []),
@@ -501,9 +596,12 @@ import { sito } from '../lib/sito';
         if (SCHEDE_CON_LINK.includes(daLink)) filtro = daLink;
         if (daLink.startsWith('PV-')) filtro = 'preventivi';
         disegnaElenco();
-        api({ azione: 'sicurezza-stato' })
-          .then((stato) => ($('[data-avviso-2fa]').hidden = stato.attiva))
-          .catch(() => {});
+        if (titolare()) {
+          api({ azione: 'sicurezza-stato' })
+            .then((stato) => ($('[data-avviso-2fa]').hidden = stato.attiva))
+            .catch(() => {});
+          contaDaApprovare();
+        }
         if (daLink.startsWith('AS-')) apriRichiesta(daLink);
         else if (daLink.startsWith('PV-')) void apriPreventivo(daLink);
         else if (daLink && daLink !== 'ordini' && !SCHEDE_CON_LINK.includes(daLink)) apri(daLink);
@@ -862,6 +960,10 @@ import { sito } from '../lib/sito';
         righe: { id: string; titolo: string; codice?: string; quantita: number; listinoCent?: number; sconto?: number; nettoCent: number }[];
         spedizioneNettoCent: number;
         note?: string;
+        creatoDa?: { id: string; nome: string };
+        stato?: StatoPreventivo;
+        approvazione?: { scontoRichiesto: number; richiesta: string; approvato?: string };
+        storico?: { data: string; chi: string; azione: string }[];
       }
       interface PreventivoInElenco {
         numero: string;
@@ -871,7 +973,11 @@ import { sito } from '../lib/sito';
         righe: number;
         totaleCent: number;
         autore: 'fgitalia' | 'cliente';
+        creatoDa?: string;
+        stato?: StatoPreventivo;
+        scontoRichiesto?: number;
       }
+      type StatoPreventivo = 'da_approvare' | 'approvato' | 'annullato';
       interface ClienteRegistrato {
         nome: string;
         email: string;
@@ -928,14 +1034,66 @@ import { sito } from '../lib/sito';
         if (filtro !== 'preventivi') return;
         $('[data-vuoto]').textContent = 'Nessun preventivo per ora.';
         $('[data-vuoto]').hidden = preventivi.length > 0;
+        $('[data-conta="preventivi"]').textContent = titolare() ? String(preventivi.filter((p) => p.stato === 'da_approvare').length || '') : '';
         $('[data-ordini]').innerHTML = preventivi
           .map(
             (p) => `<li><button type="button" data-apri-preventivo="${escape(p.numero)}">
-              <span class="ordini__riga"><strong>${escape(p.cliente.ragioneSociale || p.cliente.nome)}</strong><span class="etichetta-stato" data-stato="${p.autore === 'fgitalia' ? 'in_lavorazione' : 'ricevuto'}">${p.autore === 'fgitalia' ? 'Fatto da te' : 'Dal carrello'}</span></span>
+              <span class="ordini__riga"><strong>${escape(p.cliente.ragioneSociale || p.cliente.nome)}</strong><span class="etichette">${etichettaPreventivo(p)}</span></span>
               <span class="ordini__riga"><span>${escape(p.numero)} · ${giorno(p.creato)}${p.validoFino < new Date().toISOString().slice(0, 10) ? ' · scaduto' : ''}</span><strong>${euro(p.totaleCent)}</strong></span>
               <span class="ordini__prodotti">${p.righe} ${p.righe === 1 ? 'voce' : 'voci'}${p.cliente.email ? ` · ${escape(p.cliente.email)}` : ''}</span>
             </button></li>`,
           )
+          .join('');
+      }
+
+      function etichettaPreventivo(p: PreventivoInElenco) {
+        const stato =
+          p.stato === 'da_approvare'
+            ? `<span class="etichetta-stato" data-stato="da_approvare">Da approvare${p.scontoRichiesto ? ` · ${String(p.scontoRichiesto).replace('.', ',')}%` : ''}</span>`
+            : p.stato === 'annullato'
+              ? '<span class="etichetta-stato" data-stato="annullato">Annullato</span>'
+              : p.stato === 'approvato'
+                ? '<span class="etichetta-stato" data-stato="consegnato">Approvato</span>'
+                : '';
+        const autore = p.creatoDa
+          ? titolare()
+            ? `<span class="etichetta-stato etichetta-stato--autore">👤 ${escape(p.creatoDa)}</span>`
+            : ''
+          : `<span class="etichetta-stato" data-stato="${p.autore === 'fgitalia' ? 'in_lavorazione' : 'ricevuto'}">${p.autore === 'fgitalia' ? (titolare() ? 'Fatto da te' : 'Titolare') : 'Dal carrello'}</span>`;
+        return stato + autore;
+      }
+
+      async function contaDaApprovare() {
+        try {
+          const elenco: PreventivoInElenco[] = await api({ azione: 'preventivi-elenco' });
+          $('[data-conta="preventivi"]').textContent = String(elenco.filter((p) => p.stato === 'da_approvare').length || '');
+        } catch {}
+      }
+
+      function disegnaStatoPreventivo(p?: PreventivoSalvato) {
+        const box = $('[data-stato-preventivo]');
+        const testo = $('[data-testo-stato-preventivo]');
+        const percentuale = (n?: number) => `${String(n ?? 0).replace('.', ',')}%`;
+        box.dataset.stato = p?.stato ?? '';
+        box.hidden = !p?.stato && !(p?.creatoDa && titolare());
+        if (p?.stato === 'da_approvare')
+          testo.innerHTML = titolare()
+            ? `<strong>${escape(p.creatoDa?.nome ?? 'Un collaboratore')}</strong> chiede l’approvazione per uno sconto del <strong>${percentuale(p.approvazione?.scontoRichiesto)}</strong> (il massimo consentito è ${percentuale(scontoMassimo)}). Controlla le righe qui sotto: puoi approvarlo così o modificarlo e salvarlo, che vale come approvazione.`
+            : `In attesa dell’approvazione del titolare: lo sconto del <strong>${percentuale(p.approvazione?.scontoRichiesto)}</strong> supera il ${percentuale(scontoMassimo)}. Potrai scaricarlo e inviarlo appena approvato (ti arriva un’email).`;
+        else if (p?.stato === 'approvato')
+          testo.innerHTML = `Sconto del ${percentuale(p.approvazione?.scontoRichiesto)} <strong>approvato</strong>${p.approvazione?.approvato ? ` il ${giorno(p.approvazione.approvato)}` : ''}. Se cambi prezzi o sconti servirà una nuova approvazione.`;
+        else if (p?.stato === 'annullato') testo.innerHTML = '<strong>Preventivo annullato.</strong> Resta qui per lo storico; per riproporlo usa “Duplica”.';
+        else if (p?.creatoDa) testo.innerHTML = `Preparato da <strong>${escape(p.creatoDa.nome)}</strong>.`;
+        $('[data-approva-preventivo]').hidden = p?.stato !== 'da_approvare';
+        const bloccato = !titolare() && (p?.stato === 'da_approvare' || p?.stato === 'annullato');
+        $('[data-scarica-preventivo]').hidden = !preventivoAperto || bloccato;
+        $('[data-annulla-preventivo]').hidden = !preventivoAperto || p?.stato === 'annullato';
+        modPrev().querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled = !titolare() && p?.stato === 'annullato';
+        const storico = p?.storico ?? [];
+        $('[data-cronologia-preventivo]').hidden = !storico.length;
+        $('[data-elenco-cronologia]').innerHTML = [...storico]
+          .reverse()
+          .map((s) => `<li><time>${data(s.data)}</time> <strong>${escape(s.chi)}</strong> · ${escape(s.azione)}</li>`)
           .join('');
       }
 
@@ -962,9 +1120,10 @@ import { sito } from '../lib/sito';
         $('[data-campo-messaggio]').hidden = true;
         $('[data-titolo-preventivo]').textContent = preventivoAperto ? `Preventivo ${preventivoAperto}` : 'Nuovo preventivo';
         $('[data-sottotitolo-preventivo]').textContent = preventivoAperto
-          ? `Creato il ${giorno(p!.creato)} · valido fino al ${giorno(p!.validoFino)}${p!.autore === 'fgitalia' ? '' : ' · scaricato dal cliente dal carrello'}`
+          ? `Creato il ${giorno(p!.creato)}${p!.creatoDa && titolare() ? ` da ${p!.creatoDa.nome}` : ''} · valido fino al ${giorno(p!.validoFino)}${p!.autore === 'fgitalia' ? '' : ' · scaricato dal cliente dal carrello'}`
           : '';
         for (const sel of ['[data-scarica-preventivo]', '[data-duplica-preventivo]', '[data-elimina-preventivo]']) $(sel).hidden = !preventivoAperto;
+        disegnaStatoPreventivo(copia ? undefined : p);
         $('[data-esito-preventivo]').hidden = true;
         disegnaVoci();
         caricaStrumenti();
@@ -1136,7 +1295,7 @@ import { sito } from '../lib/sito';
         esito.hidden = false;
         try {
           const cliente = Object.fromEntries(CAMPI_CLIENTE.map((n) => [n, String(d.get(n) ?? '')]));
-          const { preventivo, emailInviata, erroreEmail } = await api({
+          const { preventivo, emailInviata, erroreEmail, approvazioneRichiesta } = await api({
             azione: 'preventivo-salva',
             numero: preventivoAperto,
             cliente,
@@ -1151,11 +1310,14 @@ import { sito } from '../lib/sito';
           compilaPreventivo(preventivo);
           const parti = [`Preventivo ${preventivo.numero} salvato.`];
           if (preventivo.cliente.id) parti.push('Il cliente lo trova anche nella sua area clienti.');
-          if (invia) parti.push(emailInviata ? `Email inviata a ${preventivo.cliente.email}.` : `ATTENZIONE: email non inviata${erroreEmail ? ` (${erroreEmail})` : ''}.`);
+          if (approvazioneRichiesta)
+            parti.push(`Lo sconto supera il ${String(scontoMassimo).replace('.', ',')}%: ho chiesto l’approvazione al titolare, potrai scaricarlo e inviarlo appena approvato.`);
+          else if (invia) parti.push(emailInviata ? `Email inviata a ${preventivo.cliente.email}.` : `ATTENZIONE: email non inviata${erroreEmail ? ` (${erroreEmail})` : ''}.`);
           esito.textContent = parti.join(' ');
-          esito.dataset.errore = String(invia && !emailInviata);
+          esito.dataset.errore = String(invia && !emailInviata && !approvazioneRichiesta);
           esito.hidden = false;
-          await scaricaPreventivo(preventivo.numero).catch(() => {});
+          if (titolare()) contaDaApprovare();
+          if (titolare() || preventivo.stato !== 'da_approvare') await scaricaPreventivo(preventivo.numero).catch(() => {});
         } catch (err) {
           errore((err as Error).message);
         }
@@ -1187,13 +1349,301 @@ import { sito } from '../lib/sito';
         }
       });
 
+      $('[data-approva-preventivo]').addEventListener('click', async () => {
+        if (!preventivoAperto) return;
+        try {
+          const p: PreventivoSalvato = await api({ azione: 'preventivo-approva', numero: preventivoAperto });
+          compilaPreventivo(p);
+          const esito = $('[data-esito-preventivo]');
+          esito.textContent = `Approvato. ${p.creatoDa?.nome ?? 'Il collaboratore'} riceve un’email e ora può scaricarlo e inviarlo.`;
+          esito.dataset.errore = 'false';
+          esito.hidden = false;
+          contaDaApprovare();
+        } catch (err) {
+          alert((err as Error).message);
+        }
+      });
+
+      $('[data-annulla-preventivo]').addEventListener('click', async () => {
+        if (!preventivoAperto || !confirm(`Annullare il preventivo ${preventivoAperto}? Resterà visibile come annullato.`)) return;
+        try {
+          compilaPreventivo(await api({ azione: 'preventivo-annulla', numero: preventivoAperto }));
+        } catch (err) {
+          alert((err as Error).message);
+        }
+      });
+
+      // ——— collaboratori e registro (solo titolare) ———
+      interface CollaboratoreInElenco {
+        id: string;
+        nome: string;
+        email: string;
+        attivo: boolean;
+        creato: string;
+        ultimoAccesso?: string;
+        stato: 'attivo' | 'invitato' | 'disattivato';
+      }
+      interface VoceRegistro {
+        data: string;
+        chi: { id: string; nome: string; ruolo: 'admin' | 'collaboratore' };
+        azione: string;
+        dettaglio?: string;
+        ip?: string;
+      }
+      let collaboratori: CollaboratoreInElenco[] = [];
+      const ETICHETTE_COLLABORATORE = {
+        attivo: ['consegnato', 'Attivo'],
+        invitato: ['in_lavorazione', 'Invito inviato'],
+        disattivato: ['annullato', 'Disattivato'],
+      } as const;
+      const esitoCollaboratori = (testo: string, errore = false) => {
+        const esito = $('[data-esito-collaboratori]');
+        esito.innerHTML = testo;
+        esito.dataset.errore = String(errore);
+        esito.hidden = false;
+      };
+
+      async function disegnaCollaboratori() {
+        document.querySelectorAll<HTMLElement>('[data-filtro]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filtro === filtro)));
+        $('[data-vuoto]').hidden = true;
+        $('[data-ordini]').innerHTML = '<li class="caricamento">Caricamento…</li>';
+        try {
+          const dati = await api({ azione: 'collaboratori-elenco' });
+          collaboratori = dati.collaboratori;
+          $<HTMLInputElement>('[data-sconto-massimo] [name="scontoMassimo"]').value = String(dati.impostazioni.scontoMassimo).replace('.', ',');
+        } catch (err) {
+          $('[data-ordini]').innerHTML = `<li class="caricamento">${escape((err as Error).message)}</li>`;
+          return;
+        }
+        if (filtro !== 'collaboratori') return;
+        $('[data-vuoto]').textContent = 'Nessun collaboratore: invitane uno con il modulo qui sopra.';
+        $('[data-vuoto]').hidden = collaboratori.length > 0;
+        $('[data-ordini]').innerHTML = collaboratori
+          .map((c) => {
+            const [colore, testo] = ETICHETTE_COLLABORATORE[c.stato];
+            return `<li class="collaboratore"><div>
+              <span class="ordini__riga"><strong>👤 ${escape(c.nome)}</strong><span class="etichetta-stato" data-stato="${colore}">${testo}</span></span>
+              <span class="ordini__riga"><span>${escape(c.email)}</span><span>${c.ultimoAccesso ? `Ultimo accesso ${data(c.ultimoAccesso)}` : 'Mai entrato'}</span></span>
+              <span class="collaboratore__azioni">
+                <button type="button" class="pulsante pulsante--contorno" data-stato-collaboratore="${escape(c.id)}">${c.attivo ? 'Disattiva' : 'Riattiva'}</button>
+                <button type="button" class="pulsante pulsante--contorno" data-reinvita="${escape(c.id)}">${c.stato === 'attivo' ? 'Reimposta accesso' : 'Nuovo invito'}</button>
+                <button type="button" class="pulsante pulsante--contorno" data-registro-di="${escape(c.id)}">Attività</button>
+                <button type="button" class="collegamento elimina" data-elimina-collaboratore="${escape(c.id)}">Elimina</button>
+              </span>
+            </div></li>`;
+          })
+          .join('');
+      }
+
+      let registroDi: string | undefined;
+      async function disegnaRegistro() {
+        document.querySelectorAll<HTMLElement>('[data-filtro]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filtro === filtro)));
+        $('[data-vuoto]').hidden = true;
+        $('[data-ordini]').innerHTML = '<li class="caricamento">Caricamento…</li>';
+        let voci: VoceRegistro[];
+        try {
+          voci = await api({ azione: 'registro-elenco' });
+        } catch (err) {
+          $('[data-ordini]').innerHTML = `<li class="caricamento">${escape((err as Error).message)}</li>`;
+          return;
+        }
+        if (filtro !== 'registro') return;
+        const scelta = $<HTMLSelectElement>('[data-filtro-registro]');
+        const persone = [...new Map(voci.filter((v) => v.chi.ruolo === 'collaboratore').map((v) => [v.chi.id, v.chi.nome])).entries()];
+        const valore = registroDi ?? scelta.value;
+        registroDi = undefined;
+        scelta.innerHTML = `<option value="">tutti</option><option value="collaboratori">solo i collaboratori</option>${persone.map(([id, nome]) => `<option value="${escape(id)}">${escape(nome)}</option>`).join('')}`;
+        scelta.value = [...scelta.options].some((o) => o.value === valore) ? valore : '';
+        const filtrate = voci.filter((v) => (scelta.value === '' ? true : scelta.value === 'collaboratori' ? v.chi.ruolo === 'collaboratore' : v.chi.id === scelta.value));
+        $('[data-vuoto]').textContent = 'Nessuna attività registrata.';
+        $('[data-vuoto]').hidden = filtrate.length > 0;
+        $('[data-ordini]').innerHTML = filtrate
+          .map((v) => {
+            const numero = v.azione.match(/\b(PV|AS|FG)-[\w-]+/)?.[0];
+            return `<li class="registro"><time>${data(v.data)}</time>
+              <strong class="registro__chi" data-ruolo="${v.chi.ruolo}">${v.chi.ruolo === 'admin' ? 'Titolare' : `👤 ${escape(v.chi.nome)}`}</strong>
+              <span class="registro__cosa">${numero ? escape(v.azione).replace(escape(numero), `<a href="#${escape(numero)}" data-vai="${escape(numero)}">${escape(numero)}</a>`) : escape(v.azione)}${v.dettaglio ? ` <span class="registro__dettaglio">– ${escape(v.dettaglio)}</span>` : ''}</span></li>`;
+          })
+          .join('');
+      }
+      $('[data-filtro-registro]').addEventListener('change', () => void disegnaRegistro());
+
+      async function invitaCollaboratore(nome: string, email: string) {
+        esitoCollaboratori('Invio l’invito…');
+        try {
+          const r = await api({ azione: 'collaboratore-invita', nome, email });
+          esitoCollaboratori(
+            `${r.emailInviata ? `Invito inviato a <strong>${escape(r.collaboratore.email)}</strong>.` : '<strong>Email non partita.</strong>'} Il link vale 48 ore e una sola volta; se serve puoi mandarlo tu (WhatsApp…): <button type="button" class="collegamento" data-copia-link="${escape(r.link)}">copia il link</button>`,
+            !r.emailInviata,
+          );
+          await disegnaCollaboratori();
+        } catch (err) {
+          esitoCollaboratori(escape((err as Error).message), true);
+        }
+      }
+
+      $<HTMLFormElement>('[data-invita-collaboratore]').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const modulo = e.target as HTMLFormElement;
+        const d = new FormData(modulo);
+        await invitaCollaboratore(String(d.get('nome')), String(d.get('email')));
+        modulo.reset();
+      });
+
+      $<HTMLFormElement>('[data-sconto-massimo]').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const valore = leggiNumero(String(new FormData(e.target as HTMLFormElement).get('scontoMassimo')));
+        try {
+          const r = await api({ azione: 'collaboratori-impostazioni', scontoMassimo: valore });
+          scontoMassimo = r.scontoMassimo;
+          esitoCollaboratori(`Fatto: i collaboratori possono scontare fino al ${String(r.scontoMassimo).replace('.', ',')}% senza chiederti l’approvazione.`);
+        } catch (err) {
+          esitoCollaboratori(escape((err as Error).message), true);
+        }
+      });
+
+      document.addEventListener('click', async (e) => {
+        const t = e.target as HTMLElement;
+        const copia = t.closest<HTMLElement>('[data-copia-link]');
+        if (copia) {
+          await navigator.clipboard?.writeText(copia.dataset.copiaLink!).catch(() => prompt('Copia il link:', copia.dataset.copiaLink));
+          copia.textContent = 'link copiato ✓';
+          return;
+        }
+        const vai = t.closest<HTMLElement>('[data-vai]');
+        if (vai) {
+          e.preventDefault();
+          const n = vai.dataset.vai!;
+          if (n.startsWith('PV-')) return void apriPreventivo(n);
+          if (n.startsWith('AS-')) return apriRichiesta(n);
+          return apri(n);
+        }
+        const btn = t.closest<HTMLElement>('[data-stato-collaboratore],[data-reinvita],[data-elimina-collaboratore],[data-registro-di]');
+        const idScelto = btn && (btn.dataset.statoCollaboratore ?? btn.dataset.reinvita ?? btn.dataset.eliminaCollaboratore ?? btn.dataset.registroDi);
+        const c = collaboratori.find((x) => x.id === idScelto);
+        if (!c) return;
+        try {
+          if (t.closest('[data-stato-collaboratore]')) {
+            if (c.attivo && !confirm(`Disattivare ${c.nome}? Esce subito dal pannello e non potrà rientrare finché non lo riattivi.`)) return;
+            await api({ azione: 'collaboratore-stato', id: c.id, attivo: !c.attivo });
+            esitoCollaboratori(c.attivo ? `${escape(c.nome)} è disattivato.` : `${escape(c.nome)} è di nuovo attivo (deve rientrare con email, password e codice).`);
+            await disegnaCollaboratori();
+          } else if (t.closest('[data-reinvita]')) {
+            if (c.stato === 'attivo' && !confirm(`Reimpostare l’accesso di ${c.nome}? Password e app di autenticazione attuali smettono di funzionare e riceve un nuovo invito.`)) return;
+            await invitaCollaboratore(c.nome, c.email);
+          } else if (t.closest('[data-elimina-collaboratore]')) {
+            if (!confirm(`Eliminare ${c.nome}? I suoi preventivi e il registro restano.`)) return;
+            await api({ azione: 'collaboratore-elimina', id: c.id });
+            esitoCollaboratori(`${escape(c.nome)} è stato eliminato.`);
+            await disegnaCollaboratori();
+          } else if (t.closest('[data-registro-di]')) {
+            registroDi = c.id;
+            filtro = 'registro';
+            history.replaceState(null, '', '#registro');
+            disegnaElenco();
+          }
+        } catch (err) {
+          esitoCollaboratori(escape((err as Error).message), true);
+        }
+      });
+
+      // ——— accesso: titolare (password) o collaboratore (email + password) ———
+      let modoCollaboratore = false;
+      function impostaModoAccesso(collaboratore: boolean) {
+        modoCollaboratore = collaboratore;
+        $('[data-campo-email]').hidden = !collaboratore;
+        $<HTMLInputElement>('[data-campo-email] input').required = collaboratore;
+        $('[data-titolo-accesso]').textContent = collaboratore ? 'Accesso collaboratori' : 'Pannello ordini';
+        $('[data-etichetta-password]').textContent = collaboratore ? 'La tua password' : 'Password';
+        $('[data-modo-accesso]').textContent = collaboratore ? 'Sei il titolare? Entra con la password del pannello' : 'Sei un collaboratore? Entra con la tua email';
+        $('[data-campo-codice]').hidden = true;
+        $('[data-errore-accesso]').hidden = true;
+        try {
+          localStorage.setItem(`${CHIAVE}-modo`, collaboratore ? 'collaboratore' : 'titolare');
+        } catch {}
+      }
+      $('[data-modo-accesso]').addEventListener('click', () => impostaModoAccesso(!modoCollaboratore));
+      try {
+        if (localStorage.getItem(`${CHIAVE}-modo`) === 'collaboratore') impostaModoAccesso(true);
+      } catch {}
+
+      function entra(nuovo: string) {
+        gettone = nuovo;
+        impostaUtente(nuovo.startsWith('c.') ? 'collaboratore' : 'admin');
+        try {
+          localStorage.setItem(CHIAVE, gettone);
+        } catch {}
+      }
+
+      // ——— invito: password, verifica in due passaggi, codici di recupero ———
+      const invito = new URLSearchParams(location.search).get('invito');
+      let gettoneInvito = '';
+      const erroreInvito = (testo: string) => {
+        $('[data-invito-errore]').textContent = testo;
+        $('[data-invito-errore]').hidden = !testo;
+      };
+      async function apriInvito(link: string) {
+        vista('invito');
+        try {
+          const { nome, email } = await api({ azione: 'invito-leggi', invito: link });
+          $('[data-invito-titolo]').textContent = `Benvenuto, ${nome}`;
+          $('[data-invito-testo]').innerHTML = `Stai attivando l’accesso al pannello di FGItalia per <strong>${escape(email)}</strong>. Scegli una password tua: nessun altro la conosce, nemmeno il titolare.`;
+          $('[data-invito-password]').hidden = false;
+        } catch (err) {
+          $('[data-invito-titolo]').textContent = 'Invito non valido';
+          $('[data-invito-testo]').textContent = (err as Error).message;
+        }
+      }
+      $<HTMLFormElement>('[data-invito-password]').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const d = new FormData(e.target as HTMLFormElement);
+        if (d.get('password') !== d.get('ripeti')) return erroreInvito('Le due password non coincidono.');
+        erroreInvito('');
+        try {
+          const { qr, chiave, link } = await api({ azione: 'invito-password', invito, password: d.get('password') });
+          $('[data-invito-qr]').innerHTML = qr; // SVG generato dal nostro server
+          $('[data-invito-chiave]').textContent = chiave;
+          $<HTMLAnchorElement>('[data-invito-link]').href = link;
+          $('[data-invito-password]').hidden = true;
+          $('[data-invito-testo]').hidden = true;
+          $('[data-invito-2fa]').hidden = false;
+        } catch (err) {
+          erroreInvito((err as Error).message);
+        }
+      });
+      $<HTMLFormElement>('[data-invito-2fa]').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        erroreInvito('');
+        try {
+          const r = await api({ azione: 'invito-attiva', invito, codice: new FormData(e.target as HTMLFormElement).get('codice') });
+          gettoneInvito = r.gettone;
+          $('[data-invito-elenco]').innerHTML = r.codici.map((c: string) => `<li><code>${escape(c)}</code></li>`).join('');
+          $('[data-invito-2fa]').hidden = true;
+          $('[data-invito-codici]').hidden = false;
+          $('[data-invito-titolo]').textContent = 'Accesso attivato';
+        } catch (err) {
+          erroreInvito((err as Error).message);
+        }
+      });
+      $('[data-invito-entra]').addEventListener('click', () => {
+        entra(gettoneInvito);
+        impostaModoAccesso(true);
+        history.replaceState(null, '', location.pathname);
+        void caricaElenco();
+      });
+
       $<HTMLFormElement>('[data-accesso]').addEventListener('submit', async (e) => {
         e.preventDefault();
         const errore = $('[data-errore-accesso]');
         errore.hidden = true;
         try {
           const d = new FormData(e.target as HTMLFormElement);
-          const risposta = await api({ azione: 'accedi', password: d.get('password'), codice: d.get('codice') || undefined });
+          const risposta = await api({
+            azione: 'accedi',
+            ...(modoCollaboratore && { email: d.get('email') }),
+            password: d.get('password'),
+            codice: d.get('codice') || undefined,
+          });
           if (risposta.serveCodice) {
             $('[data-campo-codice]').hidden = false;
             $<HTMLInputElement>('[data-campo-codice] input').focus();
@@ -1201,11 +1651,7 @@ import { sito } from '../lib/sito';
             errore.hidden = false;
             return;
           }
-          const nuovo = risposta.gettone;
-          gettone = nuovo;
-          try {
-            localStorage.setItem(CHIAVE, gettone);
-          } catch {}
+          entra(risposta.gettone);
           await caricaElenco();
         } catch (err) {
           errore.textContent = (err as Error).message;
@@ -1213,13 +1659,41 @@ import { sito } from '../lib/sito';
         }
       });
 
-      if (gettone) caricaElenco().catch(() => vista('accesso'));
+      if (invito) void apriInvito(invito);
+      else if (gettone) caricaElenco().catch(() => vista('accesso'));
       else vista('accesso');
     </script>
 
     <style>
       body {
         background: var(--grigio-100);
+      }
+
+      /* ciò che un collaboratore non può usare (il server lo rifiuterebbe comunque) */
+      :global(body[data-ruolo='collaboratore'] [data-solo-titolare]),
+      :global(body[data-ruolo='collaboratore'] .barra-pannello [data-voce='contenuti']),
+      :global(body:not([data-ruolo='collaboratore']) [data-solo-collaboratore]) {
+        display: none !important;
+      }
+
+      .barra__utente {
+        margin-left: auto;
+        color: #e0a030;
+        font-size: 0.85rem;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+
+      @media (max-width: 720px) {
+        .barra__utente {
+          display: none;
+        }
+      }
+
+      @media (min-width: 721px) {
+        .barra__utente:not([hidden]) + .barra__esci {
+          margin-left: 0;
+        }
       }
 
       .barra__esci {
@@ -1291,6 +1765,14 @@ import { sito } from '../lib/sito';
         gap: 8px;
         overflow-x: auto;
         margin-bottom: 16px;
+      }
+
+      /* sul computer le schede vanno a capo invece di scorrere (il titolare ne ha parecchie) */
+      @media (min-width: 720px) {
+        .filtri {
+          flex-wrap: wrap;
+          overflow: visible;
+        }
       }
 
       .filtri button {
@@ -1883,7 +2365,7 @@ import { sito } from '../lib/sito';
         font-size: 0.95rem;
       }
 
-      .collegamento {
+      :global(.collegamento) {
         padding: 0;
         border: 0;
         background: none;
@@ -1976,6 +2458,208 @@ import { sito } from '../lib/sito';
 
         .sicurezza__immagine {
           justify-self: center;
+        }
+      }
+
+      .accesso__modo {
+        justify-self: center;
+        font-size: 0.9rem;
+      }
+
+      .invito {
+        max-width: 460px;
+      }
+
+      .invito__passo {
+        display: grid;
+        gap: 14px;
+      }
+
+      .invito .sicurezza__immagine {
+        justify-self: center;
+      }
+
+      .invito__chiave {
+        font-size: 0.85rem;
+        overflow-wrap: anywhere;
+      }
+
+      .etichette {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        justify-content: flex-end;
+      }
+
+      :global(.etichetta-stato[data-stato='da_approvare']) {
+        background: #fff1d6;
+        color: #8a5a00;
+      }
+
+      :global(.etichetta-stato--autore) {
+        background: #e6eef7;
+        color: var(--blu-700);
+      }
+
+      .stato-preventivo {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
+        margin: 0 0 18px;
+        padding: 14px 16px;
+        border-radius: 14px;
+        background: #eef3f8;
+        border: 1px solid #d3dfeb;
+        color: var(--blu-700);
+      }
+
+      .stato-preventivo p {
+        margin: 0;
+        flex: 1 1 320px;
+      }
+
+      .stato-preventivo[data-stato='da_approvare'] {
+        background: #fff6e5;
+        border-color: #f0c674;
+      }
+
+      .stato-preventivo[data-stato='approvato'] {
+        background: #e9f7ef;
+        border-color: #9fd6b3;
+      }
+
+      .stato-preventivo[data-stato='annullato'] {
+        background: #fdecec;
+        border-color: #efb1b1;
+      }
+
+      .suggerimento--sconto {
+        color: #8a5a00;
+      }
+
+      [data-filtro-registro] {
+        margin-left: 6px;
+        padding: 6px 10px;
+        border: 1px solid var(--grigio-300);
+        border-radius: 10px;
+        background: var(--bianco);
+        font: inherit;
+      }
+
+      .cronologia {
+        margin-top: 18px;
+        color: var(--blu-700);
+      }
+
+      .cronologia summary {
+        cursor: pointer;
+        font-weight: 700;
+      }
+
+      .collaboratori {
+        display: grid;
+        gap: 14px;
+      }
+
+      .collaboratori p {
+        margin: 0;
+      }
+
+      .collaboratori__invita,
+      .collaboratori__sconto {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: flex-end;
+      }
+
+      .collaboratori__invita label,
+      .collaboratori__sconto label {
+        display: grid;
+        gap: 4px;
+        flex: 1 1 200px;
+        font-size: 0.85rem;
+        font-weight: 600;
+      }
+
+      .collaboratori__sconto label {
+        flex: 0 1 auto;
+      }
+
+      .collaboratori__invita input,
+      .collaboratori__sconto input {
+        padding: 9px 12px;
+        border: 1px solid var(--grigio-300, #cfd8df);
+        border-radius: 10px;
+        font: inherit;
+      }
+
+      .collaboratori__percentuale {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+
+      .collaboratori__percentuale input {
+        width: 5em;
+      }
+
+      :global(.collaboratore > div) {
+        display: grid;
+        gap: 6px;
+        padding: 14px 16px;
+        border-radius: 14px;
+        background: var(--bianco);
+        box-shadow: var(--ombra);
+      }
+
+      :global(.collaboratore__azioni) {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin-top: 6px;
+      }
+
+      :global(.collaboratore__azioni .elimina) {
+        margin-left: auto;
+        color: #b42318;
+      }
+
+      :global(.collaboratore__azioni .pulsante) {
+        padding: 6px 14px;
+        font-size: 0.85rem;
+      }
+
+      :global(.registro) {
+        display: grid;
+        grid-template-columns: 8.5em 9em 1fr;
+        gap: 4px 12px;
+        padding: 10px 14px;
+        border-bottom: 1px solid #e3e9ee;
+        background: var(--bianco);
+        font-size: 0.9rem;
+        color: var(--blu-700);
+      }
+
+      :global(.registro time) {
+        color: #6b7c8a;
+        font-variant-numeric: tabular-nums;
+      }
+
+      :global(.registro__chi[data-ruolo='admin']) {
+        color: #8a5a00;
+      }
+
+      :global(.registro__dettaglio) {
+        color: #6b7c8a;
+      }
+
+      @media (max-width: 620px) {
+        :global(.registro) {
+          grid-template-columns: 1fr;
         }
       }
     </style>
