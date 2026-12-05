@@ -3,9 +3,12 @@
  * manipolo TX sulla schiena. Il calore cresce dove passa, con colore e intensità delle correnti
  * TECAR in erogazione sullo schermo del simulatore (evento "back4:stato"); le stimolazioni
  * (Hi-TENS, Hi-EMS) si vedono come impulsi intorno al manipolo.
- * Il manichino è disegnato con forme semplici: si potrà sostituire con un modello realistico (.glb).
+ * Manichino, carrello, manipoli, bracciale ed elettrodi sono modellati nel codice sulle foto della
+ * BACK4 vera (nessun file 3D da scaricare).
  */
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
 
 interface CorrenteInErogazione {
@@ -22,9 +25,9 @@ interface StatoSeduta {
   correnti: CorrenteInErogazione[];
 }
 
-const PELLE = 0xd9c2ad;
+const PELLE = 0xc4977a;
 const PANTALONCINI = 0x1b3557;
-const LETTINO = 0x24466f;
+const LETTINO = 0x1f3a5f;
 const MASSIMO_PUNTI = 160;
 
 /** Larghezza in pixel con cui lo schermo vero del simulatore viene "montato" sulla macchina 3D */
@@ -37,6 +40,8 @@ export function avvia3D(contenitore: HTMLElement, schermo?: HTMLElement) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.92;
   contenitore.append(renderer.domElement);
 
   // lo schermo interattivo della BACK4 (HTML vero) sta sopra la scena, posizionato in 3D sul display della macchina
@@ -56,15 +61,20 @@ export function avvia3D(contenitore: HTMLElement, schermo?: HTMLElement) {
   const cameraHtml = new THREE.PerspectiveCamera();
 
   const scena = new THREE.Scene();
-  scena.background = new THREE.Color(0xe9edf2);
-  scena.fog = new THREE.Fog(0xe9edf2, 6, 12);
+  scena.background = new THREE.Color(0xe9e6e1);
+  scena.fog = new THREE.Fog(0xe9e6e1, 7, 14);
+  // riflessi realistici su alluminio e acciaio: ambiente "stanza" generato al volo
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const ambiente = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scena.environment = ambiente;
+  scena.environmentIntensity = 0.55;
 
   const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 50);
   // due inquadrature: dall'alto come il terapista, oppure di lato
   // in orizzontale il paziente è disteso sullo schermo; sul telefono in verticale, con la testa in alto
   const VISTE = {
     alto: { pos: new THREE.Vector3(-0.12, 2.45, 1.1), guarda: new THREE.Vector3(-0.15, 0.78, 0.02), su: new THREE.Vector3(0, 1, 0) },
-    lato: { pos: new THREE.Vector3(-2.1, 1.65, 1.9), guarda: new THREE.Vector3(-0.2, 0.8, 0), su: new THREE.Vector3(0, 1, 0) },
+    lato: { pos: new THREE.Vector3(-1.0, 1.75, 2.35), guarda: new THREE.Vector3(-0.2, 0.8, 0), su: new THREE.Vector3(0, 1, 0) },
     altoVerticale: { pos: new THREE.Vector3(-0.08, 3.05, 0.02), guarda: new THREE.Vector3(-0.08, 0.78, 0), su: new THREE.Vector3(-1, 0, 0) },
     latoVerticale: { pos: new THREE.Vector3(-2.3, 2.1, 1.2), guarda: new THREE.Vector3(-0.3, 0.8, 0), su: new THREE.Vector3(0, 1, 0) },
   };
@@ -77,146 +87,429 @@ export function avvia3D(contenitore: HTMLElement, schermo?: HTMLElement) {
   camera.position.copy(VISTE.alto.pos);
   camera.lookAt(guardaAttuale);
 
-  scena.add(new THREE.HemisphereLight(0xffffff, 0x9aa7b8, 1.3));
-  const sole = new THREE.DirectionalLight(0xffffff, 1.6);
+  scena.add(new THREE.HemisphereLight(0xffffff, 0xa89f94, 0.8));
+  const sole = new THREE.DirectionalLight(0xfff6ea, 1.9);
   sole.position.set(1.5, 4, 2);
   sole.castShadow = true;
-  sole.shadow.mapSize.set(1024, 1024);
-  sole.shadow.camera.left = -2;
+  sole.shadow.mapSize.set(2048, 2048);
+  sole.shadow.bias = -0.0004;
+  sole.shadow.camera.left = -2.4;
   sole.shadow.camera.right = 2;
   sole.shadow.camera.top = 2;
   sole.shadow.camera.bottom = -2;
   sole.shadow.radius = 4;
   scena.add(sole);
 
+  // ——— trame disegnate al volo (niente immagini da scaricare) ———
+  function trama(larghezza: number, altezza: number, disegna: (g: CanvasRenderingContext2D) => void, ripeti?: [number, number]) {
+    const c = document.createElement('canvas');
+    c.width = larghezza;
+    c.height = altezza;
+    disegna(c.getContext('2d')!);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    if (ripeti) {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(...ripeti);
+    }
+    return t;
+  }
+
   // ——— stanza e lettino ———
-  const pavimento = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({ color: 0xd5dbe3, roughness: 0.95 }));
+  // pavimento a piastrelle chiare come nello studio delle foto
+  const piastrelle = trama(
+    512,
+    512,
+    (g) => {
+      g.fillStyle = '#a79d90';
+      g.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 4; i++)
+        for (let j = 0; j < 4; j++) {
+          g.fillStyle = `hsl(34 ${10 + ((i * 7 + j * 3) % 5)}% ${68 + ((i * 5 + j * 11) % 6)}%)`;
+          g.fillRect(i * 128 + 2, j * 128 + 2, 124, 124);
+        }
+    },
+    [10, 10],
+  );
+  const pavimento = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({ map: piastrelle, roughness: 0.55 }));
   pavimento.rotation.x = -Math.PI / 2;
   pavimento.receiveShadow = true;
   scena.add(pavimento);
+  // parete di fondo con il battiscopa
+  const parete = new THREE.Mesh(new THREE.PlaneGeometry(20, 4), new THREE.MeshStandardMaterial({ color: 0xe6e0d6, roughness: 0.95 }));
+  parete.position.set(0, 2, -1.25);
+  parete.receiveShadow = true;
+  const battiscopa = new THREE.Mesh(new THREE.BoxGeometry(20, 0.08, 0.015), new THREE.MeshStandardMaterial({ color: 0x7a5a3c, roughness: 0.6 }));
+  battiscopa.position.set(0, 0.04, -1.24);
+  scena.add(parete, battiscopa);
 
-  const materialeLettino = new THREE.MeshStandardMaterial({ color: LETTINO, roughness: 0.55 });
-  const materialeMetallo = new THREE.MeshStandardMaterial({ color: 0xc9ced4, metalness: 0.7, roughness: 0.3 });
-  const piano = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.1, 0.72), materialeLettino);
+  const materialeLettino = new THREE.MeshStandardMaterial({ color: LETTINO, roughness: 0.42, metalness: 0.02 });
+  const materialeMetallo = new THREE.MeshStandardMaterial({ color: 0xc9ced4, metalness: 0.85, roughness: 0.28 });
+  const telaioLettino = new THREE.MeshStandardMaterial({ color: 0xe8eaec, metalness: 0.6, roughness: 0.35 });
+  // materasso imbottito con gli spigoli arrotondati
+  const piano = new THREE.Mesh(new RoundedBoxGeometry(2.05, 0.1, 0.72, 4, 0.04), materialeLettino);
   piano.position.set(-0.05, 0.7, 0);
   piano.castShadow = piano.receiveShadow = true;
   scena.add(piano);
+  // lenzuolino di carta sul lettino
+  const carta = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.52), new THREE.MeshStandardMaterial({ color: 0xfbfaf7, roughness: 0.9 }));
+  carta.rotation.x = -Math.PI / 2;
+  carta.position.set(-0.05, 0.7505 + 0.0005, 0);
+  carta.receiveShadow = true;
+  scena.add(carta);
+  const telaio = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.05, 0.6), telaioLettino);
+  telaio.position.set(-0.05, 0.625, 0);
+  scena.add(telaio);
   for (const x of [-0.95, 0.85])
-    for (const z of [-0.28, 0.28]) {
-      const gamba = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.65), materialeMetallo);
-      gamba.position.set(x, 0.33, z);
+    for (const z of [-0.26, 0.26]) {
+      const gamba = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.6), telaioLettino);
+      gamba.position.set(x, 0.31, z);
       gamba.castShadow = true;
-      scena.add(gamba);
+      const piede = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.015, 16), new THREE.MeshStandardMaterial({ color: 0x222222 }));
+      piede.position.set(x, 0.008, z);
+      scena.add(gamba, piede);
     }
 
   // ——— paziente prono (manichino) ———
-  const pelle = new THREE.MeshStandardMaterial({ color: PELLE, roughness: 0.62 });
-  const stoffa = new THREE.MeshStandardMaterial({ color: PANTALONCINI, roughness: 0.85 });
+  // corpo "a sezioni": per ogni punto lungo il corpo una sezione ellittica morbida, unite in una
+  // superficie continua (niente pezzi staccati); i colori dei vertici fanno pelle e pantaloncini
+  const pelleColore = new THREE.Color(PELLE);
+  const stoffaColore = new THREE.Color(PANTALONCINI);
+  const pelle = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58 });
   const corpo = new THREE.Group();
   scena.add(corpo);
   const parti: THREE.Mesh[] = [];
   const Y = 0.75; // piano del lettino
-
-  function capsula(r: number, lunghezza: number, da: THREE.Vector3, a: THREE.Vector3, materiale = pelle, scala?: THREE.Vector3) {
-    const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, lunghezza, 8, 20), materiale);
-    m.position.copy(da).add(a).multiplyScalar(0.5);
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.clone().sub(da).normalize());
-    if (scala) m.scale.copy(scala);
-    m.castShadow = m.receiveShadow = true;
-    corpo.add(m);
-    parti.push(m);
-    return m;
-  }
-  function sfera(r: number, pos: THREE.Vector3, scala: THREE.Vector3, materiale = pelle) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), materiale);
-    m.position.copy(pos);
-    m.scale.copy(scala);
-    m.castShadow = m.receiveShadow = true;
-    corpo.add(m);
-    parti.push(m);
-    return m;
-  }
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-  // testa appoggiata, collo, schiena (spalle larghe, vita più stretta), bacino
-  sfera(0.095, v(-0.95, Y + 0.105, 0), v(1.12, 0.92, 0.86));
-  capsula(0.055, 0.08, v(-0.88, Y + 0.1, 0), v(-0.8, Y + 0.11, 0));
-  // busto: capsula lungo il corpo, schiacciata in altezza e larga sulle spalle
-  capsula(0.17, 0.42, v(-0.72, Y + 0.095, 0), v(-0.24, Y + 0.09, 0), pelle, v(0.62, 1, 1.38));
-  sfera(0.1, v(-0.6, Y + 0.13, 0.11), v(1.2, 0.45, 1)); // scapola
-  sfera(0.1, v(-0.6, Y + 0.13, -0.11), v(1.2, 0.45, 1)); // scapola
-  sfera(0.16, v(-0.36, Y + 0.1, 0), v(1.3, 0.5, 1.05)); // zona lombare
-  sfera(0.2, v(-0.1, Y + 0.1, 0), v(0.85, 0.5, 1.0), stoffa); // bacino con pantaloncini
-  sfera(0.1, v(-0.06, Y + 0.15, 0.075), v(1, 0.7, 1), stoffa); // glutei
-  sfera(0.1, v(-0.06, Y + 0.15, -0.075), v(1, 0.7, 1), stoffa);
-  // braccia lungo i fianchi
-  for (const z of [-1, 1]) {
-    sfera(0.065, v(-0.7, Y + 0.08, 0.235 * z), v(1, 0.9, 1));
-    capsula(0.048, 0.2, v(-0.68, Y + 0.06, 0.28 * z), v(-0.43, Y + 0.05, 0.3 * z));
-    capsula(0.04, 0.2, v(-0.41, Y + 0.045, 0.305 * z), v(-0.16, Y + 0.04, 0.31 * z));
-    sfera(0.045, v(-0.09, Y + 0.035, 0.31 * z), v(1.3, 0.55, 0.9));
+  /** sezione: x lungo il corpo, z del centro, mezza larghezza, altezza sopra e sotto il centro */
+  type Sezione = [x: number, z: number, larghezza: number, sopra: number, sotto: number];
+  const catmull = (p0: number, p1: number, p2: number, p3: number, t: number) =>
+    0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+
+  function segmento(
+    sezioni: Sezione[],
+    opzioni: { passi?: number; giri?: number; forma?: number; stoffa?: (x: number) => boolean; rilievo?: (x: number, z: number, sopra: boolean) => number } = {},
+  ) {
+    const { passi = 8, giri = 40, forma = 2.4 } = opzioni;
+    // sezioni intermedie morbide (Catmull-Rom su ogni misura)
+    const fitte: Sezione[] = [];
+    for (let i = 0; i < sezioni.length - 1; i++)
+      for (let k = 0; k < passi; k++) {
+        const t = k / passi;
+        const a = sezioni[Math.max(0, i - 1)];
+        const b = sezioni[i];
+        const c = sezioni[i + 1];
+        const d = sezioni[Math.min(sezioni.length - 1, i + 2)];
+        fitte.push([0, 1, 2, 3, 4].map((j) => catmull(a[j], b[j], c[j], d[j], t)) as Sezione);
+      }
+    fitte.push(sezioni[sezioni.length - 1]);
+
+    const pos: number[] = [];
+    const col: number[] = [];
+    const indici: number[] = [];
+    const esponente = 2 / forma;
+    for (const [x, zc, a, su, giu] of fitte) {
+      const colore = opzioni.stoffa?.(x) ? stoffaColore : pelleColore;
+      for (let g = 0; g < giri; g++) {
+        const th = (g / giri) * Math.PI * 2;
+        const c = Math.cos(th);
+        const sn = Math.sin(th);
+        const z = zc + a * Math.sign(c) * Math.abs(c) ** esponente;
+        const sopra = sn >= 0;
+        let y = Y + giu + (sopra ? su : giu) * Math.sign(sn) * Math.abs(sn) ** esponente;
+        if (sopra && opzioni.rilievo) y += opzioni.rilievo(x, z, true) * sn;
+        pos.push(x, Math.max(Y + 0.002, y), z);
+        col.push(colore.r, colore.g, colore.b);
+      }
+    }
+    const anelli = fitte.length;
+    for (let r = 0; r < anelli - 1; r++)
+      for (let g = 0; g < giri; g++) {
+        const a = r * giri + g;
+        const b = r * giri + ((g + 1) % giri);
+        const c = (r + 1) * giri + g;
+        const d = (r + 1) * giri + ((g + 1) % giri);
+        indici.push(a, c, b, b, c, d);
+      }
+    // chiusura alle due estremità
+    for (const [r, verso] of [
+      [0, -1],
+      [anelli - 1, 1],
+    ] as const) {
+      const [x, zc, , , giu] = fitte[r];
+      const centro = pos.length / 3;
+      pos.push(x + verso * 0.004, Y + giu, zc);
+      col.push(...(opzioni.stoffa?.(x) ? stoffaColore : pelleColore).toArray());
+      for (let g = 0; g < giri; g++) {
+        const a = r * giri + g;
+        const b = r * giri + ((g + 1) % giri);
+        if (verso < 0) indici.push(centro, a, b);
+        else indici.push(centro, b, a);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(indici);
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, pelle);
+    m.castShadow = m.receiveShadow = true;
+    corpo.add(m);
+    parti.push(m);
+    return m;
   }
-  // gambe
-  for (const z of [-1, 1]) {
-    capsula(0.085, 0.3, v(-0.02, Y + 0.085, 0.095 * z), v(0.4, Y + 0.075, 0.1 * z), stoffa).scale.set(1, 1, 1);
-    capsula(0.08, 0.06, v(0.12, Y + 0.085, 0.095 * z), v(0.42, Y + 0.075, 0.1 * z));
-    capsula(0.062, 0.32, v(0.46, Y + 0.07, 0.1 * z), v(0.86, Y + 0.055, 0.1 * z));
-    capsula(0.04, 0.08, v(0.92, Y + 0.06, 0.1 * z), v(0.98, Y + 0.12, 0.1 * z));
+  const gauss = (d: number, s: number) => Math.exp(-((d / s) ** 2));
+
+  // busto dalla base del collo ai glutei: spalle larghe, vita, bacino; solco della colonna,
+  // scapole, muscoli lombari e glutei in rilievo
+  segmento(
+    [
+      [-0.88, 0, 0.05, 0.045, 0.045],
+      [-0.82, 0, 0.075, 0.055, 0.055],
+      [-0.77, 0, 0.17, 0.075, 0.07],
+      [-0.71, 0, 0.215, 0.09, 0.08],
+      [-0.62, 0, 0.205, 0.1, 0.09],
+      [-0.5, 0, 0.18, 0.095, 0.088],
+      [-0.4, 0, 0.152, 0.08, 0.08],
+      [-0.3, 0, 0.148, 0.078, 0.08],
+      [-0.2, 0, 0.165, 0.088, 0.085],
+      [-0.1, 0, 0.175, 0.105, 0.085],
+      [0.0, 0, 0.168, 0.1, 0.08],
+      [0.07, 0, 0.13, 0.07, 0.07],
+    ],
+    {
+      passi: 9,
+      giri: 56,
+      stoffa: (x) => x > -0.19,
+      rilievo: (x, z) => {
+        const az = Math.abs(z);
+        const schiena = x > -0.8 && x < -0.12 ? 1 : 0;
+        return (
+          -0.009 * gauss(z, 0.016) * schiena + // colonna
+          0.013 * gauss(x + 0.62, 0.075) * gauss(az - 0.09, 0.055) + // scapole
+          0.008 * gauss(x + 0.33, 0.11) * gauss(az - 0.045, 0.028) + // lombari
+          0.01 * gauss(x + 0.06, 0.06) * gauss(az - 0.07, 0.05) - // glutei
+          0.012 * gauss(z, 0.01) * (x > -0.13 ? 1 : 0) // solco dei glutei
+        );
+      },
+    },
+  );
+  // testa appoggiata a faccia in giù, con i capelli
+  const testa = new THREE.Mesh(new THREE.SphereGeometry(0.095, 40, 24), new THREE.MeshStandardMaterial({ color: PELLE, roughness: 0.6 }));
+  testa.position.set(-0.96, Y + 0.1, 0);
+  testa.scale.set(1.12, 0.92, 0.84);
+  const capelli = new THREE.Mesh(
+    new THREE.SphereGeometry(0.098, 40, 24, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    new THREE.MeshStandardMaterial({ color: 0x3b2a20, roughness: 0.85 }),
+  );
+  capelli.position.copy(testa.position).add(v(-0.004, 0.004, 0));
+  capelli.scale.copy(testa.scale);
+  capelli.rotation.z = 0.35;
+  for (const m of [testa, capelli]) {
+    m.castShadow = m.receiveShadow = true;
+    corpo.add(m);
+    parti.push(m);
+  }
+  // braccia lungo i fianchi, mani appoggiate
+  for (const lato of [-1, 1]) {
+    segmento(
+      [
+        [-0.76, 0.205 * lato, 0.055, 0.052, 0.052],
+        [-0.64, 0.255 * lato, 0.048, 0.046, 0.044],
+        [-0.5, 0.275 * lato, 0.04, 0.04, 0.038],
+        [-0.43, 0.285 * lato, 0.036, 0.034, 0.032],
+        [-0.32, 0.295 * lato, 0.037, 0.034, 0.032],
+        [-0.18, 0.305 * lato, 0.026, 0.022, 0.02],
+        [-0.15, 0.307 * lato, 0.024, 0.02, 0.018],
+      ],
+      { passi: 6, giri: 24 },
+    );
+    const mano = new THREE.Mesh(new THREE.SphereGeometry(0.045, 24, 14), new THREE.MeshStandardMaterial({ color: PELLE, roughness: 0.6 }));
+    mano.position.set(-0.09, Y + 0.02, 0.31 * lato);
+    mano.scale.set(1.45, 0.42, 0.85);
+    mano.castShadow = true;
+    corpo.add(mano);
+    parti.push(mano);
+  }
+  // gambe: cosce nei pantaloncini, ginocchia, polpacci, caviglie; piedi a punta in giù
+  for (const lato of [-1, 1]) {
+    segmento(
+      [
+        [-0.04, 0.085 * lato, 0.085, 0.07, 0.065],
+        [0.12, 0.095 * lato, 0.082, 0.072, 0.065],
+        [0.3, 0.1 * lato, 0.066, 0.06, 0.055],
+        [0.44, 0.1 * lato, 0.052, 0.05, 0.048],
+        [0.56, 0.1 * lato, 0.056, 0.06, 0.046],
+        [0.74, 0.1 * lato, 0.04, 0.04, 0.036],
+        [0.86, 0.1 * lato, 0.029, 0.03, 0.027],
+        [0.9, 0.1 * lato, 0.028, 0.03, 0.026],
+      ],
+      { passi: 7, giri: 28, stoffa: (x) => x < 0.17 },
+    );
+    const piede = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.12, 6, 16), new THREE.MeshStandardMaterial({ color: PELLE, roughness: 0.6 }));
+    piede.position.set(0.935, Y + 0.075, 0.1 * lato);
+    piede.rotation.z = -0.35;
+    piede.scale.set(1, 1, 0.85);
+    piede.castShadow = true;
+    corpo.add(piede);
+    parti.push(piede);
   }
 
-  // piastra di ritorno sotto l'addome (si vede il bordo e il cavo)
-  const piastra = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.008, 0.2), materialeMetallo);
-  piastra.position.set(-0.4, Y + 0.004, 0.2);
+  // piastra di ritorno adesiva (come nella foto): bordo beige, due lamine di alluminio, cavo
+  const trPiastra = trama(256, 380, (g) => {
+    g.fillStyle = '#e9d9bd';
+    g.beginPath();
+    g.roundRect(4, 4, 248, 300, 24);
+    g.fill();
+    const lamina = g.createLinearGradient(0, 0, 256, 380);
+    lamina.addColorStop(0, '#c9cdd2');
+    lamina.addColorStop(0.5, '#eef0f2');
+    lamina.addColorStop(1, '#aeb4ba');
+    g.fillStyle = lamina;
+    g.beginPath();
+    g.roundRect(26, 24, 96, 262, 14);
+    g.roundRect(134, 24, 96, 262, 14);
+    g.fill();
+    g.fillStyle = '#d23b2f';
+    g.fillRect(14, 206, 228, 7);
+    g.fillRect(14, 226, 228, 7);
+    g.fillStyle = '#e9d9bd';
+    g.fillRect(108, 300, 40, 76);
+  });
+  const piastra = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.3), new THREE.MeshStandardMaterial({ map: trPiastra, transparent: true, roughness: 0.6 }));
+  piastra.rotation.x = -Math.PI / 2;
+  piastra.rotation.z = Math.PI / 2;
+  piastra.position.set(-0.4, Y + 0.002, 0.24);
+  piastra.receiveShadow = true;
   scena.add(piastra);
+  const materialeCavo = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.45 });
   const cavoPiastra = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v(-0.4, Y + 0.01, 0.3), v(-0.4, Y + 0.02, 0.42), v(-0.3, 0.4, 0.55), v(0.2, 0.05, 0.9)]), 32, 0.006, 6),
-    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 }),
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v(-0.4, Y + 0.004, 0.39), v(-0.42, Y + 0.01, 0.44), v(-0.6, 0.55, 0.62), v(-0.95, 0.76, 0.78)]), 40, 0.004, 6),
+    materialeCavo,
   );
   scena.add(cavoPiastra);
 
-  // ——— la BACK4 sul carrello, accanto al lettino dalla parte del terapista ———
+  // ——— la BACK4 sul suo carrello (dalle foto), accanto al lettino dalla parte del terapista ———
   const macchina = new THREE.Group();
   macchina.position.set(-1.05, 0, 0.78);
   macchina.rotation.y = 0.35;
   scena.add(macchina);
-  const alluminio = new THREE.MeshStandardMaterial({ color: 0xd3d7dc, metalness: 0.55, roughness: 0.35 });
-  const bianco = new THREE.MeshStandardMaterial({ color: 0xeef0f2, roughness: 0.4 });
-  const scuro = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.6 });
-  // carrello: base con ruote, colonna, ripiano
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.45), scuro);
-  base.position.y = 0.06;
-  const colonna = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.7, 20), alluminio);
-  colonna.position.y = 0.43;
-  const ripiano = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.03, 0.46), scuro);
-  ripiano.position.y = 0.79;
-  macchina.add(base, colonna, ripiano);
-  for (const x of [-0.21, 0.21])
-    for (const z of [-0.18, 0.18]) {
-      const ruota = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.025, 16), scuro);
+  const alluminio = new THREE.MeshStandardMaterial({ color: 0xd6d9dd, metalness: 0.75, roughness: 0.32 });
+  const bianco = new THREE.MeshStandardMaterial({ color: 0xf3f4f5, roughness: 0.32 });
+  const grigio = new THREE.MeshStandardMaterial({ color: 0xb9bdc2, roughness: 0.45, metalness: 0.2 });
+  const nero = new THREE.MeshStandardMaterial({ color: 0x1d1f23, roughness: 0.5 });
+  const aggiungi = (m: THREE.Mesh, x: number, y: number, z: number, padre: THREE.Object3D = macchina) => {
+    m.position.set(x, y, z);
+    m.castShadow = m.receiveShadow = true;
+    padre.add(m);
+    return m;
+  };
+  // mobiletto bianco a tre cassetti
+  aggiungi(new THREE.Mesh(new RoundedBoxGeometry(0.44, 0.6, 0.4, 4, 0.025), bianco), 0, 0.41, 0);
+  for (const [i, y] of [0.6, 0.43, 0.26].entries()) {
+    aggiungi(new THREE.Mesh(new RoundedBoxGeometry(0.4, 0.15, 0.02, 3, 0.006), bianco), 0, y, 0.2);
+    // maniglia grigia a "V" come sui cassetti veri
+    const maniglia = aggiungi(new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.022, 0.03, 2, 0.008), grigio), 0, y + 0.035, 0.212);
+    maniglia.scale.x = 1 - i * 0.05;
+  }
+  // zoccolo con la scritta WINBACK
+  const scritta = trama(512, 64, (g) => {
+    g.fillStyle = '#eceef0';
+    g.fillRect(0, 0, 512, 64);
+    g.fillStyle = '#9aa0a8';
+    g.font = '600 40px Montserrat, Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('WINBACK', 256, 34);
+  });
+  const zoccolo = aggiungi(new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.07, 0.4), [bianco, bianco, bianco, bianco, new THREE.MeshStandardMaterial({ map: scritta, roughness: 0.4 }), bianco]), 0, 0.1, 0.005);
+  zoccolo.castShadow = true;
+  // ruote piroettanti
+  for (const x of [-0.18, 0.18])
+    for (const z of [-0.15, 0.15]) {
+      aggiungi(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.03), grigio), x, 0.055, z);
+      const ruota = aggiungi(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.022, 20), nero), x, 0.03, z + 0.015);
       ruota.rotation.z = Math.PI / 2;
-      ruota.position.set(x, 0.03, z);
-      macchina.add(ruota);
     }
-  // corpo della BACK4: base bianca e coperchio in alluminio inclinato con il display
-  const scocca = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.13, 0.42), bianco);
-  scocca.position.y = 0.87;
-  macchina.add(scocca);
+  // piano nero porta elettrodi, con gli elettrodi negli alloggi
+  aggiungi(new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.03, 0.36, 3, 0.01), nero), 0, 0.725, 0);
+  const acciaio = new THREE.MeshStandardMaterial({ color: 0xcfd3d8, metalness: 0.95, roughness: 0.18 });
+  const elettrodoNero = new THREE.MeshStandardMaterial({ color: 0x15161a, metalness: 0.3, roughness: 0.25 });
+  [
+    [-0.15, 0.13, 0.03, acciaio],
+    [-0.075, 0.13, 0.025, elettrodoNero],
+    [0.0, 0.13, 0.03, acciaio],
+    [0.075, 0.13, 0.035, elettrodoNero],
+    [0.15, 0.13, 0.02, acciaio],
+  ].forEach(([x, z, r, mat]) => aggiungi(new THREE.Mesh(new THREE.CylinderGeometry(r as number, r as number, 0.01, 32), mat as THREE.Material), x as number, 0.742, z as number));
+  // bracciale RET in acciaio con la placchetta nera, appoggiato sul piano
+  const bracciale = new THREE.Group();
+  const maglie = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 8, 40), acciaio);
+  maglie.scale.z = 1.6;
+  const placchetta = new THREE.Mesh(new RoundedBoxGeometry(0.035, 0.035, 0.014, 2, 0.004), elettrodoNero);
+  placchetta.position.set(0, 0.035, 0);
+  bracciale.add(maglie, placchetta);
+  bracciale.rotation.x = -Math.PI / 2;
+  bracciale.position.set(0.15, 0.75, 0.05);
+  macchina.add(bracciale);
+  // montanti e corpo della BACK4: base bianca con le "ali", frontale in alluminio inclinato
+  for (const x of [-0.17, 0.17]) aggiungi(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.07, 0.3), grigio), x, 0.775, -0.03);
+  aggiungi(new THREE.Mesh(new RoundedBoxGeometry(0.5, 0.13, 0.42, 4, 0.04), bianco), 0, 0.87, 0);
+  for (const x of [-0.25, 0.25]) {
+    const ala = aggiungi(new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.1, 0.38, 3, 0.02), grigio), x, 0.88, -0.01);
+    ala.rotation.z = x < 0 ? 0.25 : -0.25;
+  }
+  // colonna sul retro con il portamanipoli e il flacone di gel
+  aggiungi(new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.62, 20), alluminio), 0, 1.24, -0.19);
+  aggiungi(new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.04, 0.09, 3, 0.015), grigio), 0, 1.53, -0.18);
+  const profiloCoppa = [v(0, 0, 0), v(0.035, 0, 0), v(0.045, 0.02, 0), v(0.05, 0.075, 0), v(0.045, 0.078, 0), v(0.04, 0.025, 0)].map((p) => new THREE.Vector2(p.x, p.y));
+  const coppe = [-0.2, 0.2].map((x) => {
+    const coppa = aggiungi(new THREE.Mesh(new THREE.LatheGeometry(profiloCoppa, 28), new THREE.MeshStandardMaterial({ color: 0xa3a8ae, roughness: 0.5, side: THREE.DoubleSide })), x, 1.55, -0.16);
+    return coppa;
+  });
+  const flacone = aggiungi(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.2, 28), bianco), 0, 1.65, -0.18);
+  aggiungi(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.05, 12), bianco), 0, 0.125, 0, flacone);
+  aggiungi(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.014), bianco), 0.02, 0.15, 0, flacone);
+
   const pannello = new THREE.Group();
   pannello.position.set(0, 0.95, 0.02);
   pannello.rotation.x = -0.62; // inclinato verso il terapista
   macchina.add(pannello);
   const LARGHEZZA_PANNELLO = 0.44;
   const ALTEZZA_PANNELLO = LARGHEZZA_PANNELLO * (540 / 750);
-  const coperchio = new THREE.Mesh(new THREE.BoxGeometry(LARGHEZZA_PANNELLO + 0.02, 0.025, ALTEZZA_PANNELLO + 0.02), alluminio);
+  const coperchio = new THREE.Mesh(new RoundedBoxGeometry(LARGHEZZA_PANNELLO + 0.03, 0.03, ALTEZZA_PANNELLO + 0.03, 3, 0.012), alluminio);
   coperchio.rotation.x = Math.PI / 2;
-  coperchio.position.z = -0.014;
+  coperchio.position.z = -0.016;
   pannello.add(coperchio);
   // la foto vera del frontale (logo BACK4, cornice del display)
   const fotoFrontale = new THREE.TextureLoader().load('/uploads/prodotti/back4-schermo.webp');
   fotoFrontale.colorSpace = THREE.SRGBColorSpace;
-  const frontale = new THREE.Mesh(new THREE.PlaneGeometry(LARGHEZZA_PANNELLO, ALTEZZA_PANNELLO), new THREE.MeshStandardMaterial({ map: fotoFrontale, roughness: 0.5 }));
+  const frontale = new THREE.Mesh(new THREE.PlaneGeometry(LARGHEZZA_PANNELLO, ALTEZZA_PANNELLO), new THREE.MeshStandardMaterial({ map: fotoFrontale, roughness: 0.45, metalness: 0.15 }));
   frontale.position.z = 0.0002;
   pannello.add(frontale);
+  // il logo "W" luminoso sotto il display
+  const logoLuce = trama(128, 64, (g) => {
+    g.clearRect(0, 0, 128, 64);
+    g.strokeStyle = '#fff';
+    g.lineWidth = 9;
+    g.lineCap = 'round';
+    g.beginPath();
+    for (const x of [28, 52]) {
+      g.moveTo(x, 12);
+      g.lineTo(x + 14, 52);
+    }
+    g.moveTo(102, 12);
+    g.lineTo(82, 32);
+    g.lineTo(102, 52);
+    g.stroke();
+  });
+  const logoMacchina = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.07, 0.035),
+    new THREE.MeshBasicMaterial({ map: logoLuce, color: 0x9fb8ff, transparent: true, depthWrite: false }),
+  );
+  aggiungi(logoMacchina, 0, 0.82, 0.215);
   macchina.traverse((o) => ((o as THREE.Mesh).castShadow = true));
 
   // il display nella foto va dal 20,27% al 80% in larghezza e dal 31,1% al 86,3% in altezza
@@ -255,26 +548,95 @@ export function avvia3D(contenitore: HTMLElement, schermo?: HTMLElement) {
   }
   aggiornaDisplay();
 
-  // ——— manipolo TX ———
-  const tx = new THREE.Group();
-  const materialeTx = new THREE.MeshStandardMaterial({ color: 0x2e3440, roughness: 0.35, metalness: 0.2 });
-  const impugnatura = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.16, 24), materialeTx);
-  impugnatura.position.y = 0.11;
-  const testaTx = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.022, 32), materialeTx);
-  testaTx.position.y = 0.022;
-  const anello = new THREE.Mesh(
-    new THREE.TorusGeometry(0.05, 0.006, 10, 40),
-    new THREE.MeshStandardMaterial({ color: 0xf2733a, emissive: 0xf2733a, emissiveIntensity: 0.2 }),
-  );
-  anello.rotation.x = Math.PI / 2;
-  anello.position.y = 0.034;
-  const elettrodo = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.008, 32), materialeMetallo);
-  elettrodo.position.y = 0.006;
-  const cavoTx = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.4, 8), new THREE.MeshStandardMaterial({ color: 0x334155 }));
-  cavoTx.position.y = 0.38;
-  tx.add(impugnatura, testaTx, anello, elettrodo, cavoTx);
-  tx.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+  // ——— manipoli TX (dalle foto): impugnatura curva in alluminio, logo luminoso, elettrodo avvitato ———
+  // l'origine è sul piano dell'elettrodo; l'impugnatura sale e piega all'indietro (verso -x)
+  const curvaManipolo = new THREE.QuadraticBezierCurve(new THREE.Vector2(0, 0.03), new THREE.Vector2(-0.01, 0.1), new THREE.Vector2(-0.15, 0.115));
+  function creaManipolo() {
+    const g = new THREE.Group();
+    const SPESSORE = 0.024;
+    const punti = curvaManipolo.getSpacedPoints(24);
+    // "esterno" è il lato convesso della curva: la faccia larga che guarda il terapista
+    const esterno: THREE.Vector2[] = [];
+    const interno: THREE.Vector2[] = [];
+    const normaleEsterna = (u: number) => {
+      const t = curvaManipolo.getTangentAt(u);
+      return new THREE.Vector2(t.y, -t.x);
+    };
+    punti.forEach((p, i) => {
+      const n = normaleEsterna(i / 24);
+      // l'impugnatura si assottiglia verso la coda
+      const sp = SPESSORE * (1 - 0.3 * (i / 24));
+      esterno.push(p.clone().addScaledVector(n, sp / 2));
+      interno.push(p.clone().addScaledVector(n, -sp / 2));
+    });
+    const forma = new THREE.Shape([...esterno, ...[...interno].reverse()]);
+    const impugnatura = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(forma, { depth: 0.036, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 4, curveSegments: 24 }),
+      new THREE.MeshStandardMaterial({ color: 0xd4d7db, metalness: 0.85, roughness: 0.3 }),
+    );
+    impugnatura.position.z = -0.018;
+    // innesto e testa porta-elettrodo
+    const innesto = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.026, 0.024, 28), new THREE.MeshStandardMaterial({ color: 0xc6cacf, metalness: 0.9, roughness: 0.25 }));
+    innesto.position.y = 0.022;
+    const elettrodo = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.01, 40), elettrodoNero);
+    elettrodo.position.y = 0.005;
+    // la faccia larga in alto (verso il terapista) ha due strisce LED sui bordi e il logo luminoso
+    const materialeLed = new THREE.MeshBasicMaterial({ color: 0x64748b });
+    for (const z of [-0.0215, 0.0215]) {
+      const bordo = new THREE.CatmullRomCurve3(
+        esterno.slice(4, 23).map((p, i) => {
+          const n = normaleEsterna((i + 4) / 24);
+          return new THREE.Vector3(p.x + n.x * 0.0062, p.y + n.y * 0.0062, z);
+        }),
+      );
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(bordo, 30, 0.0024, 6), materialeLed));
+    }
+    const materialeLogo = new THREE.MeshBasicMaterial({ map: logoLuce, color: 0x64748b, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.044, 0.022), materialeLogo);
+    const tLogo = curvaManipolo.getTangentAt(0.72);
+    const pLogo = esterno[Math.round(0.72 * 24)];
+    const normaleLogo = new THREE.Vector3(tLogo.y, -tLogo.x, 0);
+    logo.position.set(pLogo.x, pLogo.y, 0).addScaledVector(normaleLogo, 0.0068);
+    // il piano del logo giace sulla faccia: asse x lungo l'impugnatura, normale verso fuori
+    const asseX = new THREE.Vector3(-tLogo.x, -tLogo.y, 0);
+    logo.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(asseX, normaleLogo.clone().cross(asseX), normaleLogo));
+    g.add(logo);
+    g.add(impugnatura, innesto, elettrodo);
+    g.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+    // punto della coda da cui esce il cavo
+    const coda = punti[punti.length - 1];
+    return { gruppo: g, elettrodo, materialeLed, materialeLogo, coda: new THREE.Vector3(coda.x - 0.008, coda.y, 0) };
+  }
+  const manipolo = creaManipolo();
+  const tx = manipolo.gruppo;
   scena.add(tx);
+  // il secondo manipolo riposa nel portamanipoli in alto, con l'elettrodo in acciaio (RET)
+  const riposo = creaManipolo();
+  riposo.elettrodo.material = acciaio;
+  riposo.gruppo.position.set(0, 0.07, 0);
+  riposo.gruppo.rotation.set(Math.PI, 0, -0.25);
+  coppe[0].add(riposo.gruppo);
+  // cavo del manipolo: dalla coda fino alla presa sul fianco della macchina, ricalcolato quando si muove
+  const presa = macchina.localToWorld(v(0.22, 0.86, 0.12));
+  let cavoTx: THREE.Mesh | undefined;
+  const ultimaCoda = new THREE.Vector3(999, 0, 0);
+  function aggiornaCavo() {
+    const coda = tx.localToWorld(manipolo.coda.clone());
+    if (coda.distanceTo(ultimaCoda) < 0.002) return;
+    ultimaCoda.copy(coda);
+    const uscita = tx.localToWorld(manipolo.coda.clone().add(v(-0.06, 0.02, 0)));
+    const meta = coda.clone().lerp(presa, 0.5);
+    // il cavo pende per il suo peso
+    meta.y = Math.min(coda.y, presa.y) - 0.18;
+    const curva = new THREE.CatmullRomCurve3([coda, uscita, meta, presa.clone().add(v(0.04, -0.05, 0.04)), presa]);
+    cavoTx?.geometry.dispose();
+    if (!cavoTx) {
+      cavoTx = new THREE.Mesh(new THREE.BufferGeometry(), materialeCavo);
+      cavoTx.castShadow = true;
+      scena.add(cavoTx);
+    }
+    cavoTx.geometry = new THREE.TubeGeometry(curva, 48, 0.0045, 6);
+  }
 
   // impulsi delle stimolazioni intorno al manipolo
   const impulso = new THREE.Mesh(
@@ -284,7 +646,7 @@ export function avvia3D(contenitore: HTMLElement, schermo?: HTMLElement) {
   scena.add(impulso);
 
   // ——— calore: macchie luminose sulla pelle ———
-  const trama = (() => {
+  const tramaCalore = (() => {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
     const g = c.getContext('2d')!;
@@ -298,7 +660,7 @@ export function avvia3D(contenitore: HTMLElement, schermo?: HTMLElement) {
   })();
   const macchie = new THREE.InstancedMesh(
     new THREE.CircleGeometry(1, 32),
-    new THREE.MeshBasicMaterial({ map: trama, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 }),
+    new THREE.MeshBasicMaterial({ map: tramaCalore, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 }),
     MASSIMO_PUNTI,
   );
   macchie.count = 0;
@@ -424,7 +786,10 @@ export function avvia3D(contenitore: HTMLElement, schermo?: HTMLElement) {
   const matrice = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const su = new THREE.Vector3(0, 1, 0);
+  // impugnatura rivolta verso il terapista e un po' verso la testa: dall'alto si vede tutta
+  const versoTerapista = new THREE.Quaternion().setFromAxisAngle(su, 0.64);
   const colore = new THREE.Color();
+  const spento = new THREE.Color(0x64748b);
   let tempoImpulso = 0;
   let ultimo = performance.now();
 
@@ -481,15 +846,19 @@ export function avvia3D(contenitore: HTMLElement, schermo?: HTMLElement) {
     posTx.lerp(bersaglio.pos, Math.min(1, dt * 18));
     normTx.lerp(bersaglio.normale, Math.min(1, dt * 12)).normalize();
     tx.position.copy(posTx);
-    tx.quaternion.setFromUnitVectors(su, normTx);
+    // l'impugnatura punta verso il terapista (lato del lettino vicino alla macchina)
+    tx.quaternion.setFromUnitVectors(su, normTx).multiply(versoTerapista);
+    tx.updateMatrixWorld();
+    aggiornaCavo();
 
     const tecar = stato.inCorso ? stato.correnti.filter((c) => c.tipo === 'tecar') : [];
     const stimolazioni = stato.inCorso ? stato.correnti.filter((c) => c.tipo === 'stimolazione') : [];
     const principale = tecar[0] ?? stimolazioni[0];
-    const materialeAnello = anello.material as THREE.MeshStandardMaterial;
-    materialeAnello.color.set(principale?.colore ?? '#64748b');
-    materialeAnello.emissive.set(principale?.colore ?? '#000000');
-    materialeAnello.emissiveIntensity = principale ? 0.6 + (principale.intensita / 100) * 1.4 : 0;
+    // LED del manipolo del colore della corrente (arancio CET, blu RET...); elettrodo nero per CET, acciaio per RET
+    const luce = principale ? colore.set(principale.colore).multiplyScalar(1 + (principale.intensita / 100) * 0.6) : spento;
+    manipolo.materialeLed.color.copy(luce);
+    manipolo.materialeLogo.color.copy(luce);
+    if (tecar[0]) manipolo.elettrodo.material = tecar[0].id === 'ret' ? acciaio : elettrodoNero;
 
     aggiungiCalore(dt);
     disegnaCalore(dt);
@@ -537,6 +906,8 @@ export function avvia3D(contenitore: HTMLElement, schermo?: HTMLElement) {
       document.removeEventListener('back4:stato', suStato);
       osservaDimensioni.disconnect();
       osservaVisibile.disconnect();
+      ambiente.dispose();
+      pmrem.dispose();
       renderer.dispose();
       // lo schermo torna al suo posto nella foto del dispositivo
       if (schermo && segnaposto) {
