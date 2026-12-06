@@ -75,6 +75,7 @@ import { sito } from '../lib/sito';
           <button type="button" data-filtro="preventivi" aria-pressed="false">Preventivi <span data-conta="preventivi"></span></button>
           <button type="button" data-filtro="messaggi" aria-pressed="false">Messaggi <span data-conta="messaggi"></span></button>
           <button type="button" data-filtro="collaboratori" aria-pressed="false" data-solo-titolare>Collaboratori</button>
+          <button type="button" data-filtro="account" aria-pressed="false" data-solo-collaboratore>Il mio account</button>
           <button type="button" data-filtro="registro" aria-pressed="false" data-solo-titolare>Registro attività</button>
           <button type="button" data-prova-email data-solo-titolare>Prova email</button>
           <button type="button" data-copia-sicurezza title="Scarica tutti i dati in un file" data-solo-titolare>Copia di sicurezza</button>
@@ -99,16 +100,57 @@ import { sito } from '../lib/sito';
           <form class="collaboratori__invita" data-invita-collaboratore>
             <label><span>Nome</span><input name="nome" required placeholder="Es. Marco Russo" /></label>
             <label><span>Email</span><input name="email" type="email" required /></label>
+            <label><span>Telefono (va nel PDF dei suoi preventivi)</span><input name="telefono" type="tel" /></label>
             <button class="pulsante pulsante--primario" type="submit">Invia l’invito</button>
           </form>
-          <form class="collaboratori__sconto" data-sconto-massimo>
-            <label>
-              <span>Sconto massimo senza la tua approvazione</span>
-              <span class="collaboratori__percentuale"><input name="scontoMassimo" inputmode="decimal" required /> %</span>
-            </label>
+          <details class="collaboratori__regole">
+            <summary>Regole dei preventivi e avvisi</summary>
+            <form class="collaboratori__sconto" data-sconto-massimo>
+              <label>
+                <span>Sconto massimo senza la tua approvazione</span>
+                <span class="collaboratori__percentuale"><input name="scontoMassimo" inputmode="decimal" required /> %</span>
+              </label>
+              <label>
+                <span>Approvazione sempre oltre (imponibile)</span>
+                <span class="collaboratori__percentuale"><input name="sogliaImporto" inputmode="decimal" placeholder="nessun limite" /> €</span>
+              </label>
+              <label>
+                <span>Voce libera (non del sito) al massimo</span>
+                <span class="collaboratori__percentuale"><input name="vociLibereMassimo" inputmode="decimal" placeholder="nessun limite" /> €</span>
+              </label>
+              <label>
+                <span>Quando un collaboratore invia un preventivo</span>
+                <select name="avvisi">
+                  <option value="subito">avvisami subito per email</option>
+                  <option value="riepilogo">un solo riepilogo al mattino</option>
+                </select>
+              </label>
+              <button class="pulsante pulsante--contorno" type="submit">Salva le regole</button>
+            </form>
+            <p class="suggerimento">
+              Importi IVA esclusa; lascia vuoto per non mettere limiti. Le richieste di approvazione ti arrivano sempre subito. Chi non
+              entra da 60 giorni viene sospeso in automatico (lo riattivi con un clic). Il registro tiene gli ultimi 12 mesi.
+            </p>
+          </details>
+          <p class="esito" role="status" data-esito-collaboratori hidden></p>
+        </div>
+        <div class="nuovo-preventivo mio-account" data-barra-account hidden>
+          <form class="aggiorna" data-mio-telefono>
+            <h2>I tuoi dati</h2>
+            <p data-mio-nome></p>
+            <label><span>Telefono (compare nel PDF dei tuoi preventivi)</span><input name="telefono" type="tel" /></label>
             <button class="pulsante pulsante--contorno" type="submit">Salva</button>
           </form>
-          <p class="esito" role="status" data-esito-collaboratori hidden></p>
+          <form class="aggiorna" data-cambia-password>
+            <h2>Cambia password</h2>
+            <label><span>Password attuale</span><input name="attuale" type="password" required autocomplete="current-password" /></label>
+            <label><span>Nuova password (almeno 8 caratteri)</span><input name="nuova" type="password" required minlength="8" autocomplete="new-password" /></label>
+            <label><span>Ripeti la nuova password</span><input name="ripeti" type="password" required minlength="8" autocomplete="new-password" /></label>
+            <label><span>Codice dell’app (o un codice di recupero)</span><input name="codice" required inputmode="numeric" autocomplete="one-time-code" maxlength="11" /></label>
+            <button class="pulsante pulsante--primario" type="submit">Cambia password</button>
+            <p class="suggerimento">Gli altri dispositivi dove sei entrato verranno scollegati.</p>
+          </form>
+          <p class="esito" role="status" data-esito-account hidden></p>
         </div>
         <div class="nuovo-preventivo" data-barra-registro hidden>
           <p>Tutto quello che succede nel pannello: accessi, preventivi, risposte, cambi di stato. Lo vedi solo tu.</p>
@@ -229,7 +271,7 @@ import { sito } from '../lib/sito';
           </div>
           <div class="stato-preventivo" data-stato-preventivo hidden>
             <p data-testo-stato-preventivo></p>
-            <button class="pulsante pulsante--primario" type="button" data-approva-preventivo data-solo-titolare hidden>Approva lo sconto</button>
+            <button class="pulsante pulsante--primario" type="button" data-approva-preventivo data-solo-titolare hidden>Approva</button>
           </div>
 
           <fieldset>
@@ -341,6 +383,12 @@ import { sito } from '../lib/sito';
         testo?: string;
         letto: boolean;
         archiviato: boolean;
+        incaricato?: Incaricato;
+      }
+      interface Incaricato {
+        id: string;
+        nome: string;
+        dal: string;
       }
 
       interface Richiesta {
@@ -354,6 +402,7 @@ import { sito } from '../lib/sito';
         descrizione: string;
         stato: 'aperta' | 'in_lavorazione' | 'in_attesa_cliente' | 'chiusa';
         storico: { stato: string; data: string; nota?: string; autore: 'cliente' | 'fgitalia' }[];
+        incaricato?: Incaricato;
       }
       const TESTI_ASSISTENZA: Record<string, string> = {
         aperta: 'Nuova',
@@ -400,7 +449,7 @@ import { sito } from '../lib/sito';
       let richieste: Richiesta[] = [];
       let richiestaAperta: Richiesta | undefined;
       let messaggi: Messaggio[] = [];
-      const SCHEDE_CON_LINK = ['assistenza', 'preventivi', 'messaggi', 'collaboratori', 'registro'];
+      const SCHEDE_CON_LINK = ['assistenza', 'preventivi', 'messaggi', 'collaboratori', 'registro', 'account'];
       // chi usa il pannello: i permessi veri li controlla il server, qui si nasconde solo ciò che non serve
       let ruolo: 'admin' | 'collaboratore' = gettone.startsWith('c.') ? 'collaboratore' : 'admin';
       let scontoMassimo = 10;
@@ -412,6 +461,7 @@ import { sito } from '../lib/sito';
         utente.textContent = r === 'collaboratore' && nome ? `${nome} · collaboratore` : '';
         utente.hidden = !utente.textContent;
         if (!titolare() && ['collaboratori', 'registro'].includes(filtro)) filtro = 'aperti';
+        if (titolare() && filtro === 'account') filtro = 'aperti';
       }
       impostaUtente(ruolo);
 
@@ -463,10 +513,12 @@ import { sito } from '../lib/sito';
         $('[data-barra-messaggi]').hidden = filtro !== 'messaggi';
         $('[data-barra-collaboratori]').hidden = filtro !== 'collaboratori';
         $('[data-barra-registro]').hidden = filtro !== 'registro';
+        $('[data-barra-account]').hidden = filtro !== 'account';
         $('[data-vuoto]').textContent = 'Nessun ordine in questa sezione.';
         if (filtro === 'messaggi') return disegnaMessaggi();
         if (filtro === 'collaboratori') return void disegnaCollaboratori();
         if (filtro === 'registro') return void disegnaRegistro();
+        if (filtro === 'account') return void disegnaAccount();
         if (filtro === 'assistenza') return disegnaRichieste();
         if (filtro === 'preventivi') return void disegnaPreventivi();
         const scelti = ordini.filter((o) =>
@@ -486,13 +538,22 @@ import { sito } from '../lib/sito';
           .join('');
       }
 
+      /** "chi se ne occupa": etichetta nell'elenco e pulsante per prenderlo o lasciarlo */
+      const etichettaIncarico = (i?: Incaricato) => (i ? `<span class="etichetta-stato etichetta-stato--autore">👤 ${escape(i.nome)}</span>` : '');
+      let mioId = '';
+      const pulsanteIncarico = (tipo: 'messaggio' | 'assistenza', id: string, i?: Incaricato) =>
+        i
+          ? `<span class="incarico">Se ne occupa <strong>${escape(i.id === mioId ? 'tu' : i.nome)}</strong> dal ${data(i.dal)}</span>
+             <button type="button" class="pulsante pulsante--contorno" data-prendi="${tipo}" data-id="${escape(id)}" data-lascia="${i.id === mioId ? '1' : ''}">${i.id === mioId ? 'Lascia' : 'Me ne occupo io'}</button>`
+          : `<button type="button" class="pulsante pulsante--contorno" data-prendi="${tipo}" data-id="${escape(id)}">🙋 Me ne occupo io</button>`;
+
       function disegnaRichieste() {
         document.querySelectorAll<HTMLElement>('[data-filtro]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filtro === filtro)));
         $('[data-vuoto]').hidden = richieste.length > 0;
         $('[data-ordini]').innerHTML = richieste
           .map(
             (r) => `<li><button type="button" data-apri-richiesta="${escape(r.numero)}">
-              <span class="ordini__riga"><strong>${r.fermo && r.stato !== 'chiusa' ? '🔴 ' : ''}${escape(r.cliente.nome)}</strong><span class="etichetta-stato" data-stato="${r.stato === 'aperta' ? 'ricevuto' : r.stato === 'chiusa' ? 'consegnato' : 'in_lavorazione'}">${TESTI_ASSISTENZA[r.stato]}</span></span>
+              <span class="ordini__riga"><strong>${r.fermo && r.stato !== 'chiusa' ? '🔴 ' : ''}${escape(r.cliente.nome)}</strong><span class="etichette">${etichettaIncarico(r.incaricato)}<span class="etichetta-stato" data-stato="${r.stato === 'aperta' ? 'ricevuto' : r.stato === 'chiusa' ? 'consegnato' : 'in_lavorazione'}">${TESTI_ASSISTENZA[r.stato]}</span></span></span>
               <span class="ordini__riga"><span>${escape(r.numero)} · ${data(r.aggiornato)}</span><strong>${escape(TIPI_ASSISTENZA[r.tipo] ?? r.tipo)}</strong></span>
               <span class="ordini__prodotti">${escape(r.dispositivo?.titolo ?? '')}${r.dispositivo ? ' – ' : ''}${escape(r.descrizione)}</span>
             </button></li>`,
@@ -515,7 +576,7 @@ import { sito } from '../lib/sito';
             const wa = telefono ? telefono.replace(/^\+/, '').replace(/^(?=3)/, '39') : '';
             return `<li class="messaggio${m.letto ? '' : ' messaggio--nuovo'}"><details data-messaggio="${escape(m.id)}">
               <summary>
-                <span class="ordini__riga"><strong>${m.letto ? '' : '● '}${escape(m.nome)}</strong><span class="etichetta-stato" data-stato="${m.tipo === 'corsi' ? 'in_lavorazione' : m.tipo === 'dimostrazione' ? 'spedito' : 'ricevuto'}">${m.tipo === 'corsi' ? 'Corso' : m.tipo === 'dimostrazione' ? 'Dimostrazione' : 'Richiesta preventivo'}</span></span>
+                <span class="ordini__riga"><strong>${m.letto ? '' : '● '}${escape(m.nome)}</strong><span class="etichette">${etichettaIncarico(m.incaricato)}<span class="etichetta-stato" data-stato="${m.tipo === 'corsi' ? 'in_lavorazione' : m.tipo === 'dimostrazione' ? 'spedito' : 'ricevuto'}">${m.tipo === 'corsi' ? 'Corso' : m.tipo === 'dimostrazione' ? 'Dimostrazione' : 'Richiesta preventivo'}</span></span></span>
                 <span class="ordini__riga"><span>${data(m.ricevuto)}</span><span>${escape(m.email)}</span></span>
                 <span class="ordini__prodotti">${escape(m.dettagli.map((d) => d.valore).join(' · ') || m.testo || '')}</span>
               </summary>
@@ -533,6 +594,7 @@ import { sito } from '../lib/sito';
                       : '';
                   })()}
                   ${m.tipo !== 'corsi' ? `<button type="button" class="pulsante pulsante--contorno" data-preventivo-da="${escape(m.id)}">📄 Fai il preventivo</button>` : ''}
+                  <span class="incarico-riga">${pulsanteIncarico('messaggio', m.id, m.incaricato)}</span>
                   <button type="button" class="pulsante pulsante--contorno" data-archivia="${escape(m.id)}">${m.archiviato ? 'Rimetti tra i messaggi' : 'Archivia'}</button>
                 </div>
               </div>
@@ -585,8 +647,14 @@ import { sito } from '../lib/sito';
         $('[data-ordini]').innerHTML = '<li class="caricamento">Caricamento…</li>';
         const io = await api({ azione: 'chi-sono' });
         impostaUtente(io.ruolo, io.nome);
+        mioId = io.ruolo === 'admin' ? 'admin' : (gettone.split('.')[1] ?? '');
         scontoMassimo = io.scontoMassimo;
-        $('[data-nota-sconto]').textContent = `Puoi applicare fino al ${String(scontoMassimo).replace('.', ',')}% di sconto (anche abbassando il prezzo di un prodotto del sito). Oltre, il preventivo va al titolare per l’approvazione prima di poterlo scaricare o inviare.`;
+        const regole = [
+          `fino al ${String(scontoMassimo).replace('.', ',')}% di sconto (anche abbassando il prezzo di un prodotto del sito)`,
+          io.sogliaImporto ? `fino a ${euro(Math.round(io.sogliaImporto * 100))} + IVA in totale` : '',
+          io.vociLibereMassimo ? `voci libere fino a ${euro(Math.round(io.vociLibereMassimo * 100))} l’una` : '',
+        ].filter(Boolean);
+        $('[data-nota-sconto]').textContent = `Senza approvazione puoi fare preventivi con ${regole.join(', ')}. Oltre, il preventivo va al titolare per l’approvazione prima di poterlo scaricare o inviare.`;
         [ordini, richieste, messaggi] = await Promise.all([
           api({ azione: 'elenco' }),
           api({ azione: 'assistenza-elenco' }).catch(() => []),
@@ -624,6 +692,7 @@ import { sito } from '../lib/sito';
               ${telefono ? `<br><a href="tel:${escape(telefono)}">${escape(r.cliente.telefono)}</a> · <a href="https://wa.me/${escape(telefono.replace('+', ''))}" target="_blank">WhatsApp</a>` : ''}</p></div>
             ${r.dispositivo ? `<div class="blocco"><h2>Dispositivo</h2><p><strong>${escape(r.dispositivo.titolo)}</strong>${r.dispositivo.matricola ? `<br>Matricola ${escape(r.dispositivo.matricola)}` : ''}${r.dispositivo.acquistato ? `<br>Acquistato il ${escape(r.dispositivo.acquistato.split('-').reverse().join('/'))}` : ''}${r.dispositivo.ordine ? `<br>Ordine <a href="#${escape(r.dispositivo.ordine)}" data-apri="${escape(r.dispositivo.ordine)}">${escape(r.dispositivo.ordine)}</a>` : ''}</p></div>` : ''}
           </div>
+          <p class="incarico-riga">${pulsanteIncarico('assistenza', r.numero, r.incaricato)}</p>
           <h2>Richiesta</h2>
           <p class="testo-richiesta">${escape(r.descrizione)}</p>
           <h2>Messaggi</h2>
@@ -962,7 +1031,8 @@ import { sito } from '../lib/sito';
         note?: string;
         creatoDa?: { id: string; nome: string };
         stato?: StatoPreventivo;
-        approvazione?: { scontoRichiesto: number; richiesta: string; approvato?: string };
+        approvazione?: { scontoRichiesto: number; motivi?: string[]; richiesta: string; approvato?: string };
+        referente?: { nome: string; email: string; telefono?: string };
         storico?: { data: string; chi: string; azione: string }[];
       }
       interface PreventivoInElenco {
@@ -1076,12 +1146,13 @@ import { sito } from '../lib/sito';
         const percentuale = (n?: number) => `${String(n ?? 0).replace('.', ',')}%`;
         box.dataset.stato = p?.stato ?? '';
         box.hidden = !p?.stato && !(p?.creatoDa && titolare());
+        const motivi = (p?.approvazione?.motivi?.length ? p.approvazione.motivi : [`sconto del ${percentuale(p?.approvazione?.scontoRichiesto)}`]).map(escape).join('; ');
         if (p?.stato === 'da_approvare')
           testo.innerHTML = titolare()
-            ? `<strong>${escape(p.creatoDa?.nome ?? 'Un collaboratore')}</strong> chiede l’approvazione per uno sconto del <strong>${percentuale(p.approvazione?.scontoRichiesto)}</strong> (il massimo consentito è ${percentuale(scontoMassimo)}). Controlla le righe qui sotto: puoi approvarlo così o modificarlo e salvarlo, che vale come approvazione.`
-            : `In attesa dell’approvazione del titolare: lo sconto del <strong>${percentuale(p.approvazione?.scontoRichiesto)}</strong> supera il ${percentuale(scontoMassimo)}. Potrai scaricarlo e inviarlo appena approvato (ti arriva un’email).`;
+            ? `<strong>${escape(p.creatoDa?.nome ?? 'Un collaboratore')}</strong> chiede la tua approvazione: <strong>${motivi}</strong>. Controlla le righe qui sotto: puoi approvarlo così o modificarlo e salvarlo, che vale come approvazione.`
+            : `In attesa dell’approvazione del titolare: <strong>${motivi}</strong>. Potrai scaricarlo e inviarlo appena approvato (ti arriva un’email).`;
         else if (p?.stato === 'approvato')
-          testo.innerHTML = `Sconto del ${percentuale(p.approvazione?.scontoRichiesto)} <strong>approvato</strong>${p.approvazione?.approvato ? ` il ${giorno(p.approvazione.approvato)}` : ''}. Se cambi prezzi o sconti servirà una nuova approvazione.`;
+          testo.innerHTML = `<strong>Approvato</strong>${p.approvazione?.approvato ? ` il ${giorno(p.approvazione.approvato)}` : ''} (${motivi}). Se cambi prezzi o sconti servirà una nuova approvazione.`;
         else if (p?.stato === 'annullato') testo.innerHTML = '<strong>Preventivo annullato.</strong> Resta qui per lo storico; per riproporlo usa “Duplica”.';
         else if (p?.creatoDa) testo.innerHTML = `Preparato da <strong>${escape(p.creatoDa.nome)}</strong>.`;
         $('[data-approva-preventivo]').hidden = p?.stato !== 'da_approvare';
@@ -1254,18 +1325,20 @@ import { sito } from '../lib/sito';
         $('[data-voci]').lastElementChild?.querySelector<HTMLInputElement>('[data-campo="titolo"]')?.focus();
       });
 
-      async function scaricaPreventivo(numero: string) {
+      const scaricaPreventivo = (numero: string) => scaricaPdf({ azione: 'preventivo-pdf', numero }, `Preventivo-${numero}.pdf`);
+
+      async function scaricaPdf(corpo: Record<string, unknown>, nomeFile: string) {
         const risposta = await fetch('/api/gestione-ordini', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${gettone}` },
-          body: JSON.stringify({ azione: 'preventivo-pdf', numero }),
+          body: JSON.stringify(corpo),
         });
         if (risposta.status === 401) return esci();
         if (!risposta.ok) throw new Error((await risposta.json().catch(() => ({}))).errore ?? 'PDF non disponibile');
         const url = URL.createObjectURL(await risposta.blob());
         const link = document.createElement('a');
         link.href = url;
-        link.download = `Preventivo-${numero}.pdf`;
+        link.download = nomeFile;
         document.body.append(link);
         link.click();
         link.remove();
@@ -1311,7 +1384,7 @@ import { sito } from '../lib/sito';
           const parti = [`Preventivo ${preventivo.numero} salvato.`];
           if (preventivo.cliente.id) parti.push('Il cliente lo trova anche nella sua area clienti.');
           if (approvazioneRichiesta)
-            parti.push(`Lo sconto supera il ${String(scontoMassimo).replace('.', ',')}%: ho chiesto l’approvazione al titolare, potrai scaricarlo e inviarlo appena approvato.`);
+            parti.push(`Supera i limiti (${(preventivo.approvazione?.motivi ?? []).join('; ')}): ho chiesto l’approvazione al titolare, potrai scaricarlo e inviarlo appena approvato.`);
           else if (invia) parti.push(emailInviata ? `Email inviata a ${preventivo.cliente.email}.` : `ATTENZIONE: email non inviata${erroreEmail ? ` (${erroreEmail})` : ''}.`);
           esito.textContent = parti.join(' ');
           esito.dataset.errore = String(invia && !emailInviata && !approvazioneRichiesta);
@@ -1381,6 +1454,9 @@ import { sito } from '../lib/sito';
         attivo: boolean;
         creato: string;
         ultimoAccesso?: string;
+        telefono?: string;
+        scontoMassimo?: number;
+        inattivo: boolean;
         stato: 'attivo' | 'invitato' | 'disattivato';
       }
       interface VoceRegistro {
@@ -1391,6 +1467,7 @@ import { sito } from '../lib/sito';
         ip?: string;
       }
       let collaboratori: CollaboratoreInElenco[] = [];
+      let scontoGenerale = 10;
       const ETICHETTE_COLLABORATORE = {
         attivo: ['consegnato', 'Attivo'],
         invitato: ['in_lavorazione', 'Invito inviato'],
@@ -1410,7 +1487,13 @@ import { sito } from '../lib/sito';
         try {
           const dati = await api({ azione: 'collaboratori-elenco' });
           collaboratori = dati.collaboratori;
-          $<HTMLInputElement>('[data-sconto-massimo] [name="scontoMassimo"]').value = String(dati.impostazioni.scontoMassimo).replace('.', ',');
+          const regole = $<HTMLFormElement>('[data-sconto-massimo]');
+          const imp = dati.impostazioni;
+          (regole.elements.namedItem('scontoMassimo') as HTMLInputElement).value = numeroInCampo(imp.scontoMassimo);
+          (regole.elements.namedItem('sogliaImporto') as HTMLInputElement).value = imp.sogliaImporto ? numeroInCampo(imp.sogliaImporto) : '';
+          (regole.elements.namedItem('vociLibereMassimo') as HTMLInputElement).value = imp.vociLibereMassimo ? numeroInCampo(imp.vociLibereMassimo) : '';
+          (regole.elements.namedItem('avvisi') as HTMLSelectElement).value = imp.avvisi;
+          scontoGenerale = imp.scontoMassimo;
         } catch (err) {
           $('[data-ordini]').innerHTML = `<li class="caricamento">${escape((err as Error).message)}</li>`;
           return;
@@ -1421,15 +1504,32 @@ import { sito } from '../lib/sito';
         $('[data-ordini]').innerHTML = collaboratori
           .map((c) => {
             const [colore, testo] = ETICHETTE_COLLABORATORE[c.stato];
+            const altri = collaboratori.filter((x) => x.id !== c.id && x.attivo);
             return `<li class="collaboratore"><div>
-              <span class="ordini__riga"><strong>👤 ${escape(c.nome)}</strong><span class="etichetta-stato" data-stato="${colore}">${testo}</span></span>
-              <span class="ordini__riga"><span>${escape(c.email)}</span><span>${c.ultimoAccesso ? `Ultimo accesso ${data(c.ultimoAccesso)}` : 'Mai entrato'}</span></span>
+              <span class="ordini__riga"><strong>👤 ${escape(c.nome)}</strong><span class="etichetta-stato" data-stato="${colore}">${c.inattivo && !c.attivo ? 'Sospeso (60 giorni senza accessi)' : testo}</span></span>
+              <span class="ordini__riga"><span>${escape(c.email)}${c.telefono ? ` · ${escape(c.telefono)}` : ''}</span><span>${c.ultimoAccesso ? `Ultimo accesso ${data(c.ultimoAccesso)}` : 'Mai entrato'}</span></span>
+              <span class="ordini__riga"><span>Sconto massimo: ${c.scontoMassimo != null ? `<strong>${numeroInCampo(c.scontoMassimo)}%</strong> (personale)` : `${numeroInCampo(scontoGenerale)}% (generale)`}</span></span>
               <span class="collaboratore__azioni">
                 <button type="button" class="pulsante pulsante--contorno" data-stato-collaboratore="${escape(c.id)}">${c.attivo ? 'Disattiva' : 'Riattiva'}</button>
                 <button type="button" class="pulsante pulsante--contorno" data-reinvita="${escape(c.id)}">${c.stato === 'attivo' ? 'Reimposta accesso' : 'Nuovo invito'}</button>
                 <button type="button" class="pulsante pulsante--contorno" data-registro-di="${escape(c.id)}">Attività</button>
+                <button type="button" class="pulsante pulsante--contorno" data-lettera="${escape(c.id)}">📄 Lettera privacy</button>
                 <button type="button" class="collegamento elimina" data-elimina-collaboratore="${escape(c.id)}">Elimina</button>
               </span>
+              <details class="collaboratore__altro">
+                <summary>Modifica e passaggio dei preventivi</summary>
+                <form class="collaboratori__sconto" data-modifica-collaboratore="${escape(c.id)}">
+                  <label><span>Telefono</span><input name="telefono" type="tel" value="${escape(c.telefono ?? '')}" /></label>
+                  <label><span>Sconto massimo personale</span><span class="collaboratori__percentuale"><input name="scontoMassimo" inputmode="decimal" placeholder="${numeroInCampo(scontoGenerale)} (generale)" value="${c.scontoMassimo != null ? numeroInCampo(c.scontoMassimo) : ''}" /> %</span></label>
+                  <button class="pulsante pulsante--contorno" type="submit">Salva</button>
+                </form>
+                <form class="collaboratori__sconto" data-trasferisci="${escape(c.id)}">
+                  <label><span>Passa tutti i suoi preventivi a</span>
+                    <select name="a"><option value="admin">te (titolare)</option>${altri.map((x) => `<option value="${escape(x.id)}">${escape(x.nome)}</option>`).join('')}</select>
+                  </label>
+                  <button class="pulsante pulsante--contorno" type="submit">Passa i preventivi</button>
+                </form>
+              </details>
             </div></li>`;
           })
           .join('');
@@ -1468,10 +1568,10 @@ import { sito } from '../lib/sito';
       }
       $('[data-filtro-registro]').addEventListener('change', () => void disegnaRegistro());
 
-      async function invitaCollaboratore(nome: string, email: string) {
+      async function invitaCollaboratore(nome: string, email: string, telefono?: string) {
         esitoCollaboratori('Invio l’invito…');
         try {
-          const r = await api({ azione: 'collaboratore-invita', nome, email });
+          const r = await api({ azione: 'collaboratore-invita', nome, email, ...(telefono && { telefono }) });
           esitoCollaboratori(
             `${r.emailInviata ? `Invito inviato a <strong>${escape(r.collaboratore.email)}</strong>.` : '<strong>Email non partita.</strong>'} Il link vale 48 ore e una sola volta; se serve puoi mandarlo tu (WhatsApp…): <button type="button" class="collegamento" data-copia-link="${escape(r.link)}">copia il link</button>`,
             !r.emailInviata,
@@ -1486,17 +1586,27 @@ import { sito } from '../lib/sito';
         e.preventDefault();
         const modulo = e.target as HTMLFormElement;
         const d = new FormData(modulo);
-        await invitaCollaboratore(String(d.get('nome')), String(d.get('email')));
+        await invitaCollaboratore(String(d.get('nome')), String(d.get('email')), String(d.get('telefono') ?? ''));
         modulo.reset();
       });
 
       $<HTMLFormElement>('[data-sconto-massimo]').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const valore = leggiNumero(String(new FormData(e.target as HTMLFormElement).get('scontoMassimo')));
+        const d = new FormData(e.target as HTMLFormElement);
+        const importo = (n: string) => (String(d.get(n) ?? '').trim() ? leggiNumero(String(d.get(n))) : 0);
         try {
-          const r = await api({ azione: 'collaboratori-impostazioni', scontoMassimo: valore });
+          const r = await api({
+            azione: 'collaboratori-impostazioni',
+            scontoMassimo: leggiNumero(String(d.get('scontoMassimo'))),
+            sogliaImporto: importo('sogliaImporto'),
+            vociLibereMassimo: importo('vociLibereMassimo'),
+            avvisi: d.get('avvisi'),
+          });
           scontoMassimo = r.scontoMassimo;
-          esitoCollaboratori(`Fatto: i collaboratori possono scontare fino al ${String(r.scontoMassimo).replace('.', ',')}% senza chiederti l’approvazione.`);
+          esitoCollaboratori(
+            `Regole salvate: sconto fino al ${numeroInCampo(r.scontoMassimo)}%${r.sogliaImporto ? `, approvazione sempre oltre ${euro(Math.round(r.sogliaImporto * 100))} + IVA` : ''}${r.vociLibereMassimo ? `, voci libere fino a ${euro(Math.round(r.vociLibereMassimo * 100))}` : ''}; ${r.avvisi === 'riepilogo' ? 'riepilogo ogni mattina' : 'avvisi subito per email'}.`,
+          );
+          await disegnaCollaboratori();
         } catch (err) {
           esitoCollaboratori(escape((err as Error).message), true);
         }
@@ -1517,6 +1627,30 @@ import { sito } from '../lib/sito';
           if (n.startsWith('PV-')) return void apriPreventivo(n);
           if (n.startsWith('AS-')) return apriRichiesta(n);
           return apri(n);
+        }
+        const prendi = t.closest<HTMLElement>('[data-prendi]');
+        if (prendi) {
+          const tipo = prendi.dataset.prendi as 'messaggio' | 'assistenza';
+          try {
+            const aggiornato = await api({ azione: 'prendi-in-carico', tipo, id: prendi.dataset.id, prendi: !prendi.dataset.lascia });
+            if (tipo === 'messaggio') {
+              messaggi = messaggi.map((x) => (x.id === aggiornato.id ? aggiornato : x));
+              disegnaMessaggi();
+              document.querySelector<HTMLDetailsElement>(`[data-messaggio="${aggiornato.id}"]`)?.setAttribute('open', '');
+            } else {
+              richieste = richieste.map((x) => (x.numero === aggiornato.numero ? aggiornato : x));
+              apriRichiesta(aggiornato.numero);
+            }
+          } catch (err) {
+            alert((err as Error).message);
+          }
+          return;
+        }
+        const lettera = t.closest<HTMLElement>('[data-lettera]');
+        if (lettera) {
+          const c = collaboratori.find((x) => x.id === lettera.dataset.lettera);
+          if (c) await scaricaPdf({ azione: 'collaboratore-lettera', id: c.id }, `Autorizzazione-privacy-${c.nome}.pdf`).catch((err) => alert((err as Error).message));
+          return;
         }
         const btn = t.closest<HTMLElement>('[data-stato-collaboratore],[data-reinvita],[data-elimina-collaboratore],[data-registro-di]');
         const idScelto = btn && (btn.dataset.statoCollaboratore ?? btn.dataset.reinvita ?? btn.dataset.eliminaCollaboratore ?? btn.dataset.registroDi);
@@ -1546,6 +1680,90 @@ import { sito } from '../lib/sito';
           esitoCollaboratori(escape((err as Error).message), true);
         }
       });
+
+      document.addEventListener('submit', async (e) => {
+        const modulo = e.target as HTMLFormElement;
+        const modifica = modulo.dataset.modificaCollaboratore;
+        const trasferisci = modulo.dataset.trasferisci;
+        if (!modifica && !trasferisci) return;
+        e.preventDefault();
+        const d = new FormData(modulo);
+        try {
+          if (modifica) {
+            const sconto = String(d.get('scontoMassimo') ?? '').trim();
+            const c = await api({ azione: 'collaboratore-modifica', id: modifica, telefono: d.get('telefono'), scontoMassimo: sconto ? leggiNumero(sconto) : null });
+            esitoCollaboratori(`Dati di ${escape(c.nome)} salvati.`);
+          } else {
+            const da = collaboratori.find((x) => x.id === trasferisci);
+            const a = d.get('a');
+            const nomeA = a === 'admin' ? 'te' : collaboratori.find((x) => x.id === a)?.nome;
+            if (!confirm(`Passare tutti i preventivi di ${da?.nome} a ${nomeA}?`)) return;
+            const r = await api({ azione: 'collaboratore-trasferisci', id: trasferisci, a });
+            esitoCollaboratori(`${r.spostati} ${r.spostati === 1 ? 'preventivo passato' : 'preventivi passati'} a ${escape(nomeA ?? '')}.`);
+          }
+          await disegnaCollaboratori();
+        } catch (err) {
+          esitoCollaboratori(escape((err as Error).message), true);
+        }
+      });
+
+      // ——— il mio account (collaboratore) ———
+      const esitoAccount = (testo: string, errore = false) => {
+        const esito = $('[data-esito-account]');
+        esito.textContent = testo;
+        esito.dataset.errore = String(errore);
+        esito.hidden = false;
+      };
+      async function disegnaAccount() {
+        document.querySelectorAll<HTMLElement>('[data-filtro]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filtro === filtro)));
+        $('[data-vuoto]').hidden = true;
+        $('[data-ordini]').innerHTML = '';
+        $('[data-esito-account]').hidden = true;
+        try {
+          const io = await api({ azione: 'mio-account' });
+          $('[data-mio-nome]').textContent = `${io.nome} · ${io.email}`;
+          $<HTMLInputElement>('[data-mio-telefono] [name="telefono"]').value = io.telefono;
+        } catch (err) {
+          esitoAccount((err as Error).message, true);
+        }
+      }
+      $<HTMLFormElement>('[data-mio-telefono]').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await api({ azione: 'mio-account-salva', telefono: new FormData(e.target as HTMLFormElement).get('telefono') });
+          esitoAccount('Telefono salvato: comparirà nei prossimi preventivi.');
+        } catch (err) {
+          esitoAccount((err as Error).message, true);
+        }
+      });
+      $<HTMLFormElement>('[data-cambia-password]').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const modulo = e.target as HTMLFormElement;
+        const d = new FormData(modulo);
+        if (d.get('nuova') !== d.get('ripeti')) return esitoAccount('Le due nuove password non coincidono.', true);
+        try {
+          const r = await api({ azione: 'cambia-password', attuale: d.get('attuale'), nuova: d.get('nuova'), codice: d.get('codice') });
+          entra(r.gettone);
+          modulo.reset();
+          esitoAccount('Password cambiata. Gli altri dispositivi sono stati scollegati.');
+        } catch (err) {
+          esitoAccount((err as Error).message, true);
+        }
+      });
+
+      /** id casuale del browser: serve al server per riconoscere un dispositivo nuovo */
+      function idDispositivo() {
+        try {
+          let id = localStorage.getItem('fgitalia-dispositivo');
+          if (!id) {
+            id = crypto.randomUUID();
+            localStorage.setItem('fgitalia-dispositivo', id);
+          }
+          return id;
+        } catch {
+          return undefined;
+        }
+      }
 
       // ——— accesso: titolare (password) o collaboratore (email + password) ———
       let modoCollaboratore = false;
@@ -1615,7 +1833,7 @@ import { sito } from '../lib/sito';
         e.preventDefault();
         erroreInvito('');
         try {
-          const r = await api({ azione: 'invito-attiva', invito, codice: new FormData(e.target as HTMLFormElement).get('codice') });
+          const r = await api({ azione: 'invito-attiva', invito, codice: new FormData(e.target as HTMLFormElement).get('codice'), dispositivo: idDispositivo() });
           gettoneInvito = r.gettone;
           $('[data-invito-elenco]').innerHTML = r.codici.map((c: string) => `<li><code>${escape(c)}</code></li>`).join('');
           $('[data-invito-2fa]').hidden = true;
@@ -1640,7 +1858,7 @@ import { sito } from '../lib/sito';
           const d = new FormData(e.target as HTMLFormElement);
           const risposta = await api({
             azione: 'accedi',
-            ...(modoCollaboratore && { email: d.get('email') }),
+            ...(modoCollaboratore && { email: d.get('email'), dispositivo: idDispositivo() }),
             password: d.get('password'),
             codice: d.get('codice') || undefined,
           });
@@ -2596,6 +2814,108 @@ import { sito } from '../lib/sito';
         font: inherit;
       }
 
+      .collaboratori__regole {
+        display: grid;
+        gap: 10px;
+      }
+
+      .collaboratori__regole summary,
+      :global(.collaboratore__altro summary) {
+        cursor: pointer;
+        font-weight: 700;
+        color: var(--blu-700);
+      }
+
+      .collaboratori__regole[open] summary {
+        margin-bottom: 10px;
+      }
+
+      .collaboratori__sconto select,
+      :global(.collaboratore__altro select) {
+        padding: 9px 12px;
+        border: 1px solid var(--grigio-300, #cfd8df);
+        border-radius: 10px;
+        background: var(--bianco);
+        font: inherit;
+      }
+
+      :global(.collaboratore__altro) {
+        margin-top: 4px;
+        font-size: 0.9rem;
+      }
+
+      :global(.collaboratore__altro form) {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: flex-end;
+        margin-top: 10px;
+      }
+
+      :global(.collaboratore__altro form label) {
+        flex: 1 1 180px;
+      }
+
+      :global(.collaboratore__altro .collaboratori__percentuale) {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+
+      :global(.collaboratore__altro .pulsante) {
+        padding: 7px 16px;
+        font-size: 0.85rem;
+      }
+
+      :global(.messaggio__azioni .incarico-riga) {
+        flex-basis: 100%;
+        order: 10;
+      }
+
+      :global(.collaboratore__altro label) {
+        display: grid;
+        gap: 4px;
+        font-size: 0.85rem;
+        font-weight: 600;
+      }
+
+      :global(.collaboratore__altro input) {
+        padding: 8px 10px;
+        border: 1px solid var(--grigio-300, #cfd8df);
+        border-radius: 10px;
+        font: inherit;
+      }
+
+      :global(.incarico),
+      :global(.incarico-riga) {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        color: var(--blu-700);
+      }
+
+      :global(.incarico-riga .pulsante) {
+        padding: 6px 14px;
+        font-size: 0.85rem;
+      }
+
+      .nuovo-preventivo.mio-account {
+        display: grid;
+        gap: 18px;
+      }
+
+      .mio-account form {
+        display: grid;
+        gap: 12px;
+        max-width: 420px;
+      }
+
+      .mio-account h2 {
+        margin: 0;
+        font-size: 1.1rem;
+      }
+
       .collaboratori__percentuale {
         display: inline-flex;
         gap: 6px;
@@ -2603,7 +2923,7 @@ import { sito } from '../lib/sito';
       }
 
       .collaboratori__percentuale input {
-        width: 5em;
+        width: 7em;
       }
 
       :global(.collaboratore > div) {

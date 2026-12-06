@@ -14,6 +14,8 @@ export interface Messaggio {
   testo?: string;
   letto: boolean;
   archiviato: boolean;
+  /** chi del team se ne sta occupando */
+  incaricato?: { id: string; nome: string; dal: string };
 }
 
 export const archivioMessaggi = () => getStore({ name: 'messaggi', consistency: 'strong' });

@@ -1,7 +1,7 @@
 import { sito } from '../../src/lib/sito';
 import type { DatiFatturazione } from './clienti';
 import { STATI, type Ordine } from './ordini';
-import { creaPdf } from './pdf';
+import { creaLettera, creaPdf } from './pdf';
 import type { Preventivo } from './pratiche';
 
 /** PDF dei preventivi e dei riepiloghi d'ordine, per l'area clienti e per il pannello */
@@ -29,7 +29,7 @@ export function pdfPreventivo(p: Preventivo, origine?: string) {
       titolo: 'Preventivo',
       numero: p.numero,
       data: dataBreve(p.creato),
-      dettagli: [{ etichetta: 'Valido fino al', valore: scadenza }],
+      dettagli: [{ etichetta: 'Valido fino al', valore: scadenza }, ...(p.referente ? [{ etichetta: 'Referente', valore: p.referente.nome }] : [])],
       intestatario: intestatario(p.cliente.nome, p.cliente.email, p.cliente.fatturazione, p.cliente.telefono),
       colonnaPrezzo: 'Prezzo unit.',
       righe: [
@@ -52,6 +52,9 @@ export function pdfPreventivo(p: Preventivo, origine?: string) {
         { etichetta: 'Totale IVA inclusa', cent: p.totaleCent, forte: true },
       ],
       note: [
+        ...(p.referente
+          ? [`Il tuo referente: ${[p.referente.nome, p.referente.telefono && `tel. ${p.referente.telefono}`, p.referente.email].filter(Boolean).join(' · ')}.`]
+          : []),
         ...(p.note ? [daFgitalia ? p.note : `Note del cliente: ${p.note}`] : []),
         ...(p.spedizioneNettoCent ? [] : [daFgitalia ? 'Spedizione inclusa.' : 'Spedizione gratuita in tutta Italia.']),
         `Prezzi in euro, IVA esclusa salvo dove indicato. Offerta valida fino al ${scadenza} salvo esaurimento scorte. Per confermare l’ordine ${daFgitalia ? '' : 'puoi acquistare dal sito, '}rispondi a ${sito.email}${sito.telefono ? ` o chiama il ${sito.telefono}` : ''} indicando il numero del preventivo.`,
@@ -86,4 +89,33 @@ export function pdfRiepilogo(o: Ordine, origine?: string) {
     },
     origine,
   );
+}
+
+/**
+ * Lettera di autorizzazione al trattamento dei dati personali (art. 29 GDPR e art. 2-quaterdecies
+ * del Codice privacy) per un collaboratore del pannello: da stampare, firmare e conservare.
+ */
+export function pdfLetteraPrivacy(c: { nome: string; email: string }, adesso = new Date()) {
+  const titolare = `${sito.ragione_sociale}, ${sito.indirizzo}, ${sito.cap} ${sito.citta} (${sito.provincia}), P.IVA ${sito.piva}`;
+  return creaLettera({
+    titolo: 'Autorizzazione al trattamento dei dati personali',
+    sottotitolo: 'ai sensi dell’art. 29 del Regolamento UE 2016/679 (GDPR) e dell’art. 2-quaterdecies del D.Lgs. 196/2003',
+    luogoData: `${sito.citta}, ${dataBreve(adesso.toISOString())}`,
+    destinatario: [`Gent.le ${c.nome}`, c.email],
+    paragrafi: [
+      `${titolare}, in qualità di Titolare del trattamento, La autorizza a trattare i dati personali di clienti e potenziali clienti ai quali ha accesso attraverso il pannello di gestione del sito ${sito.nome_breve} (ordini, preventivi, richieste di assistenza e messaggi), esclusivamente per lo svolgimento della Sua attività di collaborazione commerciale e di assistenza.`,
+      'Nel trattare i dati Lei si impegna a:',
+      '• usarli solo per le finalità sopra indicate e secondo le istruzioni del Titolare, senza comunicarli o diffonderli a terzi;',
+      '• accedere al pannello solo con le Sue credenziali personali (email, password e verifica in due passaggi), che non deve cedere a nessuno, e uscire dal pannello quando usa un dispositivo condiviso;',
+      '• non copiare, scaricare o conservare i dati fuori dal pannello, se non quanto strettamente necessario (ad esempio il PDF di un preventivo da consegnare al cliente);',
+      '• avvisare subito il Titolare in caso di smarrimento del telefono o del computer, di sospetto accesso da parte di altri o di qualsiasi violazione dei dati;',
+      '• mantenere la riservatezza sui dati anche dopo la fine della collaborazione.',
+      'Le operazioni svolte nel pannello vengono registrate (data, ora, azione e indirizzo IP) e conservate per 12 mesi, per la sicurezza dei dati e per verificare il rispetto di queste istruzioni.',
+      'L’autorizzazione vale per tutta la durata della collaborazione e decade automaticamente alla sua conclusione o con la disattivazione dell’account; il Titolare può modificarla o revocarla in qualsiasi momento.',
+    ],
+    firme: [
+      { etichetta: 'Il Titolare del trattamento', nome: sito.ragione_sociale },
+      { etichetta: 'Per presa visione e accettazione', nome: c.nome },
+    ],
+  });
 }

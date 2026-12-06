@@ -43,7 +43,9 @@ export interface Preventivo {
    * che si possa scaricare o inviare; annullato: il collaboratore l'ha ritirato (resta visibile al titolare)
    */
   stato?: 'da_approvare' | 'approvato' | 'annullato';
-  approvazione?: { scontoRichiesto: number; richiesta: string; approvato?: string; impronta?: string };
+  approvazione?: { scontoRichiesto: number; motivi?: string[]; richiesta: string; approvato?: string; impronta?: string };
+  /** chi segue il cliente: compare nel PDF */
+  referente?: { nome: string; email: string; telefono?: string };
   /** cronologia: chi ha fatto cosa */
   storico?: { data: string; chi: string; azione: string }[];
 }
@@ -187,6 +189,8 @@ export interface RichiestaAssistenza {
   descrizione: string;
   stato: StatoAssistenza;
   storico: { stato: StatoAssistenza; data: string; nota?: string; autore: 'cliente' | 'fgitalia' }[];
+  /** chi del team se ne sta occupando */
+  incaricato?: { id: string; nome: string; dal: string };
 }
 
 export const archivioAssistenza = () => getStore({ name: 'assistenza', consistency: 'strong' });

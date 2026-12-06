@@ -1,57 +1,31 @@
-import { euro } from "../../src/lib/negozio";
-import { sito } from "../../src/lib/sito";
-import { variabile, variabileFacoltativa, urlSito } from "./ambiente";
-import { STATI, type Ordine } from "./ordini";
-import {
-  prossimaManutenzione,
-  type Cliente,
-  type Dispositivo,
-} from "./clienti";
-import {
-  STATI_ASSISTENZA,
-  TIPI_ASSISTENZA,
-  type Preventivo,
-  type RichiestaAssistenza,
-} from "./pratiche";
+import { euro } from '../../src/lib/negozio';
+import { sito } from '../../src/lib/sito';
+import { variabile, variabileFacoltativa, urlSito } from './ambiente';
+import { STATI, type Ordine } from './ordini';
+import { prossimaManutenzione, type Cliente, type Dispositivo } from './clienti';
+import { STATI_ASSISTENZA, TIPI_ASSISTENZA, type Preventivo, type RichiestaAssistenza } from './pratiche';
 
 /**
  * Email inviate con Brevo (piano gratuito: 300 email al giorno).
  * Servono BREVO_API_KEY e EMAIL_MITTENTE (un indirizzo verificato su Brevo).
  */
-const API = "https://api.brevo.com/v3";
+const API = 'https://api.brevo.com/v3';
 
 export const escape = (testo: unknown) =>
-  String(testo ?? "").replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ]!,
-  );
+  String(testo ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-async function chiamaBrevo(
-  percorso: string,
-  corpo: unknown,
-): Promise<Record<string, unknown>> {
+async function chiamaBrevo(percorso: string, corpo: unknown): Promise<Record<string, unknown>> {
   const risposta = await fetch(`${API}${percorso}`, {
-    method: "POST",
-    headers: {
-      "api-key": variabile("BREVO_API_KEY"),
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
+    method: 'POST',
+    headers: { 'api-key': variabile('BREVO_API_KEY'), 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(corpo),
   });
   const testo = await risposta.text();
-  if (!risposta.ok)
-    throw new Error(`Brevo ${percorso} → ${risposta.status}: ${testo}`);
+  if (!risposta.ok) throw new Error(`Brevo ${percorso} → ${risposta.status}: ${testo}`);
   return testo ? JSON.parse(testo) : {};
 }
 
-const mittente = () => ({
-  name: sito.nome_breve,
-  email: variabile("EMAIL_MITTENTE"),
-});
+const mittente = () => ({ name: sito.nome_breve, email: variabile('EMAIL_MITTENTE') });
 
 export interface Messaggio {
   oggetto: string;
@@ -65,14 +39,7 @@ export interface Allegato {
 }
 
 /** Più indirizzi separati da virgola (es. EMAIL_NOTIFICHE="papa@virgilio.it, commerciale@fgitalia.it") */
-export const indirizzi = (testo: string) => [
-  ...new Set(
-    testo
-      .split(/[,;\s]+/)
-      .map((e) => e.trim())
-      .filter(Boolean),
-  ),
-];
+export const indirizzi = (testo: string) => [...new Set(testo.split(/[,;\s]+/).map((e) => e.trim()).filter(Boolean))];
 
 export async function inviaEmail(
   destinatario: { email: string; nome?: string },
@@ -80,67 +47,41 @@ export async function inviaEmail(
   allegati: Allegato[] = [],
   rispondiA?: { email: string; nome?: string },
 ) {
-  await chiamaBrevo("/smtp/email", {
+  await chiamaBrevo('/smtp/email', {
     sender: mittente(),
-    to: indirizzi(destinatario.email).map((email) => ({
-      email,
-      ...(destinatario.nome && { name: destinatario.nome }),
-    })),
+    to: indirizzi(destinatario.email).map((email) => ({ email, ...(destinatario.nome && { name: destinatario.nome }) })),
     replyTo: rispondiA
-      ? {
-          email: rispondiA.email,
-          ...(rispondiA.nome && { name: rispondiA.nome }),
-        }
-      : {
-          email: sito.email || variabile("EMAIL_MITTENTE"),
-          name: sito.nome_breve,
-        },
+      ? { email: rispondiA.email, ...(rispondiA.nome && { name: rispondiA.nome }) }
+      : { email: sito.email || variabile('EMAIL_MITTENTE'), name: sito.nome_breve },
     subject: oggetto,
     htmlContent: html,
-    ...(allegati.length && {
-      attachment: allegati.map((a) => ({ name: a.nome, content: a.contenuto })),
-    }),
+    ...(allegati.length && { attachment: allegati.map((a) => ({ name: a.nome, content: a.contenuto })) }),
   });
 }
 
 /** Indirizzi a cui arrivano le notifiche di ordini, messaggi, preventivi e assistenza (di default l'email del sito).
  * Se ne possono mettere più di uno, separati da virgola. */
-export const emailNegozio = () =>
-  variabileFacoltativa("EMAIL_NOTIFICHE") ?? sito.email;
+export const emailNegozio = () => variabileFacoltativa('EMAIL_NOTIFICHE') ?? sito.email;
 
-export async function aggiungiIscritto(
-  email: string,
-  nome: string | undefined,
-) {
-  const contatto = {
-    email,
-    listIds: [Number(variabile("BREVO_LISTA_ID"))],
-    updateEnabled: true,
-  };
-  if (!nome) return void (await chiamaBrevo("/contacts", contatto));
+export async function aggiungiIscritto(email: string, nome: string | undefined) {
+  const contatto = { email, listIds: [Number(variabile('BREVO_LISTA_ID'))], updateEnabled: true };
+  if (!nome) return void (await chiamaBrevo('/contacts', contatto));
   try {
-    await chiamaBrevo("/contacts", {
-      ...contatto,
-      attributes: { FIRSTNAME: nome },
-    });
+    await chiamaBrevo('/contacts', { ...contatto, attributes: { FIRSTNAME: nome } });
   } catch {
     // l'attributo del nome cambia fra account Brevo: se manca, salvo solo l'email
-    await chiamaBrevo("/contacts", contatto);
+    await chiamaBrevo('/contacts', contatto);
   }
 }
 
 /** Crea e invia subito una campagna email a tutta la lista degli iscritti agli avvisi */
-export async function inviaCampagna(
-  nome: string,
-  oggetto: string,
-  html: string,
-) {
-  const campagna = await chiamaBrevo("/emailCampaigns", {
+export async function inviaCampagna(nome: string, oggetto: string, html: string) {
+  const campagna = await chiamaBrevo('/emailCampaigns', {
     name: nome,
     subject: oggetto,
     sender: mittente(),
     htmlContent: html,
-    recipients: { listIds: [Number(variabile("BREVO_LISTA_ID"))] },
+    recipients: { listIds: [Number(variabile('BREVO_LISTA_ID'))] },
   });
   await chiamaBrevo(`/emailCampaigns/${campagna.id}/sendNow`, {});
 }
@@ -153,8 +94,7 @@ export async function inviaCampagna(
  * si prende dal repository pubblico su GitHub (stesso file di public/), salvo LOGO_EMAIL impostata.
  */
 export const logoEmail = () =>
-  process.env.LOGO_EMAIL ||
-  `https://raw.githubusercontent.com/AntonioGigi/FgItalia/main/public${sito.logo || "/apple-touch-icon.png"}`;
+  process.env.LOGO_EMAIL || `https://raw.githubusercontent.com/AntonioGigi/FgItalia/main/public${sito.logo || '/apple-touch-icon.png'}`;
 
 export function pagina(titolo: string, contenuto: string): string {
   return `<!doctype html><html lang="it"><body style="margin:0;background:#f4f7fa;font-family:Arial,Helvetica,sans-serif;color:#14212b">
@@ -167,55 +107,45 @@ ${contenuto}
 </td></tr>
 <tr><td style="padding:18px 28px;background:#0f2138;color:#c9d3da;font-size:12px;line-height:1.6">
 ${escape(sito.ragione_sociale)} · ${escape(sito.indirizzo)}, ${escape(sito.cap)} ${escape(sito.citta)} (${escape(sito.provincia)}) · P.IVA ${escape(sito.piva)}<br>
-${sito.telefono ? `Tel. ${escape(sito.telefono)} · ` : ""}${escape(sito.email)} · <a href="${urlSito()}" style="color:#e0a030">${escape(urlSito().replace(/^https?:\/\//, ""))}</a>
+${sito.telefono ? `Tel. ${escape(sito.telefono)} · ` : ''}${escape(sito.email)} · <a href="${urlSito()}" style="color:#e0a030">${escape(urlSito().replace(/^https?:\/\//, ''))}</a>
 </td></tr></table></td></tr></table></body></html>`;
 }
 
 export const pulsante = (testo: string, link: string) =>
   `<p style="margin:24px 0"><a href="${escape(link)}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#e0a030;color:#0f2138;font-weight:bold;text-decoration:none">${escape(testo)}</a></p>`;
 
-const indirizzo = (i: Ordine["spedizione"]) =>
-  [
-    i.nome,
-    i.via,
-    i.via2,
-    [i.cap, i.citta, i.provincia && `(${i.provincia})`]
-      .filter(Boolean)
-      .join(" "),
-  ]
+const indirizzo = (i: Ordine['spedizione']) =>
+  [i.nome, i.via, i.via2, [i.cap, i.citta, i.provincia && `(${i.provincia})`].filter(Boolean).join(' ')]
     .filter(Boolean)
     .map(escape)
-    .join("<br>");
+    .join('<br>');
 
 function riepilogo(o: Ordine): string {
   const righe = o.righe
     .map(
-      (
-        r,
-      ) => `<tr><td style="padding:8px 0;border-bottom:1px solid #e2e8ec">${r.quantita} × ${escape(r.titolo)}</td>
+      (r) => `<tr><td style="padding:8px 0;border-bottom:1px solid #e2e8ec">${r.quantita} × ${escape(r.titolo)}</td>
 <td align="right" style="padding:8px 0;border-bottom:1px solid #e2e8ec;white-space:nowrap">${euro(r.totaleCent)}</td></tr>`,
     )
-    .join("");
+    .join('');
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">${righe}
-<tr><td style="padding:8px 0">Spedizione</td><td align="right">${o.totali.spedizioneCent ? euro(o.totali.spedizioneCent) : "Gratuita"}</td></tr>
+<tr><td style="padding:8px 0">Spedizione</td><td align="right">${o.totali.spedizioneCent ? euro(o.totali.spedizioneCent) : 'Gratuita'}</td></tr>
 <tr><td style="padding:8px 0;font-weight:bold">Totale (IVA inclusa)</td><td align="right" style="font-weight:bold">${euro(o.totali.totaleCent)}</td></tr></table>`;
 }
 
-export const linkStato = (o: Ordine) =>
-  `${urlSito()}/ordine/?n=${encodeURIComponent(o.numero)}&t=${encodeURIComponent(o.token)}`;
+export const linkStato = (o: Ordine) => `${urlSito()}/ordine/?n=${encodeURIComponent(o.numero)}&t=${encodeURIComponent(o.token)}`;
 
 export function emailConfermaCliente(o: Ordine) {
   const pagato = o.pagato
-    ? "Abbiamo ricevuto il tuo ordine e il pagamento. Ti scriveremo appena verrà spedito."
-    : "Abbiamo ricevuto il tuo ordine: è in attesa della conferma del pagamento.";
+    ? 'Abbiamo ricevuto il tuo ordine e il pagamento. Ti scriveremo appena verrà spedito.'
+    : 'Abbiamo ricevuto il tuo ordine: è in attesa della conferma del pagamento.';
   return {
     oggetto: `Ordine ${o.numero} ricevuto – ${sito.nome_breve}`,
     html: pagina(
-      `Grazie per il tuo ordine, ${o.cliente.nome.split(" ")[0]}!`,
+      `Grazie per il tuo ordine, ${o.cliente.nome.split(' ')[0]}!`,
       `<p>${pagato}</p><p style="margin:0 0 8px"><strong>Numero ordine:</strong> ${escape(o.numero)}</p>${riepilogo(o)}
 <p style="margin-top:20px"><strong>Spedizione a:</strong><br>${indirizzo(o.spedizione)}</p>
-${pulsante("Segui il tuo ordine", linkStato(o))}
-<p style="font-size:13px;color:#6b7b87">Per qualsiasi domanda rispondi a questa email${sito.whatsapp ? ` o scrivici su WhatsApp al ${escape(sito.whatsapp)}` : ""}.</p>`,
+${pulsante('Segui il tuo ordine', linkStato(o))}
+<p style="font-size:13px;color:#6b7b87">Per qualsiasi domanda rispondi a questa email${sito.whatsapp ? ` o scrivici su WhatsApp al ${escape(sito.whatsapp)}` : ''}.</p>`,
     ),
   };
 }
@@ -228,39 +158,37 @@ export function emailNuovoOrdineNegozio(o: Ordine) {
     f.codiceSdiPec && `SDI/PEC: ${escape(f.codiceSdiPec)}`,
   ]
     .filter(Boolean)
-    .join("<br>");
+    .join('<br>');
   return {
-    oggetto: `🛒 Nuovo ordine ${o.numero} – ${euro(o.totali.totaleCent)}${o.pagato ? "" : " (pagamento in attesa)"}`,
+    oggetto: `🛒 Nuovo ordine ${o.numero} – ${euro(o.totali.totaleCent)}${o.pagato ? '' : ' (pagamento in attesa)'}`,
     html: pagina(
       `Nuovo ordine ${o.numero}`,
-      `<p><strong>${escape(o.cliente.nome)}</strong><br>${escape(o.cliente.email)}${o.cliente.telefono ? `<br>${escape(o.cliente.telefono)}` : ""}</p>
+      `<p><strong>${escape(o.cliente.nome)}</strong><br>${escape(o.cliente.email)}${o.cliente.telefono ? `<br>${escape(o.cliente.telefono)}` : ''}</p>
 ${riepilogo(o)}
 <p style="margin-top:20px"><strong>Spedire a:</strong><br>${indirizzo(o.spedizione)}</p>
-<p><strong>Fatturazione:</strong><br>${indirizzo(f)}${datiFattura ? `<br>${datiFattura}` : ""}</p>
-${pulsante("Apri il pannello ordini", `${urlSito()}/gestione-ordini/#${encodeURIComponent(o.numero)}`)}`,
+<p><strong>Fatturazione:</strong><br>${indirizzo(f)}${datiFattura ? `<br>${datiFattura}` : ''}</p>
+${pulsante('Apri il pannello ordini', `${urlSito()}/gestione-ordini/#${encodeURIComponent(o.numero)}`)}`,
     ),
   };
 }
 
 export function emailAggiornamentoStato(o: Ordine, nota?: string) {
-  const testi: Partial<Record<Ordine["stato"], string>> = {
-    in_lavorazione: "Stiamo preparando il tuo ordine.",
-    spedito: "Il tuo ordine è stato affidato al corriere.",
-    consegnato:
-      "Il tuo ordine risulta consegnato. Grazie per aver scelto FGItalia!",
-    annullato:
-      "Il tuo ordine è stato annullato. Se hai già pagato riceverai il rimborso sullo stesso metodo di pagamento.",
+  const testi: Partial<Record<Ordine['stato'], string>> = {
+    in_lavorazione: 'Stiamo preparando il tuo ordine.',
+    spedito: 'Il tuo ordine è stato affidato al corriere.',
+    consegnato: 'Il tuo ordine risulta consegnato. Grazie per aver scelto FGItalia!',
+    annullato: 'Il tuo ordine è stato annullato. Se hai già pagato riceverai il rimborso sullo stesso metodo di pagamento.',
   };
   const c = o.consegna;
   const tracking =
-    o.stato === "spedito" && (c?.corriere || c?.tracking)
-      ? `<p>${c?.corriere ? `<strong>Corriere:</strong> ${escape(c.corriere)}<br>` : ""}${c?.tracking ? `<strong>Codice di tracciamento:</strong> ${escape(c.tracking)}` : ""}</p>${c?.link && /^https?:\/\//i.test(c.link) ? pulsante("Traccia la spedizione", c.link) : ""}`
-      : "";
+    o.stato === 'spedito' && (c?.corriere || c?.tracking)
+      ? `<p>${c?.corriere ? `<strong>Corriere:</strong> ${escape(c.corriere)}<br>` : ''}${c?.tracking ? `<strong>Codice di tracciamento:</strong> ${escape(c.tracking)}` : ''}</p>${c?.link && /^https?:\/\//i.test(c.link) ? pulsante('Traccia la spedizione', c.link) : ''}`
+      : '';
   return {
     oggetto: `Ordine ${o.numero}: ${STATI[o.stato].toLowerCase()}`,
     html: pagina(
       `Ordine ${o.numero}: ${STATI[o.stato]}`,
-      `<p>${testi[o.stato] ?? `Lo stato del tuo ordine è ora: ${STATI[o.stato]}.`}</p>${nota ? `<p style="padding:12px 16px;background:#f4f7fa;border-radius:10px">${escape(nota)}</p>` : ""}${tracking}${pulsante("Vedi il tuo ordine", linkStato(o))}`,
+      `<p>${testi[o.stato] ?? `Lo stato del tuo ordine è ora: ${STATI[o.stato]}.`}</p>${nota ? `<p style="padding:12px 16px;background:#f4f7fa;border-radius:10px">${escape(nota)}</p>` : ''}${tracking}${pulsante('Vedi il tuo ordine', linkStato(o))}`,
     ),
   };
 }
@@ -275,47 +203,38 @@ export function emailNuovoCorso(corso: {
   riassunto: string;
   immagine?: string;
 }) {
-  const data = new Intl.DateTimeFormat("it-IT", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date(`${corso.data}T12:00:00`));
+  const data = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(
+    new Date(`${corso.data}T12:00:00`),
+  );
   const dettagli = [
-    `<strong>Quando:</strong> ${escape(data)}${corso.orario ? `, ${escape(corso.orario)}` : ""}`,
+    `<strong>Quando:</strong> ${escape(data)}${corso.orario ? `, ${escape(corso.orario)}` : ''}`,
     corso.luogo && `<strong>Dove:</strong> ${escape(corso.luogo)}`,
     corso.docente && `<strong>Docente:</strong> ${escape(corso.docente)}`,
-    corso.prezzo &&
-      `<strong>Quota:</strong> ${euro(Math.round(corso.prezzo * 100))}`,
+    corso.prezzo && `<strong>Quota:</strong> ${euro(Math.round(corso.prezzo * 100))}`,
   ]
     .filter(Boolean)
-    .join("<br>");
+    .join('<br>');
   return {
     oggetto: `Nuovo corso: ${corso.titolo}`,
     html: pagina(
       corso.titolo,
-      `${corso.immagine ? `<img src="${urlSito()}${escape(corso.immagine)}" alt="" width="544" style="display:block;width:100%;border-radius:12px;margin-bottom:16px">` : ""}
-<p>${escape(corso.riassunto)}</p><p>${dettagli}</p>${pulsante("Scopri il corso e iscriviti", `${urlSito()}/corsi/#iscrizione`)}
+      `${corso.immagine ? `<img src="${urlSito()}${escape(corso.immagine)}" alt="" width="544" style="display:block;width:100%;border-radius:12px;margin-bottom:16px">` : ''}
+<p>${escape(corso.riassunto)}</p><p>${dettagli}</p>${pulsante('Scopri il corso e iscriviti', `${urlSito()}/corsi/#iscrizione`)}
 <p style="font-size:12px;color:#6b7b87">Ricevi questa email perché ti sei iscritto agli avvisi di ${escape(sito.nome_breve)}. <a href="{{ unsubscribe }}" style="color:#6b7b87">Non voglio più ricevere avvisi</a>.</p>`,
     ),
   };
 }
 
-export function emailPromozione(promo: {
-  titolo: string;
-  sconto: number;
-  al?: string;
-  dettagli?: string;
-}) {
-  const fino = promo.al ? ` fino al ${dataBreve(promo.al)}` : "";
+export function emailPromozione(promo: { titolo: string; sconto: number; al?: string; dettagli?: string }) {
+  const fino = promo.al ? ` fino al ${dataBreve(promo.al)}` : '';
   return {
     oggetto: `${promo.titolo}: -${promo.sconto}%${fino}`,
     html: pagina(
       promo.titolo,
       `<p style="font-size:28px;font-weight:800;color:#d92d20;margin:0 0 8px">-${promo.sconto}%</p>
 <p>Lo sconto è già applicato ai prezzi sul sito, nel carrello e nei preventivi${escape(fino)}.</p>
-${promo.dettagli ? `<p>${escape(promo.dettagli).replace(/\n/g, "<br>")}</p>` : ""}
-${pulsante("Vedi i prodotti in offerta", `${urlSito()}/offerte/`)}
+${promo.dettagli ? `<p>${escape(promo.dettagli).replace(/\n/g, '<br>')}</p>` : ''}
+${pulsante('Vedi i prodotti in offerta', `${urlSito()}/offerte/`)}
 <p style="font-size:12px;color:#6b7b87">Ricevi questa email perché ti sei iscritto agli avvisi di ${escape(sito.nome_breve)}. <a href="{{ unsubscribe }}" style="color:#6b7b87">Non voglio più ricevere avvisi</a>.</p>`,
     ),
   };
@@ -324,14 +243,9 @@ ${pulsante("Vedi i prodotti in offerta", `${urlSito()}/offerte/`)}
 // ——— Area clienti ———
 
 const dataBreve = (iso: string) =>
-  new Intl.DateTimeFormat("it-IT", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date(iso.length === 10 ? `${iso}T12:00:00` : iso));
-const nomeProprio = (nome: string) => escape(nome.trim().split(" ")[0] || nome);
-const linkAccount = (sezione = "") =>
-  `${urlSito()}/account/${sezione ? `#${sezione}` : ""}`;
+  new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso.length === 10 ? `${iso}T12:00:00` : iso));
+const nomeProprio = (nome: string) => escape(nome.trim().split(' ')[0] || nome);
+const linkAccount = (sezione = '') => `${urlSito()}/account/${sezione ? `#${sezione}` : ''}`;
 
 export function emailBenvenuto(c: Cliente) {
   return {
@@ -347,7 +261,7 @@ export function emailBenvenuto(c: Cliente) {
 <li>i promemoria per la manutenzione delle apparecchiature e l’assistenza tecnica prioritaria.</li>
 </ul>
 <p>Salva una volta i tuoi dati di fatturazione (partita IVA, codice SDI o PEC): li useremo per ogni ordine.</p>
-${pulsante("Vai al tuo account", linkAccount("dati"))}`,
+${pulsante('Vai al tuo account', linkAccount('dati'))}`,
     ),
   };
 }
@@ -356,9 +270,9 @@ export function emailReimpostaPassword(c: Cliente, link: string) {
   return {
     oggetto: `Nuova password per il tuo account ${sito.nome_breve}`,
     html: pagina(
-      "Imposta una nuova password",
+      'Imposta una nuova password',
       `<p>Ciao ${nomeProprio(c.nome)}, abbiamo ricevuto una richiesta per cambiare la password del tuo account.</p>
-${pulsante("Scegli la nuova password", link)}
+${pulsante('Scegli la nuova password', link)}
 <p style="font-size:13px;color:#6b7b87">Il link vale un’ora e si può usare una sola volta. Se non hai chiesto tu il cambio, ignora questa email: la password resta quella di prima.</p>`,
     ),
   };
@@ -371,24 +285,24 @@ export function emailFatturaDisponibile(o: Ordine) {
       `Fattura dell’ordine ${o.numero}`,
       `<p>Ciao ${nomeProprio(o.cliente.nome)}, in allegato trovi la copia in PDF della fattura del tuo ordine. La fattura elettronica ti arriva anche tramite il Sistema di Interscambio (SDI o PEC).</p>
 <p>Puoi scaricarla quando vuoi dalla tua area clienti, accedendo con questa email.</p>
-${pulsante("Vai ai tuoi ordini", linkAccount("ordini"))}`,
+${pulsante('Vai ai tuoi ordini', linkAccount('ordini'))}`,
     ),
   };
 }
 
 const schedaRichiesta = (r: RichiestaAssistenza) =>
   `<p style="padding:12px 16px;background:#f4f7fa;border-radius:10px;line-height:1.6"><strong>Pratica:</strong> ${escape(r.numero)}<br>
-<strong>Tipo:</strong> ${escape(TIPI_ASSISTENZA[r.tipo])}${r.fermo ? ' · <strong style="color:#b42318">studio fermo</strong>' : ""}<br>
-${r.dispositivo ? `<strong>Dispositivo:</strong> ${escape(r.dispositivo.titolo)}${r.dispositivo.matricola ? ` (matricola ${escape(r.dispositivo.matricola)})` : ""}<br>` : ""}
-<strong>Descrizione:</strong> ${escape(r.descrizione).replace(/\n/g, "<br>")}</p>`;
+<strong>Tipo:</strong> ${escape(TIPI_ASSISTENZA[r.tipo])}${r.fermo ? ' · <strong style="color:#b42318">studio fermo</strong>' : ''}<br>
+${r.dispositivo ? `<strong>Dispositivo:</strong> ${escape(r.dispositivo.titolo)}${r.dispositivo.matricola ? ` (matricola ${escape(r.dispositivo.matricola)})` : ''}<br>` : ''}
+<strong>Descrizione:</strong> ${escape(r.descrizione).replace(/\n/g, '<br>')}</p>`;
 
 export function emailNuovaRichiestaNegozio(r: RichiestaAssistenza) {
   return {
-    oggetto: `${r.fermo ? "🔴 PRIORITARIA – " : "🛠️ "}Assistenza ${r.numero}: ${r.dispositivo?.titolo ?? TIPI_ASSISTENZA[r.tipo]}`,
+    oggetto: `${r.fermo ? '🔴 PRIORITARIA – ' : '🛠️ '}Assistenza ${r.numero}: ${r.dispositivo?.titolo ?? TIPI_ASSISTENZA[r.tipo]}`,
     html: pagina(
       `Nuova richiesta di assistenza ${r.numero}`,
-      `<p><strong>${escape(r.cliente.nome)}</strong> · ${escape(r.cliente.professione)}<br>${escape(r.cliente.email)}${r.cliente.telefono ? `<br>${escape(r.cliente.telefono)}` : ""}</p>
-${schedaRichiesta(r)}${pulsante("Apri le richieste di assistenza", `${urlSito()}/gestione-ordini/#assistenza`)}`,
+      `<p><strong>${escape(r.cliente.nome)}</strong> · ${escape(r.cliente.professione)}<br>${escape(r.cliente.email)}${r.cliente.telefono ? `<br>${escape(r.cliente.telefono)}` : ''}</p>
+${schedaRichiesta(r)}${pulsante('Apri le richieste di assistenza', `${urlSito()}/gestione-ordini/#assistenza`)}`,
     ),
   };
 }
@@ -397,23 +311,20 @@ export function emailConfermaRichiesta(r: RichiestaAssistenza) {
   return {
     oggetto: `Richiesta di assistenza ${r.numero} ricevuta`,
     html: pagina(
-      "Abbiamo ricevuto la tua richiesta",
-      `<p>Ciao ${nomeProprio(r.cliente.nome)}, la tua richiesta è arrivata al nostro servizio tecnico${r.fermo ? " con <strong>priorità alta</strong>, perché ci hai segnalato che lo studio è fermo" : ""}. Ti risponderemo il prima possibile.</p>
-${schedaRichiesta(r)}${pulsante("Segui la richiesta", linkAccount("assistenza"))}`,
+      'Abbiamo ricevuto la tua richiesta',
+      `<p>Ciao ${nomeProprio(r.cliente.nome)}, la tua richiesta è arrivata al nostro servizio tecnico${r.fermo ? ' con <strong>priorità alta</strong>, perché ci hai segnalato che lo studio è fermo' : ''}. Ti risponderemo il prima possibile.</p>
+${schedaRichiesta(r)}${pulsante('Segui la richiesta', linkAccount('assistenza'))}`,
     ),
   };
 }
 
-export function emailAggiornamentoRichiesta(
-  r: RichiestaAssistenza,
-  nota?: string,
-) {
+export function emailAggiornamentoRichiesta(r: RichiestaAssistenza, nota?: string) {
   return {
     oggetto: `Assistenza ${r.numero}: ${STATI_ASSISTENZA[r.stato].toLowerCase()}`,
     html: pagina(
       `Assistenza ${r.numero}: ${STATI_ASSISTENZA[r.stato]}`,
-      `${nota ? `<p style="padding:12px 16px;background:#f4f7fa;border-radius:10px">${escape(nota).replace(/\n/g, "<br>")}</p>` : `<p>Lo stato della tua richiesta è ora: ${escape(STATI_ASSISTENZA[r.stato])}.</p>`}
-${pulsante("Vedi la richiesta", linkAccount("assistenza"))}`,
+      `${nota ? `<p style="padding:12px 16px;background:#f4f7fa;border-radius:10px">${escape(nota).replace(/\n/g, '<br>')}</p>` : `<p>Lo stato della tua richiesta è ora: ${escape(STATI_ASSISTENZA[r.stato])}.</p>`}
+${pulsante('Vedi la richiesta', linkAccount('assistenza'))}`,
     ),
   };
 }
@@ -425,11 +336,11 @@ export function emailNuovoPreventivoNegozio(p: Preventivo) {
     html: pagina(
       `Preventivo ${p.numero}`,
       `<p>Un cliente ha scaricato un preventivo dal sito: può essere il momento giusto per un contatto.</p>
-<p><strong>${escape(f.ragioneSociale || p.cliente.nome)}</strong><br>${escape(p.cliente.email)}${p.cliente.telefono ? `<br>${escape(p.cliente.telefono)}` : ""}</p>
+<p><strong>${escape(f.ragioneSociale || p.cliente.nome)}</strong><br>${escape(p.cliente.email)}${p.cliente.telefono ? `<br>${escape(p.cliente.telefono)}` : ''}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">
-${p.righe.map((r) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e2e8ec">${r.quantita} × ${escape(r.titolo)}</td><td align="right" style="border-bottom:1px solid #e2e8ec">${euro(r.totaleNettoCent)} + IVA</td></tr>`).join("")}
+${p.righe.map((r) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e2e8ec">${r.quantita} × ${escape(r.titolo)}</td><td align="right" style="border-bottom:1px solid #e2e8ec">${euro(r.totaleNettoCent)} + IVA</td></tr>`).join('')}
 <tr><td style="padding:8px 0;font-weight:bold">Totale IVA inclusa</td><td align="right" style="font-weight:bold">${euro(p.totaleCent)}</td></tr></table>
-${p.note ? `<p><strong>Note del cliente:</strong> ${escape(p.note)}</p>` : ""}`,
+${p.note ? `<p><strong>Note del cliente:</strong> ${escape(p.note)}</p>` : ''}`,
     ),
   };
 }
@@ -441,36 +352,32 @@ export function emailPreventivoCliente(p: Preventivo, messaggio?: string) {
     html: pagina(
       `Il tuo preventivo`,
       `<p>Gentile ${escape(intestato)},</p>
-<p>${messaggio ? escape(messaggio).replace(/\n/g, "<br>") : "come d’accordo, in allegato trovi il nostro preventivo in PDF."}</p>
+<p>${messaggio ? escape(messaggio).replace(/\n/g, '<br>') : 'come d’accordo, in allegato trovi il nostro preventivo in PDF.'}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">
-${p.righe.map((r) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e2e8ec">${r.quantita} × ${escape(r.titolo)}</td><td align="right" style="border-bottom:1px solid #e2e8ec;white-space:nowrap">${euro(r.totaleNettoCent)} + IVA</td></tr>`).join("")}
+${p.righe.map((r) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e2e8ec">${r.quantita} × ${escape(r.titolo)}</td><td align="right" style="border-bottom:1px solid #e2e8ec;white-space:nowrap">${euro(r.totaleNettoCent)} + IVA</td></tr>`).join('')}
 <tr><td style="padding:8px 0;font-weight:bold">Totale IVA inclusa</td><td align="right" style="font-weight:bold">${euro(p.totaleCent)}</td></tr></table>
-<p>L’offerta è valida fino al ${dataBreve(p.validoFino)}. Per confermare basta rispondere a questa email${sito.telefono ? ` o chiamarci al ${escape(sito.telefono)}` : ""}.</p>
-${p.cliente.id ? pulsante("Vedi i tuoi preventivi", linkAccount("preventivi")) : ""}`,
+<p>L’offerta è valida fino al ${dataBreve(p.validoFino)}. Per confermare basta rispondere a questa email${sito.telefono ? ` o chiamarci al ${escape(sito.telefono)}` : ''}.</p>
+${p.cliente.id ? pulsante('Vedi i tuoi preventivi', linkAccount('preventivi')) : ''}`,
     ),
   };
 }
 
-export function emailPromemoriaManutenzione(
-  c: Cliente,
-  dispositivi: Dispositivo[],
-  oggi: string,
-) {
+export function emailPromemoriaManutenzione(c: Cliente, dispositivi: Dispositivo[], oggi: string) {
   const elenco = dispositivi
     .map((d) => {
       const scadenza = prossimaManutenzione(d);
       const scaduta = scadenza < oggi;
-      return `<li style="margin-bottom:6px"><strong>${escape(d.titolo)}</strong>${d.matricola ? ` (matricola ${escape(d.matricola)})` : ""}: ${scaduta ? '<strong style="color:#b42318">scaduta il' : "in scadenza il"} ${dataBreve(scadenza)}${scaduta ? "</strong>" : ""}</li>`;
+      return `<li style="margin-bottom:6px"><strong>${escape(d.titolo)}</strong>${d.matricola ? ` (matricola ${escape(d.matricola)})` : ''}: ${scaduta ? '<strong style="color:#b42318">scaduta il' : 'in scadenza il'} ${dataBreve(scadenza)}${scaduta ? '</strong>' : ''}</li>`;
     })
-    .join("");
+    .join('');
   return {
     oggetto: `Promemoria manutenzione: ${dispositivi.length === 1 ? dispositivi[0].titolo : `${dispositivi.length} apparecchiature`}`,
     html: pagina(
-      "È ora della manutenzione",
+      'È ora della manutenzione',
       `<p>Ciao ${nomeProprio(c.nome)}, ti ricordiamo le prossime scadenze di manutenzione e verifica delle tue apparecchiature:</p>
 <ul style="padding-left:18px;line-height:1.6">${elenco}</ul>
 <p>Le verifiche periodiche mantengono i dispositivi sicuri ed efficaci e sono richieste in caso di ispezione. Prenota l’intervento con un clic: ti richiamiamo noi.</p>
-${pulsante("Prenota la manutenzione", linkAccount("dispositivi"))}
+${pulsante('Prenota la manutenzione', linkAccount('dispositivi'))}
 <p style="font-size:12px;color:#6b7b87">Ricevi questo promemoria perché l’hai attivato nella tua area clienti. Puoi disattivarlo in qualsiasi momento da “I miei dati”.</p>`,
     ),
   };
@@ -478,11 +385,10 @@ ${pulsante("Prenota la manutenzione", linkAccount("dispositivi"))}
 
 // ——— collaboratori del pannello ———
 
-const linkPannello = (sezione = "preventivi") =>
-  `${urlSito()}/gestione-ordini/#${sezione}`;
+const linkPannello = (sezione = 'preventivi') => `${urlSito()}/gestione-ordini/#${sezione}`;
 const righePreventivo = (p: Preventivo) =>
   `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">
-${p.righe.map((r) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e2e8ec">${r.quantita} × ${escape(r.titolo)}${r.sconto ? ` <strong style="color:#b45309">(−${r.sconto}%)</strong>` : ""}</td><td align="right" style="border-bottom:1px solid #e2e8ec;white-space:nowrap">${euro(r.totaleNettoCent)} + IVA</td></tr>`).join("")}
+${p.righe.map((r) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e2e8ec">${r.quantita} × ${escape(r.titolo)}${r.sconto ? ` <strong style="color:#b45309">(−${r.sconto}%)</strong>` : ''}</td><td align="right" style="border-bottom:1px solid #e2e8ec;white-space:nowrap">${euro(r.totaleNettoCent)} + IVA</td></tr>`).join('')}
 <tr><td style="padding:8px 0;font-weight:bold">Totale IVA inclusa</td><td align="right" style="font-weight:bold">${euro(p.totaleCent)}</td></tr></table>`;
 
 export function emailInvitoCollaboratore(nome: string, link: string) {
@@ -492,36 +398,67 @@ export function emailInvitoCollaboratore(nome: string, link: string) {
       `Benvenuto nel pannello, ${nome}`,
       `<p>Sei stato aggiunto come collaboratore al pannello di ${escape(sito.nome_breve)}: potrai preparare preventivi, gestire i messaggi dal sito e le richieste di assistenza.</p>
 <p>Scegli la tua password e attiva la verifica in due passaggi (ti serve un’app come Google Authenticator sul telefono).</p>
-${pulsante("Attiva il tuo accesso", link)}
+${pulsante('Attiva il tuo accesso', link)}
 <p style="font-size:13px;color:#5b6b78">Il link vale 48 ore e funziona una sola volta. Se non aspettavi questa email, ignorala.</p>`,
     ),
   };
 }
 
-export function emailApprovazioneRichiesta(
-  p: Preventivo,
-  scontoMassimo: number,
-) {
+export function emailApprovazioneRichiesta(p: Preventivo) {
+  const motivi = p.approvazione?.motivi?.length ? p.approvazione.motivi : [`sconto del ${p.approvazione?.scontoRichiesto}%`];
   return {
-    oggetto: `🔔 Da approvare: preventivo ${p.numero} di ${p.creatoDa?.nome ?? "un collaboratore"} (sconto ${p.approvazione?.scontoRichiesto}%)`,
+    oggetto: `🔔 Da approvare: preventivo ${p.numero} di ${p.creatoDa?.nome ?? 'un collaboratore'} (${motivi[0]})`,
     html: pagina(
       `Preventivo ${p.numero} da approvare`,
-      `<p><strong>${escape(p.creatoDa?.nome)}</strong> ha preparato un preventivo per <strong>${escape(p.cliente.fatturazione.ragioneSociale || p.cliente.nome)}</strong> con uno sconto del <strong>${p.approvazione?.scontoRichiesto}%</strong>, oltre il massimo consentito ai collaboratori (${scontoMassimo}%).</p>
+      `<p><strong>${escape(p.creatoDa?.nome)}</strong> ha preparato un preventivo per <strong>${escape(p.cliente.fatturazione.ragioneSociale || p.cliente.nome)}</strong> che ha bisogno della tua approvazione:</p>
+<ul>${motivi.map((m) => `<li>${escape(m)}</li>`).join('')}</ul>
 ${righePreventivo(p)}
 <p>Finché non lo approvi il collaboratore non può scaricarlo né inviarlo al cliente.</p>
-${pulsante("Apri il pannello", linkPannello())}`,
+${pulsante('Apri il pannello', linkPannello())}`,
+    ),
+  };
+}
+
+export function emailNuovoDispositivo(nome: string, quando: string, dispositivo: string, ip?: string) {
+  return {
+    oggetto: `🔐 ${nome} è entrato nel pannello da un dispositivo nuovo`,
+    html: pagina(
+      'Accesso da un dispositivo nuovo',
+      `<p><strong>${escape(nome)}</strong> è entrato nel pannello da un dispositivo che non aveva mai usato.</p>
+<p>Quando: ${escape(quando)}<br>Dispositivo: ${escape(dispositivo)}${ip ? `<br>Indirizzo IP: ${escape(ip)}` : ''}</p>
+<p>Se è un telefono o un computer nuovo del collaboratore non devi fare nulla. Se ti sembra strano, apri il pannello → <strong>Collaboratori</strong> e premi <strong>Disattiva</strong>: esce subito.</p>
+${pulsante('Apri il pannello', linkPannello('collaboratori'))}`,
+    ),
+  };
+}
+
+export function emailRiepilogoCollaboratori(giorno: string, voci: { ora: string; nome: string; azione: string; dettaglio?: string }[]) {
+  const persone = [...new Set(voci.map((v) => v.nome))];
+  return {
+    oggetto: `📋 Collaboratori, riepilogo di ${giorno}: ${voci.length} attività (${persone.join(', ')})`,
+    html: pagina(
+      `Cosa hanno fatto i collaboratori ${giorno}`,
+      `${persone
+        .map(
+          (n) => `<h3 style="margin:18px 0 6px">${escape(n)}</h3><ul>${voci
+            .filter((v) => v.nome === n)
+            .map((v) => `<li>${escape(v.ora)} – ${escape(v.azione)}${v.dettaglio ? ` <span style="color:#6b7b87">(${escape(v.dettaglio)})</span>` : ''}</li>`)
+            .join('')}</ul>`,
+        )
+        .join('')}
+${pulsante('Apri il registro attività', linkPannello('registro'))}`,
     ),
   };
 }
 
 export function emailPreventivoDaCollaboratore(p: Preventivo) {
   return {
-    oggetto: `📄 ${p.creatoDa?.nome ?? "Un collaboratore"} ha inviato il preventivo ${p.numero} – ${euro(p.totaleCent)}`,
+    oggetto: `📄 ${p.creatoDa?.nome ?? 'Un collaboratore'} ha inviato il preventivo ${p.numero} – ${euro(p.totaleCent)}`,
     html: pagina(
       `Preventivo ${p.numero} inviato`,
-      `<p><strong>${escape(p.creatoDa?.nome)}</strong> ha inviato un preventivo a <strong>${escape(p.cliente.fatturazione.ragioneSociale || p.cliente.nome)}</strong>${p.cliente.email ? ` (${escape(p.cliente.email)})` : ""}.</p>
+      `<p><strong>${escape(p.creatoDa?.nome)}</strong> ha inviato un preventivo a <strong>${escape(p.cliente.fatturazione.ragioneSociale || p.cliente.nome)}</strong>${p.cliente.email ? ` (${escape(p.cliente.email)})` : ''}.</p>
 ${righePreventivo(p)}
-${pulsante("Vedi nel pannello", linkPannello())}`,
+${pulsante('Vedi nel pannello', linkPannello())}`,
     ),
   };
 }
@@ -532,7 +469,7 @@ export function emailPreventivoApprovato(p: Preventivo) {
     html: pagina(
       `Preventivo ${p.numero} approvato`,
       `<p>Il preventivo per <strong>${escape(p.cliente.fatturazione.ragioneSociale || p.cliente.nome)}</strong> è stato approvato: ora puoi scaricarlo e inviarlo al cliente.</p>
-${pulsante("Apri il pannello", linkPannello())}`,
+${pulsante('Apri il pannello', linkPannello())}`,
     ),
   };
 }
