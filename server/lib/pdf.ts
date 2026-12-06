@@ -304,6 +304,82 @@ export async function creaPdf(d: DatiDocumento, origine?: string): Promise<Uint8
   return pdf.save();
 }
 
+export interface DatiLettera {
+  titolo: string;
+  sottotitolo?: string;
+  luogoData: string;
+  destinatario: string[];
+  paragrafi: string[];
+  firme: { etichetta: string; nome: string }[];
+}
+
+/** Lettera semplice su carta intestata (logo e dati dell'azienda), con spazi per le firme */
+export async function creaLettera(d: DatiLettera): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(d.titolo);
+  pdf.setAuthor(sito.ragione_sociale);
+  const normale = await pdf.embedFont(StandardFonts.Helvetica);
+  const grassetto = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const logo = await caricaLogo(pdf);
+  const L = 595.28;
+  const H = 841.89;
+  const M = 56;
+  let pagina = pdf.addPage([L, H]);
+  let y = H - M;
+  const nuovaPaginaSeServe = (spazio: number) => {
+    if (y - spazio > M) return;
+    pagina = pdf.addPage([L, H]);
+    y = H - M;
+  };
+  const testo = (t: string, o: { font?: PDFFont; dimensione?: number; colore?: Colore; rientro?: number; interlinea?: number } = {}) => {
+    const font = o.font ?? normale;
+    const dimensione = o.dimensione ?? 10.5;
+    const x = M + (o.rientro ?? 0);
+    for (const riga of aCapo(t, font, dimensione, L - M - x)) {
+      nuovaPaginaSeServe(dimensione * 1.5);
+      pagina.drawText(riga, { x, y, size: dimensione, font, color: o.colore ?? TESTO });
+      y -= dimensione * (o.interlinea ?? 1.45);
+    }
+  };
+
+  if (logo) {
+    const h = 46;
+    const w = (logo.width / logo.height) * h;
+    pagina.drawImage(logo, { x: M, y: y - h + 8, width: w, height: h });
+  }
+  const intestazione = [sito.ragione_sociale, `${sito.indirizzo} – ${sito.cap} ${sito.citta} (${sito.provincia})`, `P.IVA ${sito.piva} · ${sito.email}`];
+  intestazione.forEach((r, i) => {
+    const f = i === 0 ? grassetto : normale;
+    const t = pulito(r);
+    pagina.drawText(t, { x: L - M - f.widthOfTextAtSize(t, 9), y: y - i * 12, size: 9, font: f, color: i === 0 ? BLU_SCURO : GRIGIO });
+  });
+  y -= 70;
+  testo(d.luogoData, { colore: GRIGIO });
+  y -= 6;
+  for (const r of d.destinatario) testo(r);
+  y -= 16;
+  testo(d.titolo, { font: grassetto, dimensione: 14, colore: BLU_SCURO });
+  if (d.sottotitolo) testo(d.sottotitolo, { dimensione: 9, colore: GRIGIO });
+  y -= 10;
+  d.paragrafi.forEach((p, i) => {
+    const punto = p.startsWith('• ');
+    testo(p, { rientro: punto ? 14 : 0 });
+    // dopo l'ultimo punto dell'elenco torna lo spazio normale fra i paragrafi
+    y -= punto && d.paragrafi[i + 1]?.startsWith('• ') ? 2 : 8;
+  });
+  nuovaPaginaSeServe(110);
+  y -= 30;
+  const colonna = (L - 2 * M) / d.firme.length;
+  d.firme.forEach((f, i) => {
+    const x = M + i * colonna;
+    pagina.drawText(pulito(f.etichetta), { x, y, size: 9, font: grassetto, color: GRIGIO });
+    pagina.drawText(pulito(f.nome), { x, y: y - 14, size: 10, font: normale, color: TESTO });
+    pagina.drawLine({ start: { x, y: y - 56 }, end: { x: x + colonna - 30, y: y - 56 }, thickness: 0.7, color: GRIGIO });
+    pagina.drawText('Firma', { x, y: y - 68, size: 8, font: normale, color: GRIGIO });
+  });
+  return pdf.save();
+}
+
 export const rispostaPdf = (byte: Uint8Array, nomeFile: string, scarica = false) =>
   new Response(byte as Uint8Array<ArrayBuffer>, {
     headers: {

@@ -18,6 +18,7 @@ import * as iscrizione from './funzioni/iscrizione.mts';
 import * as messaggio from './funzioni/messaggio.mts';
 import * as ordine from './funzioni/ordine.mts';
 import * as promemoriaManutenzione from './funzioni/promemoria-manutenzione.mts';
+import * as riepilogoCollaboratori from './funzioni/riepilogo-collaboratori.mts';
 import * as stripeWebhook from './funzioni/stripe-webhook.mts';
 
 interface Funzione {
@@ -37,6 +38,7 @@ const funzioni: Funzione[] = [
   messaggio,
   ordine,
   promemoriaManutenzione,
+  riepilogoCollaboratori,
   stripeWebhook,
 ] as Funzione[];
 

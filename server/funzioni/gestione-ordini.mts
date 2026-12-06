@@ -1,13 +1,60 @@
 import type { Config, Context } from '../lib/tipi';
 import { getStore } from '../lib/archivio';
-import { errore, json, variabile } from '../lib/ambiente';
+import { errore, json, urlSito, variabile } from '../lib/ambiente';
 import { creaGettone, gettoneDaRichiesta, gettoneValido, passwordCorretta } from '../lib/accesso';
 import { leggiCatalogo, leggiSchede } from '../lib/catalogo';
-import { clienteDaEmail, elencoClienti, emailValida, normalizzaEmail, nuovoNumero, numeroPraticaValido, salvaCliente, type DatiFatturazione } from '../lib/clienti';
-import { pdfPreventivo } from '../lib/documenti';
+import {
+  cifraPassword,
+  clienteDaEmail,
+  elencoClienti,
+  emailValida,
+  normalizzaEmail,
+  nuovoNumero,
+  numeroPraticaValido,
+  passwordAccettabile,
+  passwordDebole,
+  salvaCliente,
+  verificaPassword,
+  type DatiFatturazione,
+} from '../lib/clienti';
+import {
+  TITOLARE,
+  archivioCollaboratori,
+  collaboratoreDaGettone,
+  collaboratoreDaInvito,
+  creaGettoneCollaboratore,
+  elencoCollaboratori,
+  idCollaboratore,
+  impronta,
+  improntaDispositivo,
+  inattivoDaTroppo,
+  leggiCollaboratore,
+  motiviApprovazione,
+  GIORNI_INATTIVITA,
+  sospendi,
+  leggiImpostazioni,
+  leggiRegistro,
+  preparaInvito,
+  preventivoVisibile,
+  pubblico,
+  puo,
+  registra,
+  salvaCollaboratore,
+  salvaImpostazioni,
+  type Collaboratore,
+  type ImpostazioniCollaboratori,
+  type Utente,
+} from '../lib/collaboratori';
+import { euro } from '../../src/lib/negozio';
+import { pdfLetteraPrivacy, pdfPreventivo } from '../lib/documenti';
 import {
   emailAggiornamentoRichiesta,
   emailAggiornamentoStato,
+  emailApprovazioneRichiesta,
+  emailInvitoCollaboratore,
+  emailNuovoDispositivo,
+  emailPreventivoApprovato,
+  emailPreventivoDaCollaboratore,
   emailFatturaDisponibile,
   emailNegozio,
   emailPreventivoCliente,
@@ -16,7 +63,7 @@ import {
 } from '../lib/email';
 import { rispostaPdf } from '../lib/pdf';
 import { nuoviCodiciRecupero, prepara, verifica, type DueFattori } from '../lib/dueFattori';
-import { azzera, bloccato, conta, ipRichiesta, MINUTI, ORE } from '../lib/limiti';
+import { azzera, bloccato, conta, ipRichiesta, MINUTI, ORE, superaLimite } from '../lib/limiti';
 import { archivioMessaggi, elencoMessaggi, idMessaggioValido, type Messaggio } from '../lib/messaggi';
 import { archivioFatture, elencoOrdini, leggiOrdine, salvaOrdine, STATI, type StatoOrdine } from '../lib/ordini';
 import {
@@ -98,6 +145,106 @@ const CHIAVE_2FA = 'pannello-due-fattori';
 const leggi2fa = async () => (await archivioSicurezza().get(CHIAVE_2FA, { type: 'json' })) as DueFattori | null;
 const salva2fa = (d: DueFattori) => archivioSicurezza().setJSON(CHIAVE_2FA, d);
 
+const utenteCollaboratore = (c: Collaboratore): Utente => ({ ruolo: 'collaboratore', id: c.id, nome: c.nome, email: c.email });
+
+/** Accesso di un collaboratore: email, password personale e codice dell'app (obbligatorio) */
+async function accessoCollaboratore(req: Request, corpo: Record<string, unknown>, ip: string) {
+  const email = normalizzaEmail(corpo.email);
+  if ((await bloccato(`collab-ip:${ip}`, 5)) || (await bloccato(`collab:${email}`, 5)))
+    return errore('Troppi tentativi sbagliati: per sicurezza l’accesso è bloccato per 15 minuti.', 429);
+  const c = emailValida(email) ? await leggiCollaboratore(idCollaboratore(email)) : null;
+  const pronto = !!c?.attivo && !!c.passwordHash && !!c.dueFattori?.attivo;
+  if (!c || !pronto || !(await verificaPassword(corpo.password, c.passwordHash!))) {
+    await Promise.all([conta(`collab-ip:${ip}`, 15 * MINUTI), conta(`collab:${email}`, 15 * MINUTI)]);
+    await pausa(1500);
+    return errore(c && !pronto && c.attivo ? 'Account non ancora attivato: usa il link dell’email di invito.' : 'Email o password errate', 401);
+  }
+  if (!corpo.codice) return json({ serveCodice: true });
+  if (!verifica(c.dueFattori!, corpo.codice)) {
+    await conta(`collab:${email}`, 15 * MINUTI);
+    await pausa(1500);
+    return errore('Codice non valido: controlla l’app o usa un codice di recupero.', 401);
+  }
+  await azzera(`collab:${email}`);
+  if (inattivoDaTroppo(c)) {
+    sospendi(c);
+    await salvaCollaboratore(c);
+    await registra(utenteCollaboratore(c), `Account sospeso: nessun accesso da più di ${GIORNI_INATTIVITA} giorni`, undefined, ip);
+    return errore(`Il tuo accesso è sospeso perché non entri da più di ${GIORNI_INATTIVITA} giorni: chiedi al titolare di riattivarlo.`, 403);
+  }
+  c.ultimoAccesso = new Date().toISOString();
+  const nuovo = ricordaDispositivo(c, corpo.dispositivo);
+  await salvaCollaboratore(c);
+  await registra(utenteCollaboratore(c), nuovo ? 'Accesso al pannello da un dispositivo nuovo' : 'Accesso al pannello', nuovo ? descriviDispositivo(req) : undefined, ip);
+  if (nuovo)
+    await inviaEmail({ email: emailNegozio() }, emailNuovoDispositivo(c.nome, adessoLeggibile(), descriviDispositivo(req), ip)).catch((e) =>
+      console.error('Avviso di nuovo dispositivo non inviato', e),
+    );
+  return json({ gettone: creaGettoneCollaboratore(c), ruolo: 'collaboratore', nome: c.nome });
+}
+
+/** true se il dispositivo è nuovo per un collaboratore che era già entrato da altri */
+function ricordaDispositivo(c: Collaboratore, id: unknown): boolean {
+  const impronta = improntaDispositivo(id);
+  if (!impronta) return false;
+  const noti = c.dispositivi ?? [];
+  if (noti.includes(impronta)) return false;
+  c.dispositivi = [...noti, impronta].slice(-10);
+  return noti.length > 0;
+}
+
+function descriviDispositivo(req: Request): string {
+  const ua = req.headers.get('user-agent') ?? '';
+  const sistema = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'sconosciuto';
+  const browser = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'browser sconosciuto';
+  return `${browser} su ${sistema}`;
+}
+
+const adessoLeggibile = () =>
+  new Intl.DateTimeFormat('it-IT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Rome' }).format(new Date());
+
+/** Attivazione dall'email di invito: scelta della password, poi verifica in due passaggi */
+async function gestisciInvito(corpo: Record<string, unknown>, ip: string) {
+  if (await superaLimite(`invito-ip:${ip}`, 20, 15 * MINUTI)) return errore('Troppi tentativi: riprova tra qualche minuto.', 429);
+  const c = await collaboratoreDaInvito(corpo.invito);
+  if (!c) return errore('Il link di invito è scaduto o è già stato usato: chiedi al titolare di mandartene uno nuovo.', 400);
+  switch (corpo.azione) {
+    case 'invito-leggi':
+      return json({ nome: c.nome, email: c.email });
+    case 'invito-password': {
+      if (!passwordAccettabile(corpo.password)) return errore('La password deve avere almeno 8 caratteri.');
+      const debole = passwordDebole(corpo.password, c.email);
+      if (debole) return errore(debole);
+      c.passwordHash = await cifraPassword(corpo.password);
+      const p = await prepara(`pannello ${c.email}`);
+      c.dueFattori = p.dati;
+      await salvaCollaboratore(c);
+      return json({ qr: p.qr, chiave: p.chiaveManuale, link: p.link });
+    }
+    case 'invito-attiva': {
+      if (!c.passwordHash || !c.dueFattori) return errore('Prima scegli la password.');
+      if (!verifica(c.dueFattori, corpo.codice)) return errore('Il codice non corrisponde: controlla che l’ora del telefono sia giusta e riprova.');
+      const { codici, impronte } = nuoviCodiciRecupero();
+      c.dueFattori.attivo = true;
+      c.dueFattori.recupero = impronte;
+      delete c.invito;
+      c.ultimoAccesso = new Date().toISOString();
+      ricordaDispositivo(c, corpo.dispositivo);
+      await salvaCollaboratore(c);
+      await registra(utenteCollaboratore(c), 'Accesso attivato (password e verifica in due passaggi)', undefined, ip);
+      return json({ gettone: creaGettoneCollaboratore(c), ruolo: 'collaboratore', nome: c.nome, codici });
+    }
+    default:
+      return errore('Azione sconosciuta');
+  }
+}
+
+/** Prezzi di listino del sito (IVA esclusa) per controllare gli sconti dei collaboratori */
+async function listinoSito(req: Request): Promise<Record<string, number | null | undefined>> {
+  const catalogo = await leggiCatalogo(req).catch(() => null);
+  return Object.fromEntries(Object.entries(catalogo?.prodotti ?? {}).map(([id, p]) => [id, p.prezzo]));
+}
+
 /** Pannello ordini di FGItalia: accesso, elenco, dettaglio e cambio di stato */
 export default async (req: Request, context?: Context) => {
   if (req.method !== 'POST') return errore('Metodo non consentito', 405);
@@ -110,6 +257,9 @@ export default async (req: Request, context?: Context) => {
   } catch {
     return errore('Richiesta non valida');
   }
+
+  if (corpo.azione === 'accedi' && corpo.email) return accessoCollaboratore(req, corpo, ip);
+  if (typeof corpo.azione === 'string' && corpo.azione.startsWith('invito-')) return gestisciInvito(corpo, ip);
 
   if (corpo.azione === 'accedi') {
     // 5 errori per connessione ogni 15 minuti, 30 in tutto ogni ora (anche da connessioni diverse)
@@ -135,12 +285,32 @@ export default async (req: Request, context?: Context) => {
       await salva2fa(dueFattori);
       await azzera('admin-codice');
     }
-    return json({ gettone: creaGettone(password) });
+    await registra(TITOLARE, 'Accesso al pannello', undefined, ip);
+    return json({ gettone: creaGettone(password), ruolo: 'admin', nome: TITOLARE.nome });
   }
 
-  if (!gettoneValido(gettoneDaRichiesta(req), password)) return errore('Accesso scaduto: inserisci di nuovo la password', 401);
+  // chi sta usando il pannello: il titolare (password del pannello) o un collaboratore
+  const gettone = gettoneDaRichiesta(req);
+  let utente: Utente;
+  if (gettoneValido(gettone, password)) utente = TITOLARE;
+  else {
+    const c = await collaboratoreDaGettone(gettone);
+    if (!c) return errore('Accesso scaduto: inserisci di nuovo la password', 401);
+    utente = utenteCollaboratore(c);
+  }
+  const azione = String(corpo.azione);
+  // i permessi si controllano qui, sul server: nascondere i pulsanti non basterebbe
+  if (!puo(utente, azione)) return errore('Questa funzione è riservata al titolare.', 403);
+  const traccia = (cosa: string, dettaglio?: string) => registra(utente, cosa, dettaglio, ip).catch((e) => console.error('Registro attività non aggiornato', e));
+  const ora = () => new Date().toISOString();
 
-  switch (corpo.azione) {
+  switch (azione) {
+    case 'chi-sono': {
+      const imp = await leggiImpostazioni();
+      const io = utente.ruolo === 'collaboratore' ? await leggiCollaboratore(utente.id) : null;
+      return json({ ruolo: utente.ruolo, nome: utente.nome, scontoMassimo: io?.scontoMassimo ?? imp.scontoMassimo, sogliaImporto: imp.sogliaImporto, vociLibereMassimo: imp.vociLibereMassimo });
+    }
+
     case 'sicurezza-stato': {
       const d = await leggi2fa();
       return json({ attiva: !!d?.attivo, codiciRimasti: d?.attivo ? d.recupero.length : 0 });
@@ -161,6 +331,7 @@ export default async (req: Request, context?: Context) => {
       d.attivo = true;
       d.recupero = impronte;
       await salva2fa(d);
+      await traccia('Verifica in due passaggi del titolare attivata');
       return json({ attiva: true, codici });
     }
 
@@ -175,6 +346,7 @@ export default async (req: Request, context?: Context) => {
       }
       if (corpo.azione === 'sicurezza-disattiva') {
         await archivioSicurezza().delete(CHIAVE_2FA);
+        await traccia('Verifica in due passaggi del titolare disattivata');
         return json({ attiva: false });
       }
       const { codici, impronte } = nuoviCodiciRecupero();
@@ -204,6 +376,7 @@ export default async (req: Request, context?: Context) => {
       }
       ordine.storico.push({ stato, data: new Date().toISOString(), ...(nota && { nota }) });
       await salvaOrdine(ordine);
+      await traccia(`Ordine ${ordine.numero}: ${STATI[stato]}`, nota);
 
       let emailInviata = false;
       if (corpo.avvisaCliente !== false && ordine.cliente.email) {
@@ -229,6 +402,7 @@ export default async (req: Request, context?: Context) => {
       await archivioFatture().set(ordine.numero, byte.buffer.slice(byte.byteOffset, byte.byteOffset + byte.length) as ArrayBuffer);
       ordine.fattura = { nome: /\.pdf$/i.test(nome) ? nome : `${nome}.pdf`, caricata: new Date().toISOString() };
       await salvaOrdine(ordine);
+      await traccia(`Ordine ${ordine.numero}: fattura caricata`, ordine.fattura.nome);
 
       let emailInviata = false;
       if (corpo.avvisaCliente !== false && ordine.cliente.email) {
@@ -250,6 +424,7 @@ export default async (req: Request, context?: Context) => {
       await archivioFatture().delete(ordine.numero);
       delete ordine.fattura;
       await salvaOrdine(ordine);
+      await traccia(`Ordine ${ordine.numero}: fattura tolta`);
       return json({ ordine });
     }
 
@@ -281,6 +456,7 @@ export default async (req: Request, context?: Context) => {
       richiesta.aggiornato = adesso;
       richiesta.storico.push({ stato, data: adesso, autore: 'fgitalia', ...(nota && { nota }) });
       await salvaRichiesta(richiesta);
+      await traccia(`Assistenza ${richiesta.numero}: ${STATI_ASSISTENZA[stato]}`, nota);
 
       let emailInviata = false;
       if (corpo.avvisaCliente !== false) {
@@ -297,14 +473,19 @@ export default async (req: Request, context?: Context) => {
     // ——— copia di sicurezza di tutti i dati, da scaricare ———
 
     case 'copia-sicurezza': {
-      const [ordini, clienti, preventivi, assistenza, messaggi] = await Promise.all([
+      const [ordini, clienti, preventivi, assistenza, messaggi, collaboratori, registro] = await Promise.all([
         elencoOrdini(),
         elencoClienti(),
         elencoPreventivi(),
         elencoRichieste(),
         elencoMessaggi(),
+        elencoCollaboratori(),
+        leggiRegistro(5000),
       ]);
+      await traccia('Copia di sicurezza scaricata');
       return json({
+        collaboratori: collaboratori.map(pubblico),
+        registro,
         creata: new Date().toISOString(),
         sito: 'FGItalia',
         // niente password né segreti della verifica in due passaggi: non servono per ripristinare i dati
@@ -328,6 +509,7 @@ export default async (req: Request, context?: Context) => {
       if (typeof corpo.letto === 'boolean') m.letto = corpo.letto;
       if (typeof corpo.archiviato === 'boolean') m.archiviato = corpo.archiviato;
       await archivioMessaggi().setJSON(m.id, m);
+      await traccia(`Messaggio di ${m.nome}: ${m.archiviato ? 'archiviato' : m.letto ? 'segnato come letto' : 'segnato come da leggere'}`);
       return json(m);
     }
 
@@ -335,20 +517,25 @@ export default async (req: Request, context?: Context) => {
 
     case 'preventivi-elenco':
       return json(
-        (await elencoPreventivi()).map((p) => ({
-          numero: p.numero,
-          creato: p.creato,
-          validoFino: p.validoFino,
-          cliente: { nome: p.cliente.nome, email: p.cliente.email, ragioneSociale: p.cliente.fatturazione.ragioneSociale, conAccount: !!p.cliente.id },
-          righe: p.righe.length,
-          totaleCent: p.totaleCent,
-          autore: p.autore ?? 'cliente',
-        })),
+        (await elencoPreventivi())
+          .filter((p) => preventivoVisibile(utente, p))
+          .map((p) => ({
+            numero: p.numero,
+            creato: p.creato,
+            validoFino: p.validoFino,
+            cliente: { nome: p.cliente.nome, email: p.cliente.email, ragioneSociale: p.cliente.fatturazione.ragioneSociale, conAccount: !!p.cliente.id },
+            righe: p.righe.length,
+            totaleCent: p.totaleCent,
+            autore: p.autore ?? 'cliente',
+            creatoDa: p.creatoDa?.nome,
+            stato: p.stato,
+            scontoRichiesto: p.approvazione?.scontoRichiesto,
+          })),
       );
 
     case 'preventivo-leggi': {
       const p = await leggiPreventivo(corpo.numero);
-      return p ? json(p) : errore('Preventivo non trovato', 404);
+      return p && preventivoVisibile(utente, p) ? json(p) : errore('Preventivo non trovato', 404);
     }
 
     case 'preventivo-strumenti': {
@@ -375,14 +562,63 @@ export default async (req: Request, context?: Context) => {
       if (dati.righe.some((r) => r.titolo && (!(r.quantita > 0) || !(r.prezzo >= 0))))
         return errore('Controlla quantità e prezzi: devono essere numeri (es. 2 e 129,90).');
       const prima = corpo.numero ? await leggiPreventivo(corpo.numero) : null;
-      if (corpo.numero && !prima) return errore('Preventivo non trovato', 404);
+      if (corpo.numero && (!prima || !preventivoVisibile(utente, prima))) return errore('Preventivo non trovato', 404);
+      if (prima?.stato === 'annullato' && utente.ruolo !== 'admin') return errore('Questo preventivo è stato annullato: creane uno nuovo.');
       const p = creaPreventivoManuale(prima?.numero ?? nuovoNumero('PV'), dati, new Date(), prima?.creato);
       if (!p) return errore('Aggiungi almeno un prodotto con descrizione, quantità e prezzo.');
+      // autore, cronologia e approvazione restano anche dopo le modifiche
+      const creatoDa = prima ? prima.creatoDa : utente.ruolo === 'collaboratore' ? { id: utente.id, nome: utente.nome } : undefined;
+      if (creatoDa) p.creatoDa = creatoDa;
+      p.storico = [...(prima?.storico ?? []), { data: ora(), chi: utente.nome, azione: prima ? 'Modificato' : 'Creato' }];
+
+      const autore = p.creatoDa ? await leggiCollaboratore(p.creatoDa.id) : null;
+      // il referente nel PDF: chi segue il cliente (resta quello di prima anche se modifica il titolare)
+      const referente = prima ? prima.referente : autore ? { nome: autore.nome, email: autore.email, ...(autore.telefono && { telefono: autore.telefono }) } : undefined;
+      if (referente) p.referente = referente;
+
+      // sconto, importo o voci libere oltre i limiti dei collaboratori: serve l'approvazione del titolare
+      let approvazioneRichiesta = false;
+      let imp: ImpostazioniCollaboratori | undefined;
+      if (p.creatoDa) {
+        imp = await leggiImpostazioni();
+        const { sconto, motivi } = motiviApprovazione(p, await listinoSito(req), imp, autore?.scontoMassimo ?? imp.scontoMassimo);
+        if (motivi.length) {
+          const giaApprovato = prima?.stato === 'approvato' && prima.approvazione?.impronta === impronta(p);
+          if (utente.ruolo === 'admin' || giaApprovato) {
+            // il titolare che lo modifica lo approva di fatto
+            p.stato = 'approvato';
+            p.approvazione = {
+              scontoRichiesto: sconto,
+              motivi,
+              richiesta: prima?.approvazione?.richiesta ?? ora(),
+              approvato: prima?.approvazione?.approvato && giaApprovato ? prima.approvazione.approvato : ora(),
+              impronta: impronta(p),
+            };
+          } else {
+            p.stato = 'da_approvare';
+            p.approvazione = { scontoRichiesto: sconto, motivi, richiesta: ora() };
+            p.storico.push({ data: ora(), chi: utente.nome, azione: `Chiesta approvazione: ${motivi.join('; ')}` });
+            approvazioneRichiesta = true;
+          }
+        }
+      }
+      if (prima?.stato === 'annullato') p.stato = 'annullato';
       await collegaPreventivo(p, prima ?? undefined);
       await archivioPreventivi().setJSON(p.numero, p);
+      await traccia(`Preventivo ${p.numero} ${prima ? 'modificato' : 'creato'}`, `${p.cliente.fatturazione.ragioneSociale || p.cliente.nome} – ${euro(p.totaleCent)}`);
+      if (approvazioneRichiesta) {
+        await traccia(`Preventivo ${p.numero}: chiesta approvazione`, p.approvazione?.motivi?.join('; '));
+        try {
+          await inviaEmail({ email: emailNegozio() }, emailApprovazioneRichiesta(p));
+        } catch (e) {
+          console.error('Email di approvazione non inviata', e);
+        }
+      }
 
       let emailInviata: boolean | undefined;
       if (corpo.inviaEmail === true) {
+        if (p.stato === 'da_approvare') return json({ preventivo: p, approvazioneRichiesta, emailInviata: false, erroreEmail: 'Serve l’approvazione del titolare prima di inviarlo al cliente.' });
+        if (p.stato === 'annullato') return json({ preventivo: p, emailInviata: false, erroreEmail: 'Il preventivo è annullato.' });
         if (!p.cliente.email) return json({ preventivo: p, emailInviata: false, erroreEmail: 'Manca l’email del destinatario.' });
         try {
           const byte = await pdfPreventivo(p, new URL(req.url).origin);
@@ -390,18 +626,50 @@ export default async (req: Request, context?: Context) => {
             { nome: `Preventivo-${p.numero}.pdf`, contenuto: Buffer.from(byte).toString('base64') },
           ]);
           emailInviata = true;
+          p.storico.push({ data: ora(), chi: utente.nome, azione: `Inviato a ${p.cliente.email}` });
+          await archivioPreventivi().setJSON(p.numero, p);
+          await traccia(`Preventivo ${p.numero} inviato al cliente`, p.cliente.email);
+          // il titolare viene avvisato di ogni preventivo mandato da un collaboratore
+          if (utente.ruolo === 'collaboratore' && (imp ?? (await leggiImpostazioni())).avvisi === 'subito')
+            await inviaEmail({ email: emailNegozio() }, emailPreventivoDaCollaboratore(p)).catch((e) => console.error('Avviso al titolare non inviato', e));
         } catch (e) {
           console.error('Preventivo non inviato', e);
           emailInviata = false;
         }
       }
-      return json({ preventivo: p, emailInviata });
+      return json({ preventivo: p, emailInviata, approvazioneRichiesta });
     }
 
     case 'preventivo-pdf': {
       const p = await leggiPreventivo(corpo.numero);
-      if (!p) return errore('Preventivo non trovato', 404);
+      if (!p || !preventivoVisibile(utente, p)) return errore('Preventivo non trovato', 404);
+      if (utente.ruolo === 'collaboratore' && p.stato === 'da_approvare') return errore('Il preventivo aspetta l’approvazione del titolare.', 403);
+      if (utente.ruolo === 'collaboratore' && p.stato === 'annullato') return errore('Il preventivo è annullato.', 403);
       return rispostaPdf(await pdfPreventivo(p, new URL(req.url).origin), `Preventivo-${p.numero}.pdf`);
+    }
+
+    case 'preventivo-annulla': {
+      const p = await leggiPreventivo(corpo.numero);
+      if (!p || !preventivoVisibile(utente, p)) return errore('Preventivo non trovato', 404);
+      p.stato = 'annullato';
+      p.storico = [...(p.storico ?? []), { data: ora(), chi: utente.nome, azione: 'Annullato' }];
+      await archivioPreventivi().setJSON(p.numero, p);
+      await traccia(`Preventivo ${p.numero} annullato`, p.cliente.fatturazione.ragioneSociale || p.cliente.nome);
+      return json(p);
+    }
+
+    case 'preventivo-approva': {
+      const p = await leggiPreventivo(corpo.numero);
+      if (!p) return errore('Preventivo non trovato', 404);
+      if (p.stato !== 'da_approvare') return errore('Questo preventivo non aspetta un’approvazione.');
+      p.stato = 'approvato';
+      p.approvazione = { ...p.approvazione!, approvato: ora(), impronta: impronta(p) };
+      p.storico = [...(p.storico ?? []), { data: ora(), chi: utente.nome, azione: 'Approvato' }];
+      await archivioPreventivi().setJSON(p.numero, p);
+      await traccia(`Preventivo ${p.numero} approvato`, `${p.approvazione.motivi?.join('; ') ?? `sconto ${p.approvazione.scontoRichiesto}%`} – ${p.creatoDa?.nome ?? ''}`);
+      const autore = p.creatoDa ? await leggiCollaboratore(p.creatoDa.id) : null;
+      if (autore) await inviaEmail({ email: autore.email, nome: autore.nome }, emailPreventivoApprovato(p)).catch((e) => console.error('Avviso di approvazione non inviato', e));
+      return json(p);
     }
 
     case 'preventivo-elimina': {
@@ -413,8 +681,220 @@ export default async (req: Request, context?: Context) => {
         await salvaCliente(cliente);
       }
       await archivioPreventivi().delete(p.numero);
+      await traccia(`Preventivo ${p.numero} eliminato`, p.cliente.fatturazione.ragioneSociale || p.cliente.nome);
       return json({ eliminato: p.numero });
     }
+
+    // ——— collaboratori (solo titolare) ———
+
+    case 'collaboratori-elenco': {
+      const tutti = await elencoCollaboratori();
+      // chi non entra da troppo tempo viene sospeso anche se non prova ad accedere
+      for (const c of tutti.filter((x) => inattivoDaTroppo(x))) {
+        sospendi(c);
+        await salvaCollaboratore(c);
+        await registra(utenteCollaboratore(c), `Account sospeso: nessun accesso da più di ${GIORNI_INATTIVITA} giorni`);
+      }
+      return json({ collaboratori: tutti.map(pubblico), impostazioni: await leggiImpostazioni() });
+    }
+
+    case 'collaboratore-modifica': {
+      const c = await leggiCollaboratore(corpo.id);
+      if (!c) return errore('Collaboratore non trovato', 404);
+      const nomeC = testo(corpo.nome, 80);
+      if (nomeC) c.nome = nomeC;
+      if ('telefono' in corpo) c.telefono = testo(corpo.telefono, 40);
+      if ('scontoMassimo' in corpo) {
+        if (corpo.scontoMassimo === null || corpo.scontoMassimo === '') delete c.scontoMassimo;
+        else {
+          const sc = numero(corpo.scontoMassimo);
+          if (!(sc >= 0 && sc <= 100)) return errore('Lo sconto massimo va da 0 a 100.');
+          c.scontoMassimo = Math.round(sc * 10) / 10;
+        }
+      }
+      await salvaCollaboratore(c);
+      await traccia(`Collaboratore modificato: ${c.nome}`, [c.telefono && `tel. ${c.telefono}`, c.scontoMassimo != null ? `sconto massimo ${c.scontoMassimo}%` : 'sconto massimo generale'].filter(Boolean).join(', '));
+      return json(pubblico(c));
+    }
+
+    case 'collaboratore-trasferisci': {
+      // i preventivi di chi va via passano a un altro collaboratore o al titolare
+      const da = await leggiCollaboratore(corpo.id);
+      if (!da) return errore('Collaboratore non trovato', 404);
+      const a = corpo.a === 'admin' ? null : await leggiCollaboratore(corpo.a);
+      if (corpo.a !== 'admin' && (!a || a.id === da.id)) return errore('Scegli a chi passare i preventivi.');
+      let spostati = 0;
+      for (const p of await elencoPreventivi()) {
+        if (p.creatoDa?.id !== da.id) continue;
+        if (a) {
+          p.creatoDa = { id: a.id, nome: a.nome };
+          p.referente = { nome: a.nome, email: a.email, ...(a.telefono && { telefono: a.telefono }) };
+        } else {
+          delete p.creatoDa;
+          delete p.referente;
+          if (p.stato === 'da_approvare') delete p.stato;
+        }
+        p.storico = [...(p.storico ?? []), { data: ora(), chi: utente.nome, azione: `Passato da ${da.nome} a ${a?.nome ?? 'titolare'}` }];
+        await archivioPreventivi().setJSON(p.numero, p);
+        spostati++;
+      }
+      await traccia(`Preventivi di ${da.nome} passati a ${a?.nome ?? 'titolare'}`, `${spostati} preventivi`);
+      return json({ spostati });
+    }
+
+    case 'collaboratore-lettera': {
+      const c = await leggiCollaboratore(corpo.id);
+      if (!c) return errore('Collaboratore non trovato', 404);
+      await traccia(`Lettera privacy scaricata per ${c.nome}`);
+      return rispostaPdf(await pdfLetteraPrivacy(c), `Autorizzazione-privacy-${c.nome.replace(/[^\w]+/g, '-')}.pdf`);
+    }
+
+    case 'collaboratore-invita': {
+      const nomeC = testo(corpo.nome, 80);
+      const emailC = normalizzaEmail(corpo.email);
+      const telefonoC = testo(corpo.telefono, 40);
+      if (!nomeC) return errore('Scrivi il nome del collaboratore.');
+      if (!emailValida(emailC)) return errore('L’email non è valida.');
+      const id = idCollaboratore(emailC);
+      const c: Collaboratore = (await leggiCollaboratore(id)) ?? { id, nome: nomeC, email: emailC, attivo: true, creato: ora(), versione: 0 };
+      const nuovo = !c.passwordHash && !c.invito;
+      c.nome = nomeC;
+      if (telefonoC) c.telefono = telefonoC;
+      c.attivo = true;
+      delete c.inattivo;
+      c.riattivato = ora();
+      const link = `${urlSito()}/gestione-ordini/?invito=${encodeURIComponent(preparaInvito(c))}`;
+      await salvaCollaboratore(c);
+      let emailInviata = false;
+      try {
+        await inviaEmail({ email: c.email, nome: c.nome }, emailInvitoCollaboratore(c.nome, link));
+        emailInviata = true;
+      } catch (e) {
+        console.error('Invito non inviato', e);
+      }
+      await traccia(`${nuovo ? 'Collaboratore invitato' : 'Nuovo invito inviato'}: ${c.nome}`, c.email);
+      // il link torna anche al titolare: se l'email non arriva può mandarlo lui (vale 48 ore, una volta)
+      return json({ collaboratore: pubblico(c), emailInviata, link });
+    }
+
+    case 'collaboratore-stato': {
+      const c = await leggiCollaboratore(corpo.id);
+      if (!c) return errore('Collaboratore non trovato', 404);
+      c.attivo = corpo.attivo === true;
+      if (c.attivo) {
+        delete c.inattivo;
+        c.riattivato = ora();
+      }
+      // qualsiasi cambio chiude le sessioni aperte
+      c.versione += 1;
+      await salvaCollaboratore(c);
+      await traccia(`Collaboratore ${c.attivo ? 'riattivato' : 'disattivato'}: ${c.nome}`);
+      return json(pubblico(c));
+    }
+
+    case 'collaboratore-elimina': {
+      const c = await leggiCollaboratore(corpo.id);
+      if (!c) return errore('Collaboratore non trovato', 404);
+      await archivioCollaboratori().delete(c.id);
+      await traccia(`Collaboratore eliminato: ${c.nome}`, c.email);
+      return json({ eliminato: c.id });
+    }
+
+    case 'collaboratori-impostazioni': {
+      const prima = await leggiImpostazioni();
+      const sconto = 'scontoMassimo' in corpo ? numero(corpo.scontoMassimo) : prima.scontoMassimo;
+      if (!(sconto >= 0 && sconto <= 100)) return errore('Lo sconto massimo va da 0 a 100.');
+      // importo vuoto o 0 = nessun limite
+      const limite = (v: unknown, attuale: number | null) => (v === undefined ? attuale : numero(v) > 0 ? Math.round(numero(v) * 100) / 100 : null);
+      const nuove: ImpostazioniCollaboratori = {
+        scontoMassimo: Math.round(sconto * 10) / 10,
+        sogliaImporto: limite(corpo.sogliaImporto, prima.sogliaImporto),
+        vociLibereMassimo: limite(corpo.vociLibereMassimo, prima.vociLibereMassimo),
+        avvisi: corpo.avvisi === 'riepilogo' || corpo.avvisi === 'subito' ? corpo.avvisi : prima.avvisi,
+      };
+      await salvaImpostazioni(nuove);
+      await traccia(
+        'Regole dei collaboratori aggiornate',
+        [
+          `sconto massimo ${nuove.scontoMassimo}%`,
+          nuove.sogliaImporto ? `approvazione oltre ${nuove.sogliaImporto} € + IVA` : 'nessuna soglia di importo',
+          nuove.vociLibereMassimo ? `voci libere fino a ${nuove.vociLibereMassimo} €` : 'voci libere senza limite',
+          nuove.avvisi === 'riepilogo' ? 'riepilogo al mattino' : 'avvisi subito',
+        ].join(', '),
+      );
+      return json(nuove);
+    }
+
+    // ——— presa in carico di messaggi e assistenza ———
+
+    case 'prendi-in-carico': {
+      const prendi = corpo.prendi !== false;
+      const incaricato = prendi ? { id: utente.id, nome: utente.nome, dal: ora() } : undefined;
+      if (corpo.tipo === 'messaggio') {
+        if (!idMessaggioValido(corpo.id)) return errore('Messaggio non trovato', 404);
+        const m = (await archivioMessaggi().get(corpo.id, { type: 'json' })) as Messaggio | null;
+        if (!m) return errore('Messaggio non trovato', 404);
+        if (incaricato) m.incaricato = incaricato;
+        else delete m.incaricato;
+        m.letto = true;
+        await archivioMessaggi().setJSON(m.id, m);
+        await traccia(`Messaggio di ${m.nome}: ${prendi ? 'preso in carico' : 'lasciato'}`);
+        return json(m);
+      }
+      if (corpo.tipo === 'assistenza') {
+        const r = typeof corpo.id === 'string' ? await leggiRichiesta(corpo.id) : null;
+        if (!r) return errore('Richiesta non trovata', 404);
+        if (incaricato) r.incaricato = incaricato;
+        else delete r.incaricato;
+        await salvaRichiesta(r);
+        await traccia(`Assistenza ${r.numero}: ${prendi ? 'presa in carico' : 'lasciata'}`);
+        return json(r);
+      }
+      return errore('Azione sconosciuta');
+    }
+
+    // ——— il proprio account (collaboratori) ———
+
+    case 'mio-account': {
+      if (utente.ruolo !== 'collaboratore') return errore('La password del titolare si cambia nelle impostazioni del sito (Cloudflare o Netlify).');
+      const c = await leggiCollaboratore(utente.id);
+      return c ? json({ nome: c.nome, email: c.email, telefono: c.telefono ?? '' }) : errore('Account non trovato', 404);
+    }
+
+    case 'mio-account-salva': {
+      if (utente.ruolo !== 'collaboratore') return errore('Azione riservata ai collaboratori.');
+      const c = await leggiCollaboratore(utente.id);
+      if (!c) return errore('Account non trovato', 404);
+      c.telefono = testo(corpo.telefono, 40);
+      await salvaCollaboratore(c);
+      await traccia('Telefono aggiornato', c.telefono);
+      return json({ nome: c.nome, email: c.email, telefono: c.telefono ?? '' });
+    }
+
+    case 'cambia-password': {
+      if (utente.ruolo !== 'collaboratore') return errore('Azione riservata ai collaboratori.');
+      if (await bloccato(`cambio:${utente.id}`, 5)) return errore('Troppi tentativi sbagliati: riprova tra 15 minuti.', 429);
+      const c = await leggiCollaboratore(utente.id);
+      if (!c?.passwordHash || !c.dueFattori) return errore('Account non trovato', 404);
+      if (!(await verificaPassword(corpo.attuale, c.passwordHash)) || !verifica(c.dueFattori, corpo.codice)) {
+        await conta(`cambio:${utente.id}`, 15 * MINUTI);
+        await pausa(1500);
+        return errore('Password attuale o codice dell’app non corretti.', 400);
+      }
+      if (!passwordAccettabile(corpo.nuova)) return errore('La nuova password deve avere almeno 8 caratteri.');
+      const debole = passwordDebole(corpo.nuova, c.email);
+      if (debole) return errore(debole);
+      c.passwordHash = await cifraPassword(corpo.nuova);
+      // le altre sessioni aperte (altri dispositivi) si chiudono
+      c.versione += 1;
+      await salvaCollaboratore(c);
+      await azzera(`cambio:${utente.id}`);
+      await traccia('Password cambiata');
+      return json({ gettone: creaGettoneCollaboratore(c) });
+    }
+
+    case 'registro-elenco':
+      return json(await leggiRegistro());
 
     default:
       return errore('Azione sconosciuta');
