@@ -147,11 +147,20 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
       .join('');
   }
 
-  async function carica(parametri: URLSearchParams): Promise<boolean> {
-    const risposta = await fetch(`/api/ordine?${parametri}`);
-    if (!risposta.ok) return false;
-    disegna(await risposta.json());
-    return true;
+  /** true se l'ordine è stato mostrato, altrimenti il motivo dato dal server (troppe ricerche, non trovato…) */
+  async function carica(parametri: URLSearchParams): Promise<true | string> {
+    const nonTrovato = 'Ordine non trovato: controlla il numero e l’email.';
+    try {
+      const risposta = await fetch(`/api/ordine?${parametri}`);
+      if (risposta.ok) {
+        disegna(await risposta.json());
+        return true;
+      }
+      const dati = await risposta.json().catch(() => null);
+      return typeof dati?.errore === 'string' ? dati.errore : `${nonTrovato} (errore ${risposta.status})`;
+    } catch {
+      return 'Connessione non riuscita: controlla la rete e riprova.';
+    }
   }
 
   const url = new URLSearchParams(location.search);
@@ -165,7 +174,7 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
     const tentativi = daPagamento ? 15 : 1;
     (async () => {
       for (let i = 0; i < tentativi; i++) {
-        if (await carica(new URLSearchParams({ n: url.get('n')!, t: url.get('t')! }))) return;
+        if ((await carica(new URLSearchParams({ n: url.get('n')!, t: url.get('t')! }))) === true) return;
         if (i < tentativi - 1) await new Promise((r) => setTimeout(r, 2000));
       }
       if (!daPagamento) {
@@ -181,9 +190,9 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
     const dati = new FormData(e.target as HTMLFormElement);
     const errore = $('[data-errore]');
     errore.hidden = true;
-    const trovato = await carica(new URLSearchParams({ n: String(dati.get('n')).trim(), e: String(dati.get('e')).trim() }));
-    if (!trovato) {
-      errore.textContent = 'Ordine non trovato: controlla il numero e l’email.';
+    const esito = await carica(new URLSearchParams({ n: String(dati.get('n')).trim(), e: String(dati.get('e')).trim() }));
+    if (esito !== true) {
+      errore.textContent = esito;
       errore.hidden = false;
     }
   });
