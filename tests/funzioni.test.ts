@@ -55,8 +55,14 @@ const catalogo = {
     finita: { titolo: 'Finita', prezzo: 5, disponibilita: 'esaurito' },
   },
 };
+let sitoProtetto = false;
 vi.stubGlobal('fetch', async (url: string, opzioni?: RequestInit) => {
-  if (url.endsWith('/api/catalogo.json')) return new Response(JSON.stringify(catalogo));
+  if (url.endsWith('/api/catalogo.json')) {
+    // sito protetto da password: senza le credenziali del visitatore risponde 401
+    const intestazioni = new Headers(opzioni?.headers);
+    if (sitoProtetto && intestazioni.get('cookie') !== 'nf_jwt=visitatore') return new Response('', { status: 401 });
+    return new Response(JSON.stringify(catalogo));
+  }
   if (url.endsWith('/api/corsi.json')) return new Response(JSON.stringify(corsiPubblicati));
   if (url.endsWith('/api/promozioni.json')) return new Response(JSON.stringify(promozioniPubblicate));
   if (url.startsWith('https://api.brevo.com/v3')) {
@@ -114,6 +120,17 @@ describe('checkout', () => {
     expect(s.shipping_options[0].shipping_rate_data.fixed_amount.amount).toBe(990);
     expect(numeroValido(s.client_reference_id)).toBe(true);
     expect(s.success_url).toContain(`n=${s.client_reference_id}`);
+  });
+
+  it('legge il catalogo anche con il sito protetto da password, usando le credenziali del visitatore', async () => {
+    sitoProtetto = true;
+    try {
+      const r = await checkout(post('https://x/api/checkout', { carrello: [{ id: 'crema', quantita: 1 }] }, { cookie: 'nf_jwt=visitatore' }));
+      expect(r.status).toBe(200);
+      expect(sessioniCreate).toHaveLength(1);
+    } finally {
+      sitoProtetto = false;
+    }
   });
 
   it('rifiuta un carrello vuoto', async () => {
