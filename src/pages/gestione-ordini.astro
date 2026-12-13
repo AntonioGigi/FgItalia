@@ -348,6 +348,7 @@ import { sito } from '../lib/sito';
 
     <script>
       import { euro } from '../lib/negozio';
+      import { paginaProdotto } from '../lib/varianti';
 
       type Stato = 'in_attesa_pagamento' | 'ricevuto' | 'in_lavorazione' | 'spedito' | 'consegnato' | 'annullato';
       interface Indirizzo {
@@ -724,7 +725,7 @@ import { sito } from '../lib/sito';
               ${f.partitaIva ? `<br>P.IVA ${escape(f.partitaIva)}` : ''}${f.codiceFiscale ? `<br>C.F. ${escape(f.codiceFiscale)}` : ''}${f.codiceSdiPec ? `<br>SDI/PEC ${escape(f.codiceSdiPec)}` : ''}</p></div>
           </div>
           <table class="righe">
-            ${o.righe.map((r) => `<tr><td>${r.quantita} ×</td><td>${r.id ? `<a href="/prodotti/${escape(r.id)}/" target="_blank">${escape(r.titolo)}</a>` : escape(r.titolo)}</td><td>${euro(r.totaleCent)}</td></tr>`).join('')}
+            ${o.righe.map((r) => `<tr><td>${r.quantita} ×</td><td>${r.id ? `<a href="${escape(paginaProdotto(r.id))}" target="_blank">${escape(r.titolo)}</a>` : escape(r.titolo)}</td><td>${euro(r.totaleCent)}</td></tr>`).join('')}
             <tr><td></td><td>Spedizione</td><td>${o.totali.spedizioneCent ? euro(o.totali.spedizioneCent) : 'Gratuita'}</td></tr>
             <tr class="totale"><td></td><td>Totale IVA inclusa</td><td>${euro(o.totali.totaleCent)}</td></tr>
           </table>

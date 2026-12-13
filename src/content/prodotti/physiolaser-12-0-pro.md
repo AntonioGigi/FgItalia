@@ -3,6 +3,7 @@ titolo: "PHYSIOLASER 12.0 PRO"
 categoria: "apparecchiature"
 sottocategoria: "Laserterapia"
 marca: "globus"
+codice: "G5803"
 descrizione_breve: "La versione “pro” del Physiolaser 12.0 è pensata per il professionista che utilizza spesso il dispositivo e preferisce tenerlo sempre a portata di mano sopra un carrellino."
 prezzo: 7368.85
 immagini:

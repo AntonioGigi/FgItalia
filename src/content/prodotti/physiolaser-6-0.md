@@ -3,6 +3,7 @@ titolo: "PHYSIOLASER 6.0"
 categoria: "apparecchiature"
 sottocategoria: "Laserterapia"
 marca: "globus"
+codice: "G5740"
 descrizione_breve: "Physiolaser 6.0 è un dispositivo leggero e portatile, adatto per essere portato sempre con sé se si effettuano trattamenti in più ambulatori."
 prezzo: 4500.0
 immagini:

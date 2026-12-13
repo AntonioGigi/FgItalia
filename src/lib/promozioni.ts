@@ -48,6 +48,12 @@ export function scontoDa(promozioni: Promozione[], prodotto: Prodotto): Sconto |
   return { percentuale: migliore.data.sconto, listino, prezzo: arrotonda(listino * (1 - migliore.data.sconto / 100)), promozione: migliore };
 }
 
+/** Lo stesso sconto applicato a un altro prezzo di listino (es. quello di una variante) */
+export function scontoSu(sconto: Sconto | undefined, listino: number | undefined): Sconto | undefined {
+  if (!sconto || !listino) return undefined;
+  return { ...sconto, listino, prezzo: arrotonda(listino * (1 - sconto.percentuale / 100)) };
+}
+
 export async function scontoPer(prodotto: Prodotto): Promise<Sconto | undefined> {
   return scontoDa(await promozioniAttive(), prodotto);
 }

@@ -82,6 +82,7 @@ import { sito } from '../lib/sito';
   import { caricaCatalogo, impostaQuantita, leggiCarrello, EVENTO } from '../lib/carrello';
   import { calcolaTotali, euro, normalizzaCarrello, type Catalogo } from '../lib/negozio';
   import { ErroreAccount, api, escape as escapeHtml, linkDocumento } from '../lib/account';
+  import { paginaProdotto } from '../lib/varianti';
 
   const radice = document.querySelector<HTMLElement>('[data-carrello]')!;
   const $ = <T extends HTMLElement>(sel: string) => radice.querySelector<T>(sel)!;
@@ -103,9 +104,9 @@ import { sito } from '../lib/sito';
     $('[data-righe]').innerHTML = t.righe
       .map(
         (r) => `<li class="riga" data-id="${escape(r.id)}">
-          <a class="riga__foto" href="/prodotti/${escape(r.id)}/">${r.immagine ? `<img src="${escape(r.immagine)}" alt="" loading="lazy">` : ''}</a>
+          <a class="riga__foto" href="${escape(paginaProdotto(r.id))}">${r.immagine ? `<img src="${escape(r.immagine)}" alt="" loading="lazy">` : ''}</a>
           <div class="riga__info">
-            <a href="/prodotti/${escape(r.id)}/">${escape(r.titolo)}</a>
+            <a href="${escape(paginaProdotto(r.id))}">${escape(r.titolo)}</a>
             <span>${r.listinoCent ? `<s>${euro(r.listinoCent)}</s> <b class="riga__offerta">${euro(r.unitarioCent)} (-${r.sconto}%)</b>` : euro(r.unitarioCent)} cad. IVA inclusa</span>
           </div>
           <div class="riga__quantita" role="group" aria-label="Quantità di ${escape(r.titolo)}">

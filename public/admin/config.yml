@@ -65,7 +65,22 @@ collections:
         step: 0.01
         min: 0
         required: false
-        hint: 'Lascia vuoto per mostrare "Prezzo su richiesta".'
+        hint: 'Lascia vuoto per mostrare "Prezzo su richiesta". Se compili le varianti qui sotto, conta il prezzo delle varianti.'
+      - label: Varianti con prezzo diverso (es. Acero / Rovere)
+        name: varianti
+        widget: list
+        required: false
+        summary: '{{fields.nome}} · € {{fields.prezzo}}'
+        hint: 'Facoltativo. Il cliente sceglie la variante nella scheda e paga il suo prezzo; nelle anteprime compare "da" il prezzo più basso.'
+        fields:
+          - { label: Nome, name: nome, widget: string, hint: 'Es. Acero' }
+          - { label: Prezzo (€, IVA esclusa), name: prezzo, widget: number, value_type: float, step: 0.01, min: 0 }
+          - { label: Codice articolo, name: codice, widget: string, required: false }
+      - label: Titolo della scelta
+        name: nome_varianti
+        widget: string
+        required: false
+        hint: 'Es. Finitura, Misura, Colore. Se vuoto: "Versione".'
       - label: Descrizione breve
         name: descrizione_breve
         widget: text
@@ -262,6 +277,7 @@ collections:
           - { label: Monitor parametri vitali, value: monitor }
           - { label: Stetoscopio (diagnostica), value: diagnostica }
           - { label: Valigetta medica, value: medicale }
+          - { label: Reformer (Pilates), value: pilates }
       - { label: Ordine di visualizzazione, name: ordine, widget: number, value_type: int, default: 99 }
 
   - name: marchi

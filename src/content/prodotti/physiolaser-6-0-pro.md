@@ -3,6 +3,7 @@ titolo: "PHYSIOLASER 6.0 PRO"
 categoria: "apparecchiature"
 sottocategoria: "Laserterapia"
 marca: "globus"
+codice: "G5764"
 descrizione_breve: "Physiolaser 6.0 pro è un dispositivo di peso e dimensioni contenute adatto sia per essere posizionato in un carrellino da studio che per essere trasportato, all’occorrenza, in altri locali."
 prezzo: 4909.84
 immagini:

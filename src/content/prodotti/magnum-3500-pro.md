@@ -3,6 +3,7 @@ titolo: "MAGNUM 3500 PRO"
 categoria: "apparecchiature"
 sottocategoria: "Magnetoterapia"
 marca: "globus"
+codice: "G5434"
 descrizione_breve: "L’unico dispositivo per magnetoterapia globus a quattro canali che permette di trattare contemporaneamente più parti del corpo oppure due soggetti diversi."
 prezzo: 1139.34
 immagini:

@@ -3,6 +3,7 @@ titolo: "PHYSIOLASER 2.0"
 categoria: "apparecchiature"
 sottocategoria: "Laserterapia"
 marca: "globus"
+codice: "G5739"
 descrizione_breve: "Dispositivo leggero e portatile, completo di tutti i principali programmi per trattare patologie croniche e acute a carico del sistema muscolo-scheletrico."
 prezzo: 2450.82
 immagini:

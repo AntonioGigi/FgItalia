@@ -3,6 +3,7 @@ titolo: "PHYSIOLASER 12.0"
 categoria: "apparecchiature"
 sottocategoria: "Laserterapia"
 marca: "globus"
+codice: "G5741"
 descrizione_breve: "Physiolaser 12.0 è il dispositivo per laserterapia più maneggevole e potente della linea globus."
 prezzo: 6959.02
 immagini:

@@ -3,6 +3,7 @@ titolo: "GENESY 300 PRO"
 categoria: "apparecchiature"
 sottocategoria: "Elettroterapia"
 marca: "globus"
+codice: "G3222"
 descrizione_breve: "Genesy 300 Pro è il dispositivo professionale della linea di elettroterapia di Globus con un’ampia gamma di programmi tutti pensati per la fisioterapia."
 prezzo: 351.64
 immagini:

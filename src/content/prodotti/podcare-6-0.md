@@ -3,6 +3,7 @@ titolo: "PODCARE 6.0"
 categoria: "apparecchiature"
 sottocategoria: "Laserterapia"
 marca: "globus"
+codice: "G5737"
 descrizione_breve: "Podcare 6.0 è un dispositivo leggero e portatile, adatto per essere portato sempre con sé se si effettuano trattamenti in più ambulatori. è dotato di un diodo a 808nm con potenza massima di 6w."
 prezzo: 4500.0
 immagini:

@@ -3,6 +3,7 @@ titolo: "MAGNUM 3000 PRO"
 categoria: "apparecchiature"
 sottocategoria: "Magnetoterapia"
 marca: "globus"
+codice: "G5335 / G6034"
 descrizione_breve: "Potente magnetoterapia professionale dotata di tanti programmi e funzioni speciali che la rendono efficace per la cura di numerose patologie osteoarticolari e nel recupero dopo interventi ortopedici."
 prezzo: 531.97
 immagini:
