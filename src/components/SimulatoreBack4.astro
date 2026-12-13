@@ -27,6 +27,24 @@ const sagoma = [
         Lo schermo della BACK4, da toccare come quello vero: scegli <strong>Academy</strong> o <strong>Expert</strong>, trascina la potenza su
         e giù, cambia modalità e frequenze, avvia la seduta e guarda cosa succede nei tessuti.
       </p>
+      <div class="sim__guida">
+        <button type="button" class="pulsante pulsante--primario" data-guida-apri aria-expanded="false">▶ Guida passo passo</button>
+        <p class="sim__invito" data-guida-invito hidden>
+          <span>Prima volta? Ti guidiamo noi, in pochi passi.</span>
+          <button type="button" data-guida-invito-chiudi aria-label="Non ora">×</button>
+        </p>
+      </div>
+      <div class="sim__scelta" data-guida-scelta hidden>
+        <p>Cosa vuoi imparare?</p>
+        <button type="button" data-guida-percorso="expert">
+          <strong>Seduta manuale</strong>
+          <span>Modalità Expert: accendi le correnti, regola potenza e tempi, posiziona il manipolo e avvia.</span>
+        </button>
+        <button type="button" data-guida-percorso="academy">
+          <strong>Programmi pronti</strong>
+          <span>Modalità Academy: scegli un programma per tessuto o disturbo e la macchina si imposta da sola.</span>
+        </button>
+      </div>
     </div>
 
     <div class="dispositivo" data-dispositivo>
@@ -478,19 +496,6 @@ const sagoma = [
       <button type="button" class="dispositivo__intero" data-schermo-intero>⤢ Schermo intero</button>
     </div>
 
-    <!-- ——— cosa succede sul paziente ——— -->
-    <div class="vista3d" data-vista3d>
-      <div class="vista3d__testa">
-        <div>
-          <span class="sopratitolo">Novità</span>
-          <h3>Prova sul paziente, in 3D</h3>
-          <p>Muovi il manipolo sulla schiena del paziente come faresti in studio: vedi il calore crescere dove passi, in base a corrente e potenza impostate sullo schermo qui sopra.</p>
-        </div>
-        <button type="button" class="pulsante pulsante--primario" data-avvia-3d>▶ Avvia la vista 3D</button>
-      </div>
-      <div class="vista3d__scena" data-scena-3d hidden></div>
-    </div>
-
     <div class="pannelli">
       <div class="pannello-sim">
         <h3>Manipoli e accessori</h3>
@@ -556,6 +561,7 @@ const sagoma = [
 </section>
 
 <script>
+  import { creaGuida, guidaGiaVista, segnaGuidaVista, type Percorso } from '../lib/back4-guida';
   import {
     CONFIGURAZIONI,
     CORRENTI,
@@ -889,45 +895,11 @@ const sagoma = [
         }
       }
       aggiornaCalore(dt);
-      annuncia(adesso);
       requestAnimationFrame(ciclo);
     }
     requestAnimationFrame(ciclo);
 
     // ——— corpo del paziente: manipoli trascinabili, calore ———
-    // ——— collegamento con la demo 3D: stato della seduta ogni 150 ms, comandi in arrivo ———
-    let ultimoAnnuncio = 0;
-    function annuncia(adesso: number) {
-      if (adesso - ultimoAnnuncio < 150) return;
-      ultimoAnnuncio = adesso;
-      document.dispatchEvent(
-        new CustomEvent('back4:stato', {
-          detail: {
-            inCorso: inCorso && !inPausa,
-            correnti: correntiErogate().map((c) => ({
-              id: c.id,
-              nome: c.nome,
-              colore: c.colore,
-              tipo: c.tipo,
-              intensita: canali[c.id].intensita,
-              frequenza: frequenzeCanale(c.id, canali[c.id])[0],
-            })),
-          },
-        }),
-      );
-    }
-    document.addEventListener('back4:comando', (e) => {
-      const { azione } = (e as CustomEvent<{ azione: string }>).detail;
-      if (azione === 'avvio-rapido') {
-        if (!CORRENTI.some((c) => canali[c.id].attivo)) {
-          canali.cet.intensita = 60;
-          accendi('cet');
-        }
-        if (!inCorso || inPausa) avviaSeduta();
-        if ($('[data-vista="expert"]').hidden) mostra('expert');
-      } else if (azione === 'pausa' && inCorso) avviaSeduta();
-    });
-
     const correntiErogate = () => {
       if (!inCorso || inPausa) return [];
       const e = inErogazione(canali, trascorsi);
@@ -1393,27 +1365,32 @@ const sagoma = [
       }
     }
 
-    // la scena 3D si carica solo quando la chiedi: il resto della pagina resta leggero
-    $('[data-avvia-3d]').addEventListener('click', async (e) => {
-      const bottone = e.currentTarget as HTMLButtonElement;
-      const scena = $('[data-scena-3d]');
-      bottone.disabled = true;
-      bottone.textContent = 'Carico la scena…';
-      try {
-        const { avvia3D } = await import('../lib/back4-3d');
-        scena.hidden = false;
-        avvia3D(scena, $<HTMLElement>('[data-schermo]'));
-        bottone.hidden = true;
-        scena.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      } catch (err) {
-        console.error(err);
-        bottone.disabled = false;
-        bottone.textContent = 'La vista 3D non è disponibile su questo dispositivo';
-      }
-    });
-
     mostra('home');
     aggiornaTutto();
+
+    // ——— guida passo passo ———
+    const guida = creaGuida(radice);
+    const apriGuida = $<HTMLButtonElement>('[data-guida-apri]');
+    const scelta = $('[data-guida-scelta]');
+    const invito = $('[data-guida-invito]');
+    const chiudiInvito = () => {
+      invito.hidden = true;
+      segnaGuidaVista();
+    };
+    invito.hidden = guidaGiaVista();
+    apriGuida.addEventListener('click', () => {
+      scelta.hidden = !scelta.hidden;
+      apriGuida.setAttribute('aria-expanded', String(!scelta.hidden));
+      invito.hidden = true;
+    });
+    $('[data-guida-invito-chiudi]').addEventListener('click', chiudiInvito);
+    for (const b of $$<HTMLButtonElement>('[data-guida-percorso]'))
+      b.addEventListener('click', () => {
+        scelta.hidden = true;
+        apriGuida.setAttribute('aria-expanded', 'false');
+        invito.hidden = true;
+        guida.avvia(b.dataset.guidaPercorso as Percorso);
+      });
   }
 </script>
 
@@ -1430,6 +1407,287 @@ const sagoma = [
 
   .sim__testa h2 {
     margin: 6px 0 12px;
+  }
+
+  /* ——— guida passo passo ——— */
+  .sim__guida {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    margin-top: 18px;
+  }
+
+  .sim__invito {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding: 10px 10px 10px 16px;
+    border-radius: 999px;
+    background: var(--accento-chiaro);
+    color: var(--grigio-900);
+    font-size: 0.9rem;
+    font-weight: 600;
+    animation: invito 1.6s ease-in-out 3;
+  }
+
+  .sim__invito button {
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.08);
+    color: inherit;
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  @keyframes invito {
+    50% {
+      transform: translateX(-4px);
+    }
+  }
+
+  .sim__scelta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    max-width: 640px;
+    margin-top: 16px;
+  }
+
+  .sim__scelta p {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-weight: 700;
+    color: var(--blu-900);
+  }
+
+  .sim__scelta button {
+    display: grid;
+    gap: 4px;
+    padding: 14px 16px;
+    border: 1px solid var(--blu-100);
+    border-radius: var(--raggio-sm);
+    background: var(--bianco);
+    color: var(--grigio-700);
+    font: inherit;
+    font-size: 0.88rem;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: var(--ombra);
+    transition:
+      border-color 0.2s,
+      transform 0.2s;
+  }
+
+  .sim__scelta button:hover,
+  .sim__scelta button:focus-visible {
+    border-color: var(--blu-600);
+    transform: translateY(-2px);
+  }
+
+  .sim__scelta strong {
+    color: var(--blu-900);
+    font-size: 1rem;
+  }
+
+  @media (max-width: 560px) {
+    .sim__scelta {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  :global(.guida-velo) {
+    position: fixed;
+    inset: 0;
+    z-index: 9000;
+    background: rgb(11 24 48 / 0.45);
+    pointer-events: none;
+  }
+
+  :global(.guida-luce) {
+    position: fixed;
+    left: var(--x);
+    top: var(--y);
+    z-index: 9000;
+    width: var(--l);
+    height: var(--a);
+    border: 3px solid var(--accento);
+    border-radius: 14px;
+    box-shadow: 0 0 0 200vmax rgb(11 24 48 / 0.45);
+    pointer-events: none;
+    animation: guida-pulsa 1.8s ease-in-out infinite;
+  }
+
+  :global(.guida-velo[hidden]),
+  :global(.guida-luce[hidden]) {
+    display: none;
+  }
+
+  @keyframes guida-pulsa {
+    50% {
+      border-color: rgb(255 255 255 / 0.9);
+    }
+  }
+
+  :global(.guida-vignetta) {
+    position: fixed;
+    left: var(--x, 12px);
+    top: var(--y, 12px);
+    z-index: 9001;
+    width: var(--guida-l, 340px);
+    padding: 16px 18px 14px;
+    border-radius: 18px;
+    background: var(--bianco);
+    color: var(--grigio-700);
+    box-shadow: 0 18px 50px rgb(11 24 48 / 0.35);
+    font-size: 0.92rem;
+    line-height: 1.45;
+  }
+
+  :global(.guida-vignetta p) {
+    margin: 0;
+  }
+
+  :global(.guida-conta) {
+    margin-bottom: 4px !important;
+    padding-right: 28px;
+    color: var(--blu-600);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  :global(.guida-titolo) {
+    margin-bottom: 6px !important;
+    color: var(--blu-900);
+    font-size: 1.05rem;
+    font-weight: 800;
+  }
+
+  :global(.guida-tocca) {
+    margin-top: 10px !important;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: var(--blu-50);
+    color: var(--blu-800);
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+
+  :global(.guida-tocca[hidden]) {
+    display: none;
+  }
+
+  :global(.guida-vignetta--fatto .guida-tocca) {
+    background: #e7f8ee;
+    color: #157a3c;
+  }
+
+  :global(.guida-tasti) {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  :global(.guida-tasti button) {
+    padding: 8px 16px;
+    border: 1px solid var(--blu-100);
+    border-radius: 999px;
+    background: var(--bianco);
+    color: var(--blu-900);
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  :global(.guida-tasti button[hidden]) {
+    display: none;
+  }
+
+  :global(.guida-tasti .guida-avanti) {
+    border-color: var(--blu-800);
+    background: var(--blu-800);
+    color: var(--bianco);
+  }
+
+  :global(.guida-tasti .guida-avanti--tenue) {
+    border-color: var(--blu-100);
+    background: var(--bianco);
+    color: var(--grigio-500);
+    font-weight: 600;
+  }
+
+  :global(.guida-vignetta--finale .guida-avanti) {
+    border-color: var(--accento);
+    background: var(--accento);
+    color: var(--grigio-900);
+  }
+
+  :global(.guida-chiudi) {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--grigio-100);
+    color: var(--grigio-700);
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  /* la punta della vignetta verso l'elemento indicato */
+  :global(.guida-freccia) {
+    position: absolute;
+    left: calc(var(--freccia, 50%) - 9px);
+    width: 18px;
+    height: 18px;
+    background: var(--bianco);
+    transform: rotate(45deg);
+  }
+
+  :global(.guida-vignetta[data-lato='sotto'] .guida-freccia) {
+    top: -8px;
+  }
+
+  :global(.guida-vignetta[data-lato='sopra'] .guida-freccia) {
+    bottom: -8px;
+  }
+
+  :global(.guida-vignetta[data-lato='destra'] .guida-freccia),
+  :global(.guida-vignetta[data-lato='sinistra'] .guida-freccia) {
+    top: calc(var(--freccia, 50%) - 9px);
+    left: auto;
+  }
+
+  :global(.guida-vignetta[data-lato='destra'] .guida-freccia) {
+    left: -8px;
+  }
+
+  :global(.guida-vignetta[data-lato='sinistra'] .guida-freccia) {
+    right: -8px;
+  }
+
+  :global(.guida-vignetta[data-lato='dentro'] .guida-freccia),
+  :global(.guida-vignetta--centro .guida-freccia) {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sim__invito,
+    :global(.guida-luce) {
+      animation: none;
+    }
   }
 
   .sim__avviso {
@@ -3112,239 +3370,6 @@ const sagoma = [
     margin-top: 0.8cqw;
     font-size: 1.4cqw;
     font-weight: 700;
-  }
-
-  /* ——— demo 3D ——— */
-  .vista3d {
-    margin-top: 24px;
-    padding: clamp(18px, 3vw, 28px);
-    border-radius: var(--raggio);
-    background: linear-gradient(135deg, var(--blu-900), #1b2c4a);
-    color: rgb(255 255 255 / 0.8);
-  }
-
-  .vista3d__testa {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px 32px;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .vista3d__testa h3 {
-    margin: 4px 0 6px;
-    font-size: 1.4rem;
-    color: var(--bianco);
-  }
-
-  .vista3d__testa p {
-    max-width: 62ch;
-    margin: 0;
-  }
-
-  .vista3d__testa .sopratitolo {
-    color: var(--accento);
-  }
-
-  .vista3d__scena {
-    position: relative;
-    margin-top: 20px;
-    aspect-ratio: 16 / 9;
-    border-radius: 16px;
-    overflow: hidden;
-    background: #0b1220;
-    overflow: clip;
-    touch-action: none;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-
-  @media (max-width: 720px) {
-    .vista3d__scena {
-      aspect-ratio: 3 / 4;
-    }
-  }
-
-  /* schermo vero del simulatore montato sulla macchina 3D: occupa tutto il suo telaio */
-  .vista3d__scena :global(.scena3d__html) {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    /* "clip" e non "hidden": il browser non deve far scorrere il livello quando un pulsante prende il focus */
-    overflow: clip !important;
-  }
-
-  .vista3d__scena :global(.scena3d__html > div) {
-    overflow: clip !important;
-  }
-
-  .vista3d__scena :global(.schermo-3d) {
-    pointer-events: auto;
-  }
-
-  :global(.schermo-3d) [data-schermo] {
-    position: relative;
-    left: auto;
-    top: auto;
-    width: 100%;
-    height: 100%;
-    aspect-ratio: auto;
-    border-radius: 10px;
-  }
-
-  /* nella foto del dispositivo, al posto dello schermo spostato in 3D */
-  :global(.schermo-segnaposto) {
-    position: absolute;
-    left: 20.27%;
-    top: 31.1%;
-    width: 59.73%;
-    height: 55.2%;
-    display: grid;
-    place-items: center;
-    padding: 16px;
-    border-radius: 6px;
-    background: #10131a;
-    color: #cbd5e1;
-    font-weight: 600;
-    text-align: center;
-  }
-
-  @media (max-width: 720px) {
-    :global(.schermo-segnaposto) {
-      position: static;
-      width: 100%;
-      min-height: 160px;
-    }
-  }
-
-  .vista3d__scena:fullscreen,
-  .vista3d__scena:global(.scena3d--grande) {
-    aspect-ratio: auto;
-    border-radius: 0;
-  }
-
-  .vista3d__scena:global(.scena3d--grande) {
-    position: fixed;
-    inset: 0;
-    z-index: 200;
-    margin: 0;
-  }
-
-  .vista3d__scena:global(.scena3d--macchina) :global(.hud3d__aiuto),
-  .vista3d__scena:global(.scena3d--macchina) :global(.hud3d__avviso) {
-    display: none;
-  }
-
-  .vista3d__scena :global(canvas) {
-    display: block;
-    width: 100%;
-    height: 100%;
-    cursor: grab;
-  }
-
-  .vista3d__scena :global(.hud3d) {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    font-size: 0.9rem;
-  }
-
-  .vista3d__scena :global(.hud3d__stato) {
-    position: absolute;
-    top: 12px;
-    left: 12px;
-    padding: 6px 12px;
-    border-radius: 999px;
-    background: rgb(15 33 56 / 0.82);
-    color: #fff;
-    font-weight: 600;
-  }
-
-  .vista3d__scena :global(.hud3d__comandi) {
-    position: absolute;
-    right: 12px;
-    bottom: 12px;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 8px;
-    pointer-events: auto;
-  }
-
-  .vista3d__scena :global(.hud3d__comandi button) {
-    padding: 8px 14px;
-    border: 0;
-    border-radius: 999px;
-    background: rgb(15 33 56 / 0.85);
-    color: #fff;
-    font: inherit;
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .vista3d__scena :global(.hud3d__comandi button:first-child) {
-    background: var(--accento);
-    color: var(--blu-900);
-  }
-
-  .vista3d__scena :global(.hud3d__avviso) {
-    position: absolute;
-    top: 56px;
-    left: 50%;
-    max-width: 90%;
-    padding: 8px 14px;
-    border-radius: 12px;
-    background: #b42318;
-    color: #fff;
-    font-weight: 700;
-    text-align: center;
-    transform: translateX(-50%);
-  }
-
-  .vista3d__scena :global(.hud3d__aiuto) {
-    position: absolute;
-    left: 50%;
-    bottom: 64px;
-    padding: 6px 12px;
-    border-radius: 999px;
-    background: rgb(255 255 255 / 0.9);
-    color: var(--blu-900);
-    font-weight: 600;
-    transform: translateX(-50%);
-    animation: aiuto 1.6s ease-in-out infinite alternate;
-  }
-
-  @keyframes aiuto {
-    to {
-      transform: translate(-50%, -6px);
-    }
-  }
-
-  @media (max-width: 720px) {
-    .vista3d__scena :global(.hud3d__comandi) {
-      left: 12px;
-      justify-content: stretch;
-    }
-
-    .vista3d__scena :global(.hud3d) {
-      font-size: 0.78rem;
-    }
-
-    .vista3d__scena :global(.hud3d__stato) {
-      right: 12px;
-      text-align: center;
-    }
-
-    .vista3d__scena :global(.hud3d__comandi button) {
-      flex: 1;
-      padding: 9px 6px;
-      font-size: 0.78rem;
-    }
-
-    .vista3d__scena :global(.hud3d__aiuto) {
-      bottom: 60px;
-      white-space: nowrap;
-    }
   }
 
   /* ——— pannelli sotto il dispositivo ——— */

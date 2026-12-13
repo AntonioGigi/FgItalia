@@ -3,6 +3,7 @@ titolo: "PHYSIOLASER 500"
 categoria: "apparecchiature"
 sottocategoria: "Laserterapia"
 marca: "globus"
+codice: "G3786"
 descrizione_breve: "Prodotto indicato per accelerare il recupero dei tessuti infiammati, rigenerare le cellule e migliorare la microcircolazione. Physiolaser 500 favorisce i naturali processi di guarigione."
 prezzo: 1631.15
 immagini:

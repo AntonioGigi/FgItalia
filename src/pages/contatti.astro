@@ -5,6 +5,9 @@ import Icona from '../components/Icona.astro';
 import { categorieOrdinate } from '../lib/catalogo';
 import { sito, indirizzoCompleto, linkMappa, soloCifre, linkWhatsApp, urlInstagram, urlFacebook } from '../lib/sito';
 
+// Google Maps incorporata: si carica solo quando il visitatore la chiede (manda dati a Google, vedi pagina privacy)
+const mappaIncorporata = `https://maps.google.com/maps?q=${encodeURIComponent(`${sito.ragione_sociale}, ${indirizzoCompleto}`)}&z=16&output=embed`;
+
 const categorie = await categorieOrdinate();
 const whatsapp = linkWhatsApp('Buongiorno, vi contatto dal sito web.');
 const instagram = urlInstagram();
@@ -65,6 +68,14 @@ const facebook = urlFacebook();
         }
       </ul>
 
+      <div class="mappa" data-mappa={mappaIncorporata}>
+        <button type="button" class="mappa__attiva" data-attiva-mappa>
+          <span class="mappa__spillo"><Icona nome="posizione" /></span>
+          <strong>Mostra la mappa</strong>
+          <small>La mappa è fornita da Google Maps</small>
+        </button>
+      </div>
+
       <div class="recapiti__azioni">
         {
           whatsapp && (
@@ -73,9 +84,6 @@ const facebook = urlFacebook();
             </a>
           )
         }
-        <a class="pulsante pulsante--contorno" href={linkMappa()} target="_blank" rel="noopener">
-          <Icona nome="posizione" /> Indicazioni stradali
-        </a>
       </div>
 
       {
@@ -160,6 +168,29 @@ const facebook = urlFacebook();
   const prodotto = new URLSearchParams(location.search).get('prodotto');
   const campo = document.querySelector<HTMLInputElement>('[data-prodotto-richiesto]');
   if (prodotto && campo) campo.value = prodotto;
+
+  // la mappa di Google si carica al primo clic; poi il sito se lo ricorda e la mostra subito
+  const mappa = document.querySelector<HTMLElement>('[data-mappa]');
+  const caricaMappa = () => {
+    if (!mappa || mappa.querySelector('iframe')) return;
+    const iframe = document.createElement('iframe');
+    iframe.src = mappa.dataset.mappa!;
+    iframe.title = 'Mappa: dove si trova FGItalia';
+    iframe.loading = 'lazy';
+    iframe.referrerPolicy = 'no-referrer-when-downgrade';
+    iframe.allowFullscreen = true;
+    mappa.replaceChildren(iframe);
+    mappa.classList.add('mappa--caricata');
+  };
+  try {
+    if (localStorage.getItem('mappa-google') === 'si') caricaMappa();
+  } catch {}
+  document.querySelector('[data-attiva-mappa]')?.addEventListener('click', () => {
+    try {
+      localStorage.setItem('mappa-google', 'si');
+    } catch {}
+    caricaMappa();
+  });
 </script>
 
 <style>
@@ -213,6 +244,73 @@ const facebook = urlFacebook();
     font-weight: 600;
     color: var(--blu-900);
     text-decoration: none;
+  }
+
+  .mappa {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    margin-bottom: 24px;
+    overflow: hidden;
+    border: 1px solid var(--blu-100);
+    border-radius: var(--raggio);
+    background:
+      radial-gradient(circle at 50% 46%, rgb(255 255 255 / 0.9) 0 18%, transparent 46%),
+      linear-gradient(28deg, transparent 47%, #f4d58d 47% 50%, transparent 50%),
+      linear-gradient(-62deg, transparent 58%, #ffffff 58% 61%, transparent 61%),
+      linear-gradient(115deg, transparent 30%, #ffffff 30% 32%, transparent 32%),
+      repeating-linear-gradient(0deg, transparent 0 46px, rgb(255 255 255 / 0.7) 46px 48px),
+      repeating-linear-gradient(90deg, transparent 0 62px, rgb(255 255 255 / 0.7) 62px 64px),
+      linear-gradient(160deg, #e3ecf3, #d4e4d4);
+  }
+
+  .mappa :global(iframe) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  .mappa__attiva {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--blu-900);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .mappa__spillo {
+    display: inline-flex;
+    width: 56px;
+    height: 56px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--blu-800);
+    color: var(--bianco);
+    box-shadow: 0 8px 20px rgb(11 58 104 / 0.3);
+    transition: transform 0.2s;
+  }
+
+  .mappa__attiva:hover .mappa__spillo,
+  .mappa__attiva:focus-visible .mappa__spillo {
+    transform: translateY(-3px);
+  }
+
+  .mappa__attiva strong {
+    font-size: 1rem;
+    color: var(--blu-900);
+  }
+
+  .mappa__attiva small {
+    color: var(--grigio-500);
+    font-size: 0.8rem;
   }
 
   .recapiti__azioni {

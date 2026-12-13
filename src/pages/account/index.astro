@@ -77,7 +77,7 @@ import { sito } from '../../lib/sito';
           </label>
           <label class="spunta">
             <input type="checkbox" name="professionista" required />
-            <span>Dichiaro di essere un operatore del settore sanitario (D.Lgs. 24 febbraio 1997, n. 46).</span>
+            <span>Dichiaro di essere un operatore del settore: professionista sanitario o della riabilitazione, struttura o rivenditore di dispositivi medici (D.Lgs. 24 febbraio 1997, n. 46).</span>
           </label>
           <label class="spunta">
             <input type="checkbox" name="privacy" required />
@@ -111,7 +111,7 @@ import { sito } from '../../lib/sito';
           <label><span>Password <small>(almeno 8 caratteri)</small></span><input name="password" type="password" required minlength="8" autocomplete="new-password" /></label>
           <label class="spunta">
             <input type="checkbox" name="professionista" required />
-            <span>Dichiaro di essere un operatore del settore sanitario (D.Lgs. 24 febbraio 1997, n. 46).</span>
+            <span>Dichiaro di essere un operatore del settore: professionista sanitario o della riabilitazione, struttura o rivenditore di dispositivi medici (D.Lgs. 24 febbraio 1997, n. 46).</span>
           </label>
           <label class="spunta">
             <input type="checkbox" name="privacy" required />
@@ -355,6 +355,7 @@ import { sito } from '../../lib/sito';
   import { aggiungi, caricaCatalogo } from '../../lib/carrello';
   import { acquistabile, euro, prezzoIvatoCent, type Catalogo } from '../../lib/negozio';
   import { PROFESSIONI, api, escape, linkDocumento, segnaAccesso, segnaUscita } from '../../lib/account';
+  import { paginaProdotto } from '../../lib/varianti';
 
   // ——— tipi delle risposte di /api/account ———
   interface Riga {
@@ -588,7 +589,7 @@ import { sito } from '../../lib/sito';
           <ul class="ordine__righe">${o.righe
             .map(
               (r) =>
-                `<li><span>${r.quantita} × ${r.id ? `<a href="/prodotti/${escape(r.id)}/">${escape(r.titolo)}</a>` : escape(r.titolo)}</span><span>${euro(r.totaleCent)}</span></li>`,
+                `<li><span>${r.quantita} × ${r.id ? `<a href="${escape(paginaProdotto(r.id))}">${escape(r.titolo)}</a>` : escape(r.titolo)}</span><span>${euro(r.totaleCent)}</span></li>`,
             )
             .join('')}
             <li class="ordine__totale"><span>Totale IVA inclusa${o.totali.spedizioneCent ? ` (spedizione ${euro(o.totali.spedizioneCent)})` : ''}</span><span>${euro(o.totali.totaleCent)}</span></li>
@@ -651,9 +652,9 @@ import { sito } from '../../lib/sito';
         const immagine = schede[v.id]?.immagine;
         return `<li class="riordino__voce${v.daRiordinare ? ' riordino__voce--evidenza' : ''}" data-voce="${escape(v.id)}">
           <label class="riordino__scelta"><input type="checkbox" ${ok ? 'checked' : 'disabled'} data-scelto aria-label="Seleziona ${escape(v.titolo)}"></label>
-          <a class="riordino__foto" href="/prodotti/${escape(v.id)}/">${immagine ? `<img src="${escape(immagine)}" alt="" loading="lazy">` : ''}</a>
+          <a class="riordino__foto" href="${escape(paginaProdotto(v.id))}">${immagine ? `<img src="${escape(immagine)}" alt="" loading="lazy">` : ''}</a>
           <div class="riordino__info">
-            <a href="/prodotti/${escape(v.id)}/"><strong>${escape(v.titolo)}</strong></a>
+            <a href="${escape(paginaProdotto(v.id))}"><strong>${escape(v.titolo)}</strong></a>
             <span>Ultimo acquisto ${data(v.ultima)} · ${v.ultimaQuantita} pz${v.volte > 1 ? ` · acquistato ${v.volte} volte` : ''}${v.intervallo ? ` · di solito ogni ${Math.max(1, Math.round(v.intervallo))} giorni` : ''}</span>
             ${v.daRiordinare ? '<span class="etichetta etichetta--gialla">Probabilmente sta per finire</span>' : ''}
           </div>
@@ -737,7 +738,7 @@ import { sito } from '../../lib/sito';
     $('[data-documenti]').innerHTML = conDocumenti.length
       ? `<ul class="documenti">${conDocumenti
           .map(
-            (id) => `<li><strong><a href="/prodotti/${escape(id)}/">${escape(schede[id].titolo)}</a></strong>
+            (id) => `<li><strong><a href="${escape(paginaProdotto(id))}">${escape(schede[id].titolo)}</a></strong>
               <ul>${schede[id].documenti
                 .map(
                   (doc) =>

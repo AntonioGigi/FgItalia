@@ -191,6 +191,8 @@ describe('webhook Stripe → ordine → stato per il cliente → pannello', () =
     const conLink = await statoOrdine(new Request(`https://x/api/ordine?n=${numero}&t=tok-segreto`));
     expect((await conLink.json()).statoTesto).toBe('Ricevuto');
     expect((await statoOrdine(new Request(`https://x/api/ordine?n=${numero.toLowerCase()}&e=mario@example.com`))).status).toBe(200);
+    const copiato = encodeURIComponent(` ${numero.toLowerCase().replace(/-/g, ' – ')} `);
+    expect((await statoOrdine(new Request(`https://x/api/ordine?n=${copiato}&e=mario@example.com`))).status).toBe(200);
     expect((await statoOrdine(new Request(`https://x/api/ordine?n=${numero}&t=sbagliato`))).status).toBe(404);
     expect((await statoOrdine(new Request(`https://x/api/ordine?n=${numero}&e=altro@example.com`))).status).toBe(404);
     const vista = await (await statoOrdine(new Request(`https://x/api/ordine?n=${numero}&t=tok-segreto`))).json();

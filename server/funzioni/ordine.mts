@@ -15,7 +15,11 @@ export default async (req: Request, context?: Context) => {
   const chiave = `ordine-ip:${ipRichiesta(req, context)}`;
   if (await bloccato(chiave, 20)) return errore('Troppe ricerche ravvicinate: riprova tra qualche minuto.', 429);
   const parametri = new URL(req.url).searchParams;
-  const numero = (parametri.get('n') ?? '').trim().toUpperCase();
+  // tollera spazi e trattini "tipografici" (–, —) che si ottengono copiando il numero da email o PDF
+  const numero = (parametri.get('n') ?? '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s*[-\u2010-\u2015\u2212]\s*|\s+/g, '-');
   const token = parametri.get('t') ?? '';
   const email = (parametri.get('e') ?? '').trim().toLowerCase();
 

@@ -160,6 +160,7 @@ const attiva = (href: string) => (href === '/' ? percorso === '/' : percorso.sta
     font-size: 0.97rem;
     color: var(--grigio-700);
     text-decoration: none;
+    white-space: nowrap;
     transition: background-color 0.15s ease, color 0.15s ease;
   }
 
@@ -263,7 +264,7 @@ const attiva = (href: string) => (href === '/' ? percorso === '/' : percorso.sta
     display: block;
   }
 
-  @media (max-width: 1080px) {
+  @media (max-width: 1200px) {
     .testata__telefono span {
       display: none;
     }

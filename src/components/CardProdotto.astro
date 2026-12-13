@@ -14,6 +14,8 @@ const { titolo, immagini, descrizione_breve, sottocategoria } = prodotto.data;
 const sconto = await scontoPer(prodotto);
 const prezzoTesto = prezzo(sconto?.prezzo ?? prodotto.data.prezzo);
 const { disponibilita } = prodotto.data;
+/** con varianti a prezzi diversi la scheda mostra il prezzo più basso, "da …" */
+const da = new Set(prodotto.data.varianti.map((v) => v.prezzo).filter(Boolean)).size > 1;
 const categoria = await getEntry(prodotto.data.categoria);
 const marca = prodotto.data.marca ? await getEntry(prodotto.data.marca) : undefined;
 ---
@@ -58,7 +60,7 @@ const marca = prodotto.data.marca ? await getEntry(prodotto.data.marca) : undefi
         prezzoTesto ? (
           <span class:list={['card-prodotto__prezzo', { 'card-prodotto__prezzo--offerta': sconto }]}>
             {sconto && <s>{prezzo(sconto.listino)}</s>}
-            {prezzoTesto} <small>+ IVA</small>
+            {da && <small>da</small>} {prezzoTesto} <small>+ IVA</small>
           </span>
         ) : (
           <span class="card-prodotto__prezzo card-prodotto__prezzo--richiesta">Prezzo su richiesta</span>

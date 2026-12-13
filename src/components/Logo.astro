@@ -11,7 +11,7 @@ const { chiaro = false } = Astro.props;
 <a href="/" class:list={['logo', { 'logo--chiaro': chiaro, 'logo--immagine': sito.logo }]} aria-label={`${sito.nome_breve} – torna alla home`}>
   {
     sito.logo ? (
-      <img src={sito.logo} alt={sito.nome_breve} width="600" height="398" />
+      <img src={sito.logo} alt={sito.nome_breve} width="900" height="590" />
     ) : (
       <>
         <span class="logo__segno" aria-hidden="true">
@@ -37,6 +37,7 @@ const { chiaro = false } = Astro.props;
 
 <style>
   .logo {
+    flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     gap: 10px;

@@ -7,7 +7,8 @@ import CardProdotto from '../../components/CardProdotto.astro';
 import SimulatoreBack4 from '../../components/SimulatoreBack4.astro';
 import { prodottiPubblicati, type Prodotto } from '../../lib/catalogo';
 import { sito, soloCifre, linkWhatsApp, prezzo, statiDisponibilita, formatoData } from '../../lib/sito';
-import { scontoPer } from '../../lib/promozioni';
+import { scontoPer, scontoSu } from '../../lib/promozioni';
+import { idVariante } from '../../lib/varianti';
 import { consigliatiPer } from '../../lib/consigliati';
 
 export async function getStaticPaths() {
@@ -22,8 +23,18 @@ interface Props {
 
 const { prodotto, tutti } = Astro.props;
 const { titolo, codice, descrizione_breve, immagini, specifiche, scheda_pdf, documenti, sottocategoria } = prodotto.data;
-const sconto = await scontoPer(prodotto);
-const prezzoTesto = prezzo(sconto?.prezzo ?? prodotto.data.prezzo);
+const scontoBase = await scontoPer(prodotto);
+/** versioni acquistabili (es. Acero / Rovere): la prima è quella proposta all'apertura */
+const varianti = prodotto.data.varianti
+  .filter((v) => v.prezzo)
+  .map((v) => {
+    const s = scontoSu(scontoBase, v.prezzo);
+    return { id: idVariante(prodotto.id, v.nome), nome: v.nome, codice: v.codice ?? codice, listino: v.prezzo!, finale: s?.prezzo ?? v.prezzo!, sconto: s };
+  });
+const scelta = varianti[0];
+const sconto = scelta ? scelta.sconto : scontoBase;
+const prezzoTesto = prezzo(scelta ? scelta.finale : (sconto?.prezzo ?? prodotto.data.prezzo));
+const idAcquisto = scelta?.id ?? prodotto.id;
 const { disponibilita } = prodotto.data;
 const esaurito = disponibilita === 'esaurito';
 const acquistabileOnline = sito.negozio_attivo && !!prodotto.data.prezzo && !esaurito;
@@ -112,7 +123,7 @@ const datiStrutturati = {
             {marca && <span class="etichetta etichetta--accento">{marca.data.nome}</span>}
           </div>
           <h1>{titolo}</h1>
-          {codice && <p class="scheda__codice">Codice: {codice}</p>}
+          {(scelta?.codice ?? codice) && <p class="scheda__codice">Codice: <span data-codice-mostrato>{scelta?.codice ?? codice}</span></p>}
           <p class="scheda__breve">{descrizione_breve}</p>
 
           <p class:list={['scheda__stato', `scheda__stato--${disponibilita}`]}>
@@ -131,12 +142,36 @@ const datiStrutturati = {
               </p>
             )
           }
+          {
+            varianti.length > 1 && (
+              <fieldset class="varianti" data-varianti>
+                <legend>{prodotto.data.nome_varianti}</legend>
+                <div class="varianti__scelte">
+                  {varianti.map((v, i) => (
+                    <label class="variante">
+                      <input
+                        type="radio"
+                        name="variante"
+                        value={v.id}
+                        checked={i === 0}
+                        data-prezzo={prezzo(v.finale)}
+                        data-listino={v.sconto ? prezzo(v.listino) : ''}
+                        data-codice={v.codice ?? ''}
+                      />
+                      <span class="variante__nome">{v.nome}</span>
+                      <span class="variante__prezzo">{prezzo(v.finale)} + IVA</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )
+          }
           <div class="scheda__prezzo">
             {
               prezzoTesto ? (
                 <>
-                  {sconto && <s>{prezzo(sconto.listino)}</s>}
-                  <strong class:list={{ 'scheda__prezzo--offerta': sconto }}>{prezzoTesto}</strong>
+                  {sconto && <s data-listino-mostrato>{prezzo(sconto.listino)}</s>}
+                  <strong class:list={{ 'scheda__prezzo--offerta': sconto }} data-prezzo-mostrato>{prezzoTesto}</strong>
                   <span>+ IVA</span>
                 </>
               ) : (
@@ -147,7 +182,7 @@ const datiStrutturati = {
 
           {
             acquistabileOnline && (
-              <form class="acquisto" data-acquisto={prodotto.id}>
+              <form class="acquisto" data-acquisto={idAcquisto}>
                 <div class="quantita" role="group" aria-label="Quantità">
                   <button type="button" data-meno aria-label="Diminuisci la quantità">
                     <Icona nome="meno" dimensione={18} />
@@ -319,11 +354,11 @@ const datiStrutturati = {
   <div class="barra-mobile" data-barra-mobile hidden>
     <div class="barra-mobile__info">
       <strong>{titolo}</strong>
-      <span>{prezzoTesto ? `${prezzoTesto} + IVA` : 'Prezzo su richiesta'}</span>
+      <span data-prezzo-barra>{prezzoTesto ? `${prezzoTesto} + IVA` : 'Prezzo su richiesta'}</span>
     </div>
     {
       acquistabileOnline ? (
-        <button class="pulsante pulsante--primario" type="button" data-aggiungi-rapido={prodotto.id}>
+        <button class="pulsante pulsante--primario" type="button" data-aggiungi-rapido={idAcquisto}>
           <Icona nome="carrello" dimensione={18} /> Aggiungi
         </button>
       ) : apparecchiatura ? (
@@ -406,6 +441,20 @@ const datiStrutturati = {
       if (avviso) avviso.hidden = false;
     });
   });
+
+  // ——— scelta della versione (es. Acero / Rovere): aggiorna prezzo, codice e cosa finisce nel carrello ———
+  document.querySelectorAll<HTMLInputElement>('[data-varianti] input[name="variante"]').forEach((scelta) =>
+    scelta.addEventListener('change', () => {
+      if (!scelta.checked) return;
+      const { prezzo = '', listino = '', codice = '' } = scelta.dataset;
+      document.querySelectorAll<HTMLElement>('[data-prezzo-mostrato]').forEach((e) => (e.textContent = prezzo));
+      document.querySelectorAll<HTMLElement>('[data-listino-mostrato]').forEach((e) => (e.textContent = listino));
+      document.querySelectorAll<HTMLElement>('[data-prezzo-barra]').forEach((e) => (e.textContent = `${prezzo} + IVA`));
+      if (codice) document.querySelectorAll<HTMLElement>('[data-codice-mostrato]').forEach((e) => (e.textContent = codice));
+      document.querySelectorAll<HTMLFormElement>('[data-acquisto]').forEach((m) => (m.dataset.acquisto = scelta.value));
+      document.querySelectorAll<HTMLElement>('[data-aggiungi-rapido]').forEach((b) => (b.dataset.aggiungiRapido = scelta.value));
+    }),
+  );
 
   // ——— prenota una dimostrazione ———
   const demo = document.querySelector<HTMLDialogElement>('[data-demo]');
@@ -687,6 +736,53 @@ const datiStrutturati = {
     color: var(--accento-testo);
   }
 
+  .varianti {
+    border: 0;
+    margin: 0 0 1rem;
+    padding: 0;
+  }
+  .varianti legend {
+    font-weight: 700;
+    font-size: 0.95rem;
+    margin-bottom: 0.5rem;
+  }
+  .varianti__scelte {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .variante {
+    position: relative;
+    display: grid;
+    gap: 0.1rem;
+    min-width: 9.5rem;
+    padding: 0.65rem 0.9rem;
+    border: 2px solid var(--grigio-300);
+    border-radius: 12px;
+    background: #fff;
+    cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .variante input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .variante:has(input:checked) {
+    border-color: var(--blu-700);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--blu-700) 15%, transparent);
+  }
+  .variante:has(input:focus-visible) {
+    outline: 3px solid var(--accento);
+    outline-offset: 2px;
+  }
+  .variante__nome {
+    font-weight: 700;
+  }
+  .variante__prezzo {
+    font-size: 0.88rem;
+    color: var(--grigio-500);
+  }
   .acquisto {
     display: flex;
     flex-wrap: wrap;

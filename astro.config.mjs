@@ -17,7 +17,7 @@ export default defineConfig({
         "form-action 'self'",
         "base-uri 'self'",
         "object-src 'none'",
-        "frame-src 'self' blob:",
+        "frame-src 'self' blob: https://maps.google.com https://www.google.com",
         'upgrade-insecure-requests',
       ],
     },

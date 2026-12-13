@@ -11,7 +11,7 @@ const categorie = defineCollection({
   schema: z.object({
     titolo: z.string(),
     descrizione: z.string(),
-    icona: z.enum(['fisioterapia', 'consumabili', 'strumenti', 'palestra', 'monitor', 'diagnostica', 'riabilitazione', 'medicale']),
+    icona: z.enum(['fisioterapia', 'consumabili', 'strumenti', 'palestra', 'monitor', 'diagnostica', 'riabilitazione', 'medicale', 'pilates']),
     ordine: z.number().default(99),
   }),
 });
@@ -40,6 +40,19 @@ const prodotti = defineCollection({
       (v) => v || undefined,
       z.enum(['disponibile', 'su_ordinazione', 'esaurito']).default('disponibile'),
     ),
+    /** versioni con prezzo proprio (es. finitura Acero / Rovere): il cliente sceglie quale comprare */
+    varianti: z.preprocess(
+      (v) => v ?? [],
+      z.array(
+        z.object({
+          nome: z.string().min(1),
+          prezzo: z.preprocess((v) => (v === '' || v === null || v === 0 ? undefined : v), z.coerce.number().positive().optional()),
+          codice: vuotoComeAssente(z.string()),
+        }),
+      ),
+    ),
+    /** come chiamare la scelta fra le varianti nella scheda, es. "Finitura" */
+    nome_varianti: z.preprocess((v) => v || undefined, z.string().default('Versione')),
     immagini: z.preprocess((v) => v ?? [], z.array(z.string())),
     specifiche: z.preprocess((v) => v ?? [], z.array(z.object({ nome: z.string(), valore: z.coerce.string() }))),
     scheda_pdf: vuotoComeAssente(z.string()),
@@ -64,6 +77,10 @@ const prodotti = defineCollection({
     simulatore: z.preprocess((v) => v || undefined, z.enum(['back4']).optional()),
     in_evidenza: z.boolean().default(false),
     pubblicato: z.boolean().default(true),
+  }).transform((d) => {
+    // con le varianti il prezzo "da" mostrato nelle schede è il più basso fra le varianti
+    const prezzi = d.varianti.map((v) => v.prezzo).filter((p): p is number => !!p);
+    return prezzi.length ? { ...d, prezzo: Math.min(...prezzi) } : d;
   }),
 });
 
