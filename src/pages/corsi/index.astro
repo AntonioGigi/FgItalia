@@ -19,6 +19,12 @@ const conTesto = await Promise.all(prossimi.map(async (corso) => ({ corso, Conte
     briciole={[{ href: '/corsi/', testo: 'Corsi' }]}
   />
 
+  <section class="contenitore foto-corsi" aria-label="I nostri corsi">
+    <img src="/uploads/foto/corso-aula.webp" alt="Un docente spiega la tecarterapia ai partecipanti di un corso FGItalia" width="1200" height="800" decoding="async" />
+    <img src="/uploads/foto/corso-pratica.webp" alt="Prova pratica di un’apparecchiatura durante un corso" width="1400" height="919" decoding="async" />
+    <img src="/uploads/foto/corso-lezione.webp" alt="Lezione sulla guarigione dei tessuti con lettino e apparecchiature" width="1400" height="752" decoding="async" />
+  </section>
+
   <section class="contenitore corsi">
     <div>
       <h2>Prossimi corsi</h2>
@@ -120,6 +126,36 @@ const conTesto = await Promise.all(prossimi.map(async (corso) => ({ corso, Conte
 </Base>
 
 <style>
+  .foto-corsi {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    padding-block: 8px 40px;
+  }
+
+  .foto-corsi img {
+    width: 100%;
+    height: 250px;
+    object-fit: cover;
+    border-radius: var(--raggio);
+  }
+
+  @media (max-width: 760px) {
+    .foto-corsi {
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .foto-corsi img {
+      height: 130px;
+    }
+
+    .foto-corsi img:first-child {
+      grid-column: 1 / -1;
+      height: 210px;
+    }
+  }
+
   .corsi {
     display: grid;
     grid-template-columns: 1.5fr 1fr;

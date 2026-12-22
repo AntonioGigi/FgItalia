@@ -47,7 +47,7 @@ import {
 } from '../lib/email';
 import { nuoviCodiciRecupero, prepara, verifica } from '../lib/dueFattori';
 import { azzera, bloccato, conta, ipRichiesta, MINUTI, ORE, superaLimite } from '../lib/limiti';
-import type { Indirizzo } from '../lib/ordini';
+import { recedibile, type Indirizzo } from '../lib/ordini';
 import {
   TIPI_ASSISTENZA,
   archivioPreventivi,
@@ -139,6 +139,7 @@ async function profilo(c: Cliente, req: Request) {
       consegna: o.consegna,
       fattura: !!o.fattura,
       link: linkStato(o),
+      recedibile: recedibile(o),
     })),
     preventivi: preventivi
       .filter((p): p is Preventivo => !!p)

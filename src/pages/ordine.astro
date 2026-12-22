@@ -28,6 +28,10 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
       <label><span>Email</span><input name="e" type="email" required autocomplete="email" /></label>
       <button class="pulsante pulsante--primario" type="submit">Cerca l’ordine</button>
       <p class="cerca__errore" role="alert" data-errore hidden></p>
+      <p class="cerca__recesso">
+        Vuoi recedere da un acquisto? Cerca l’ordine e premi <strong>Recedi dal contratto qui</strong>.
+        <a href="/condizioni-di-vendita/#recesso">Condizioni e modulo di recesso</a>
+      </p>
     </form>
 
     <article class="dettaglio" data-vista="dettaglio" hidden>
@@ -60,6 +64,38 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
       <h3>Aggiornamenti</h3>
       <ul class="storico" data-storico></ul>
 
+      <section class="recesso" id="recesso" data-recesso hidden>
+        <div data-recesso-invito>
+          <h3>Diritto di recesso</h3>
+          <p>
+            Se hai acquistato come consumatore puoi recedere entro 14 giorni dalla consegna, senza spiegare il motivo.
+            <a href="/condizioni-di-vendita/#recesso">Leggi le condizioni</a>
+          </p>
+          <button class="pulsante pulsante--contorno" type="button" data-apri-recesso>Recedi dal contratto qui</button>
+        </div>
+
+        <form data-modulo-recesso hidden>
+          <h3>Recesso dall’ordine <span data-recesso-numero></span></h3>
+          <fieldset>
+            <legend>Prodotti da restituire</legend>
+            <div data-recesso-righe></div>
+          </fieldset>
+          <label><span>Nome e cognome</span><input name="nome" required maxlength="120" autocomplete="name" /></label>
+          <label>
+            <span>Nota <small>(facoltativa, es. se restituisci solo alcuni pezzi)</small></span>
+            <textarea name="nota" rows="2" maxlength="1000"></textarea>
+          </label>
+          <p>Premendo “Conferma recesso” comunichi a {sito.ragione_sociale} il recesso dal contratto. Ricevi subito la ricevuta all’email usata per l’ordine.</p>
+          <div class="recesso__azioni">
+            <button class="pulsante pulsante--primario" type="submit">Conferma recesso</button>
+            <button class="pulsante pulsante--contorno" type="button" data-annulla-recesso>Torna indietro</button>
+          </div>
+          <p class="cerca__errore" role="alert" data-errore-recesso hidden></p>
+        </form>
+
+        <div data-recesso-fatto role="status" hidden></div>
+      </section>
+
       <p class="aiuto">
         Hai domande sull’ordine? Scrivici a <a href={`mailto:${sito.email}`}>{sito.email}</a>{
           whatsapp && (
@@ -90,6 +126,8 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
     totali: { spedizioneCent: number; totaleCent: number };
     consegna?: { corriere?: string; tracking?: string; link?: string };
     storico: { stato: string; data: string; nota?: string }[];
+    recedibile: boolean;
+    recesso?: { data: string; nome: string; prodotti: { titolo: string; quantita: number }[]; nota?: string; ricevuta?: boolean };
   }
 
   const TESTI: Record<string, string> = {
@@ -110,8 +148,41 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
   const dataOra = (iso: string) =>
     new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
+  /** numero e codice (o email) dell'ordine mostrato: servono anche per inviare il recesso */
+  let credenziali = new URLSearchParams();
+
+  function apriRecesso(aperto: boolean) {
+    $('[data-recesso-invito]').hidden = aperto;
+    $('[data-modulo-recesso]').hidden = !aperto;
+    $('[data-errore-recesso]').hidden = true;
+    if (aperto) $<HTMLInputElement>('[data-modulo-recesso] [name="nome"]').focus();
+  }
+
+  function disegnaRecesso(o: VistaOrdine) {
+    const r = o.recesso;
+    $('[data-recesso]').hidden = !o.recedibile && !r;
+    $('[data-modulo-recesso]').hidden = true;
+    $('[data-recesso-invito]').hidden = !o.recedibile;
+    $('[data-recesso-numero]').textContent = o.numero;
+    $('[data-recesso-righe]').innerHTML = o.righe
+      .map((riga, i) => `<label><input type="checkbox" name="riga" value="${i}" checked /> <span>${riga.quantita} × ${escape(riga.titolo)}</span></label>`)
+      .join('');
+    const fatto = $('[data-recesso-fatto]');
+    fatto.hidden = !r;
+    if (r) {
+      fatto.innerHTML = `<h3>Recesso inviato</h3><p>Inviato il <strong>${dataOra(r.data)}</strong> da ${escape(r.nome)}, per:</p>
+        <ul>${r.prodotti.map((p) => `<li>${p.quantita} × ${escape(p.titolo)}</li>`).join('')}</ul>
+        <p>${
+          r.ricevuta === false
+            ? 'Il recesso è registrato, ma non siamo riusciti a mandarti l’email di ricevuta: salva o stampa questa pagina.'
+            : 'Ti abbiamo mandato la ricevuta per email, con le istruzioni per la restituzione e il rimborso.'
+        }</p>`;
+    }
+  }
+
   function disegna(o: VistaOrdine) {
     mostra('dettaglio');
+    disegnaRecesso(o);
     $('[data-numero]').textContent = o.numero;
     $('[data-data]').textContent = `Effettuato il ${dataOra(o.creato)}`;
     const stato = $('[data-stato]');
@@ -153,7 +224,9 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
     try {
       const risposta = await fetch(`/api/ordine?${parametri}`);
       if (risposta.ok) {
+        credenziali = parametri;
         disegna(await risposta.json());
+        if (location.hash === '#recesso') $('[data-recesso]').scrollIntoView({ block: 'center' });
         return true;
       }
       const dati = await risposta.json().catch(() => null);
@@ -184,6 +257,35 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
       }
     })();
   }
+
+  $('[data-apri-recesso]').addEventListener('click', () => apriRecesso(true));
+  $('[data-annulla-recesso]').addEventListener('click', () => apriRecesso(false));
+
+  $<HTMLFormElement>('[data-modulo-recesso]').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const modulo = e.target as HTMLFormElement;
+    const dati = new FormData(modulo);
+    const invia = modulo.querySelector<HTMLButtonElement>('[type="submit"]')!;
+    const errore = $('[data-errore-recesso]');
+    errore.hidden = true;
+    invia.disabled = true;
+    try {
+      const risposta = await fetch(`/api/ordine?${credenziali}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nome: dati.get('nome'), nota: dati.get('nota'), righe: dati.getAll('riga').map(Number) }),
+      });
+      const esito = await risposta.json().catch(() => null);
+      if (!risposta.ok || !esito) throw new Error(esito?.errore ?? 'Invio non riuscito: riprova o scrivici.');
+      disegna(esito);
+      $('[data-recesso]').scrollIntoView({ block: 'center' });
+    } catch (err) {
+      errore.textContent = err instanceof TypeError ? 'Connessione non riuscita: controlla la rete e riprova.' : (err as Error).message;
+      errore.hidden = false;
+    } finally {
+      invia.disabled = false;
+    }
+  });
 
   $<HTMLFormElement>('[data-cerca]').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -251,6 +353,76 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
     margin: 0;
     color: #b42318;
     font-weight: 600;
+  }
+
+  .cerca__recesso {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--grigio-700);
+  }
+
+  .recesso {
+    padding: 20px 24px;
+    margin-bottom: 24px;
+    border: 1px solid var(--grigio-200);
+    border-radius: var(--raggio);
+    scroll-margin-top: 110px;
+  }
+
+  .recesso :global(h3) {
+    margin: 0 0 8px;
+  }
+
+  .recesso form {
+    display: grid;
+    gap: 16px;
+  }
+
+  .recesso form[hidden] {
+    display: none;
+  }
+
+  .recesso form p {
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--grigio-700);
+  }
+
+  .recesso fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .recesso legend,
+  .recesso form > label > span {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--grigio-700);
+  }
+
+  .recesso fieldset :global(label) {
+    display: flex;
+    gap: 10px;
+    padding: 6px 0;
+  }
+
+  .recesso form > label input,
+  .recesso textarea {
+    width: 100%;
+    padding: 13px 16px;
+    font: inherit;
+    border: 1px solid var(--grigio-300);
+    border-radius: 12px;
+  }
+
+  .recesso__azioni {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
   }
 
   .dettaglio {

@@ -373,6 +373,7 @@ import { sito } from '../lib/sito';
         storico: { stato: Stato; data: string; nota?: string }[];
         stripe: { pagamento?: string };
         fattura?: { nome: string; caricata: string };
+        recesso?: { data: string; nome: string; prodotti: { titolo: string; quantita: number }[]; nota?: string; ricevuta?: boolean };
       }
       interface Messaggio {
         id: string;
@@ -716,6 +717,14 @@ import { sito } from '../lib/sito';
             <div><h1>${escape(o.numero)}</h1><p>${data(o.creato)} · ${o.pagato ? 'Pagato' : '<strong class="rosso">Pagamento non ancora confermato</strong>'}</p></div>
             <span class="etichetta-stato" data-stato="${o.stato}">${TESTI[o.stato]}</span>
           </div>
+          ${
+            o.recesso
+              ? `<div class="blocco"><h2>Recesso dal contratto</h2><p><strong class="rosso">Inviato il ${data(o.recesso.data)} da ${escape(o.recesso.nome)}</strong><br>
+                  ${o.recesso.prodotti.map((p) => `${p.quantita} × ${escape(p.titolo)}`).join('<br>')}${o.recesso.nota ? `<br>Nota: ${escape(o.recesso.nota)}` : ''}<br>
+                  ${o.recesso.ricevuta === false ? '<strong class="rosso">L’email di ricevuta non è partita: scrivi tu al cliente.</strong><br>' : ''}
+                  Rimborsa entro 14 giorni dal recesso (puoi attendere la merce o la prova della spedizione).</p></div>`
+              : ''
+          }
           <div class="blocchi">
             <div class="blocco"><h2>Cliente</h2><p><strong>${escape(o.cliente.nome)}</strong><br>
               <a href="mailto:${escape(o.cliente.email)}">${escape(o.cliente.email)}</a>
@@ -2197,6 +2206,10 @@ import { sito } from '../lib/sito';
         padding: 14px 16px;
         border-radius: 12px;
         background: var(--grigio-100);
+      }
+
+      .scheda :global(.blocco + .blocchi) {
+        margin-top: 12px;
       }
 
       .scheda :global(.blocco h2) {

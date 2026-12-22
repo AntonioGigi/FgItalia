@@ -77,7 +77,7 @@ import { sito } from '../../lib/sito';
           </label>
           <label class="spunta">
             <input type="checkbox" name="professionista" required />
-            <span>Dichiaro di essere un operatore del settore: professionista sanitario o della riabilitazione, struttura o rivenditore di dispositivi medici (D.Lgs. 24 febbraio 1997, n. 46).</span>
+            <span>Dichiaro di essere un operatore del settore: professionista sanitario o della riabilitazione, struttura o rivenditore di dispositivi medici (Regolamento (UE) 2017/745 e D.Lgs. 5 agosto 2022, n. 137).</span>
           </label>
           <label class="spunta">
             <input type="checkbox" name="privacy" required />
@@ -111,7 +111,7 @@ import { sito } from '../../lib/sito';
           <label><span>Password <small>(almeno 8 caratteri)</small></span><input name="password" type="password" required minlength="8" autocomplete="new-password" /></label>
           <label class="spunta">
             <input type="checkbox" name="professionista" required />
-            <span>Dichiaro di essere un operatore del settore: professionista sanitario o della riabilitazione, struttura o rivenditore di dispositivi medici (D.Lgs. 24 febbraio 1997, n. 46).</span>
+            <span>Dichiaro di essere un operatore del settore: professionista sanitario o della riabilitazione, struttura o rivenditore di dispositivi medici (Regolamento (UE) 2017/745 e D.Lgs. 5 agosto 2022, n. 137).</span>
           </label>
           <label class="spunta">
             <input type="checkbox" name="privacy" required />
@@ -374,6 +374,7 @@ import { sito } from '../../lib/sito';
     consegna?: { corriere?: string; tracking?: string; link?: string };
     fattura: boolean;
     link: string;
+    recedibile: boolean;
   }
   interface Dispositivo {
     id: string;
@@ -605,6 +606,7 @@ import { sito } from '../../lib/sito';
                   : ''
             }
             <a class="pulsante pulsante--contorno piccolo" href="${linkDocumento('riepilogo', o.numero)}" target="_blank">Riepilogo PDF</a>
+            ${o.recedibile ? `<a class="pulsante pulsante--contorno piccolo" href="${escape(o.link)}#recesso">Recedi dal contratto</a>` : ''}
             ${riordinabili.length ? `<button class="pulsante pulsante--primario piccolo" type="button" data-riordina-ordine="${escape(o.numero)}">Riordina</button>` : ''}
           </div>
         </article>`;

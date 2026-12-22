@@ -50,43 +50,100 @@ const soglia = sito.spedizione_gratis_da > 0 ? prezzo(sito.spedizione_gratis_da)
         consultabile nella pagina <a href="/ordine/">Segui il tuo ordine</a>.
       </p>
       <p>
-        In caso di merce mancante o danneggiata, segnalacelo entro 3 giorni dalla consegna scrivendo a
-        <a href={`mailto:${sito.email}`}>{sito.email}</a>.
+        In caso di merce mancante o danneggiata ti chiediamo di segnalarcelo entro 3 giorni dalla consegna, scrivendo a
+        <a href={`mailto:${sito.email}`}>{sito.email}</a>: ci aiuta ad aprire il reclamo con il corriere. Se acquisti
+        come consumatore, i tuoi diritti di legge restano validi anche dopo.
       </p>
 
-      <h2>Diritto di recesso</h2>
+      <h2 id="recesso">Diritto di recesso</h2>
       <p>
-        Se acquisti come consumatore puoi recedere entro 14 giorni dal ricevimento della merce, alle seguenti
-        condizioni:
+        Se acquisti come consumatore (cioè per scopi estranei alla tua attività professionale, senza partita IVA) puoi
+        recedere entro 14 giorni dal giorno in cui ricevi la merce, senza spiegare il motivo e senza penali. Se i
+        prodotti di uno stesso ordine arrivano separati, i 14 giorni partono dall’ultimo. Puoi recedere anche solo per
+        alcuni dei prodotti acquistati.
       </p>
+      <h3>Come si fa</h3>
       <ul>
-        <li>il recesso riguarda il prodotto acquistato nella sua interezza, non solo una parte (es. accessori);</li>
-        <li>non si applica ai prodotti sigillati una volta aperti (es. elettrodi e articoli monouso imbustati);</li>
         <li>
-          il prodotto deve essere integro e restituito nell’imballo originale, completo di documentazione e accessori;
+          <strong>Online:</strong> apri <a href="/ordine/#recesso">la pagina del tuo ordine</a> (dal link nell’email di
+          conferma, dall’area clienti o con numero d’ordine ed email), premi “Recedi dal contratto qui” e poi “Conferma
+          recesso”. Ricevi subito per email la ricevuta con data e ora.
         </li>
-        <li>le spese di restituzione sono a carico del cliente, che è responsabile della merce fino al suo arrivo da noi;</li>
         <li>
-          non si applica agli articoli non a magazzino ordinati su richiesta specifica del cliente: in questo caso te lo
-          comunichiamo prima della conferma.
+          <strong>Per iscritto:</strong> manda a <a href={`mailto:${sito.email}`}>{sito.email}</a> o al nostro indirizzo
+          il <a href="#modulo-recesso">modulo qui sotto</a>, o qualsiasi dichiarazione chiara della tua decisione.
         </li>
       </ul>
-      <p>
-        Ricevuto e controllato il prodotto, rimborsiamo l’importo pagato entro 14 giorni con lo stesso metodo di
-        pagamento. Se l’imballo originale risulta danneggiato può essere trattenuto un contributo del 10% per il
-        ripristino della merce.
-      </p>
+      <p>Basta inviare la comunicazione prima che scadano i 14 giorni.</p>
+      <h3>Restituzione e rimborso</h3>
+      <ul>
+        <li>
+          Rispedisci la merce entro 14 giorni da quando ci comunichi il recesso, a {sito.ragione_sociale},{' '}
+          {indirizzoCompleto}. Le spese di restituzione sono a tuo carico.
+        </li>
+        <li>
+          Ti rimborsiamo entro 14 giorni dalla tua comunicazione, con lo stesso metodo di pagamento. Se recedi
+          dall’intero ordine il rimborso comprende la spedizione standard che hai pagato. Possiamo attendere di aver
+          ricevuto la merce, o la prova che l’hai spedita.
+        </li>
+        <li>
+          Puoi aprire e provare il prodotto come faresti in negozio. Rispondi solo della perdita di valore dovuta a un uso
+          che va oltre quanto serve per verificarne natura, caratteristiche e funzionamento. Ti consigliamo di usare
+          l’imballo originale per proteggerlo durante il trasporto.
+        </li>
+      </ul>
+      <h3>Quando il recesso non è previsto</h3>
+      <ul>
+        <li>prodotti realizzati su misura o chiaramente personalizzati per te;</li>
+        <li>
+          prodotti sigillati che, per motivi igienici o di protezione della salute, non si possono restituire, se li hai
+          aperti dopo la consegna (es. elettrodi e articoli monouso imbustati);
+        </li>
+        <li>acquisti fatti con partita IVA o per la propria attività professionale.</li>
+      </ul>
+      <h3 id="modulo-recesso">Modulo di recesso</h3>
+      <p>Compila e invia questo modulo solo se vuoi recedere dal contratto e non usi la funzione online.</p>
+      <blockquote class="modulo-recesso">
+        <p>
+          Destinatario: {sito.ragione_sociale}, {indirizzoCompleto}, email {sito.email}
+        </p>
+        <p>
+          Con la presente io/noi (*) notifico/notifichiamo (*) il recesso dal mio/nostro (*) contratto di vendita dei
+          seguenti beni:
+        </p>
+        <p>Ordinato il (*) / ricevuto il (*):</p>
+        <p>Nome del/dei consumatore/i:</p>
+        <p>Indirizzo del/dei consumatore/i:</p>
+        <p>Firma del/dei consumatore/i (solo se il modulo è inviato su carta):</p>
+        <p>Data:</p>
+        <p>(*) Cancellare la dicitura inutile.</p>
+      </blockquote>
 
       <h2>Garanzia</h2>
-      <p>I prodotti sono coperti dalla garanzia legale di conformità prevista dal Codice del Consumo.</p>
+      <p>
+        Per i consumatori vale la garanzia legale di conformità del Codice del Consumo: 2 anni dalla consegna. Per chi
+        acquista con partita IVA vale la garanzia per vizi prevista dal Codice Civile.
+      </p>
 
       <h2>Legge applicabile</h2>
-      <p>Il contratto di vendita si intende concluso in Italia ed è regolato dalla legge italiana.</p>
+      <p>Il contratto di vendita si intende concluso in Italia ed è regolato dalla legge italiana. Per le controversie con un
+        consumatore è competente il giudice del luogo in cui il consumatore ha residenza o domicilio.</p>
     </div>
   </section>
 </Base>
 
 <style>
+  .modulo-recesso {
+    margin: 0 0 24px;
+    padding: 20px 24px;
+    border: 1px solid var(--grigio-300);
+    border-radius: var(--raggio-sm);
+  }
+
+  [id] {
+    scroll-margin-top: 110px;
+  }
+
   .testo {
     padding-block: 24px clamp(56px, 9vw, 112px);
   }

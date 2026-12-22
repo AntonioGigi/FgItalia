@@ -63,6 +63,38 @@ const valori = [
     <img class="appare" src="/uploads/foto/taping.webp" alt="Nastri per kinesio taping" loading="lazy" />
   </section>
 
+  <section class="contenitore formazione">
+    <figure class="appare">
+      <img
+        src="/uploads/foto/corso-attestati.webp"
+        alt="Francesco Gieri con i partecipanti a un corso sulla diastasi addominale, con gli attestati in mano"
+        width="1600"
+        height="768"
+        loading="lazy"
+        decoding="async"
+      />
+    </figure>
+    <div class="appare">
+      <span class="sopratitolo">Formazione</span>
+      <h2>Impariamo insieme ai professionisti</h2>
+      <p>
+        Organizziamo corsi teorico-pratici con docenti esperti: si provano le apparecchiature, si discutono casi reali e
+        si torna in studio con qualcosa da usare il giorno dopo.
+      </p>
+      <a class="pulsante pulsante--scuro" href="/corsi/">Scopri i corsi <Icona nome="freccia" /></a>
+    </div>
+    <figure class="appare">
+      <img
+        src="/uploads/foto/corso-platea.webp"
+        alt="Fisioterapisti seguono un corso FGItalia sul trattamento della spalla congelata"
+        width="1400"
+        height="632"
+        loading="lazy"
+        decoding="async"
+      />
+    </figure>
+  </section>
+
   <section class="sezione sezione--chiara">
     <div class="contenitore">
       <div class="sezione__testa sezione__testa--centro appare">
@@ -165,6 +197,39 @@ const valori = [
 
     .galleria-foto img {
       height: 200px;
+    }
+  }
+
+  .formazione {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px clamp(24px, 4vw, 56px);
+    align-items: center;
+    margin-bottom: clamp(56px, 9vw, 112px);
+  }
+
+  .formazione figure {
+    margin: 0;
+  }
+
+  .formazione figure:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .formazione img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--raggio);
+  }
+
+  .formazione div {
+    order: 1;
+  }
+
+  @media (max-width: 760px) {
+    .formazione {
+      grid-template-columns: 1fr;
     }
   }
 

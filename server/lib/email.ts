@@ -1,7 +1,7 @@
 import { euro } from '../../src/lib/negozio';
 import { sito } from '../../src/lib/sito';
 import { variabile, variabileFacoltativa, urlSito } from './ambiente';
-import { STATI, type Ordine } from './ordini';
+import { GIORNI_RECESSO, STATI, type Ordine } from './ordini';
 import { prossimaManutenzione, type Cliente, type Dispositivo } from './clienti';
 import { STATI_ASSISTENZA, TIPI_ASSISTENZA, type Preventivo, type RichiestaAssistenza } from './pratiche';
 
@@ -145,6 +145,7 @@ export function emailConfermaCliente(o: Ordine) {
       `<p>${pagato}</p><p style="margin:0 0 8px"><strong>Numero ordine:</strong> ${escape(o.numero)}</p>${riepilogo(o)}
 <p style="margin-top:20px"><strong>Spedizione a:</strong><br>${indirizzo(o.spedizione)}</p>
 ${pulsante('Segui il tuo ordine', linkStato(o))}
+${o.fatturazione.partitaIva ? '' : `<p style="font-size:13px;color:#6b7b87">Se hai acquistato come consumatore puoi recedere entro ${GIORNI_RECESSO} giorni dalla consegna, dalla pagina del tuo ordine: <a href="${escape(linkStato(o))}#recesso">recedi dal contratto qui</a>. Condizioni e modulo: <a href="${urlSito()}/condizioni-di-vendita/#recesso">condizioni di vendita</a>.</p>`}
 <p style="font-size:13px;color:#6b7b87">Per qualsiasi domanda rispondi a questa email${sito.whatsapp ? ` o scrivici su WhatsApp al ${escape(sito.whatsapp)}` : ''}.</p>`,
     ),
   };
@@ -167,6 +168,45 @@ export function emailNuovoOrdineNegozio(o: Ordine) {
 ${riepilogo(o)}
 <p style="margin-top:20px"><strong>Spedire a:</strong><br>${indirizzo(o.spedizione)}</p>
 <p><strong>Fatturazione:</strong><br>${indirizzo(f)}${datiFattura ? `<br>${datiFattura}` : ''}</p>
+${pulsante('Apri il pannello ordini', `${urlSito()}/gestione-ordini/#${encodeURIComponent(o.numero)}`)}`,
+    ),
+  };
+}
+
+const dataOraRoma = (iso: string) =>
+  new Intl.DateTimeFormat('it-IT', { dateStyle: 'long', timeStyle: 'medium', timeZone: 'Europe/Rome' }).format(new Date(iso));
+
+function dichiarazioneRecesso(o: Ordine): string {
+  const r = o.recesso!;
+  return `<div style="padding:12px 16px;background:#f4f7fa;border-radius:10px">
+<p style="margin:0 0 8px"><strong>${escape(r.nome)}</strong> comunica il recesso dal contratto di vendita dei seguenti beni:</p>
+<ul style="margin:0 0 8px;padding-left:20px">${r.prodotti.map((p) => `<li>${p.quantita} × ${escape(p.titolo)}</li>`).join('')}</ul>
+<p style="margin:0"><strong>Ordine:</strong> ${escape(o.numero)} del ${dataOraRoma(o.creato)}<br>
+<strong>Recesso inviato il:</strong> ${dataOraRoma(r.data)}<br><strong>Email:</strong> ${escape(o.cliente.email)}${r.nota ? `<br><strong>Nota:</strong> ${escape(r.nota)}` : ''}</p></div>`;
+}
+
+/** Ricevuta del recesso per il cliente: contenuto della dichiarazione, data e ora */
+export function emailRecessoCliente(o: Ordine) {
+  return {
+    oggetto: `Ricevuta del recesso – ordine ${o.numero}`,
+    html: pagina(
+      'Abbiamo ricevuto il tuo recesso',
+      `<p>Questa email è la ricevuta della tua comunicazione: conservala.</p>${dichiarazioneRecesso(o)}
+<p style="margin-top:20px"><strong>Cosa succede ora</strong></p>
+<p>Se hai già ricevuto la merce, rispediscila entro ${GIORNI_RECESSO} giorni da oggi a: ${escape(sito.ragione_sociale)}, ${escape(sito.indirizzo)}, ${escape(sito.cap)} ${escape(sito.citta)} (${escape(sito.provincia)}). Le spese di restituzione sono a tuo carico.</p>
+<p>Ti rimborsiamo entro ${GIORNI_RECESSO} giorni da oggi con lo stesso metodo di pagamento; possiamo attendere di ricevere la merce o la prova che l’hai spedita.</p>
+${pulsante('Vedi il tuo ordine', linkStato(o))}`,
+    ),
+  };
+}
+
+export function emailRecessoNegozio(o: Ordine) {
+  return {
+    oggetto: `↩️ Recesso dall’ordine ${o.numero} – ${o.recesso!.nome}`,
+    html: pagina(
+      `Recesso dall’ordine ${o.numero}`,
+      `${dichiarazioneRecesso(o)}
+<p style="margin-top:20px">Il rimborso va fatto entro ${GIORNI_RECESSO} giorni dal recesso, compresa la spedizione standard se il recesso è totale; puoi attendere la merce o la prova della spedizione. Se l’ordine non è ancora partito, non spedirlo.</p>
 ${pulsante('Apri il pannello ordini', `${urlSito()}/gestione-ordini/#${encodeURIComponent(o.numero)}`)}`,
     ),
   };
