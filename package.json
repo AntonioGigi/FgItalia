@@ -10,6 +10,7 @@
     "dev": "astro dev",
     "build": "astro check && vitest run && astro build",
     "preview": "astro preview",
+    "anteprima": "node scripts/anteprima.mjs",
     "test": "vitest run",
     "astro": "astro"
   },

@@ -58,6 +58,8 @@ La pubblicazione è automatica con **GitHub Actions** (`.github/workflows/pubbli
 
 Prova in locale con le funzioni vere: `npm run build && npx wrangler dev` (le variabili di prova vanno in un file `.dev.vars`, escluso da git).
 
+Più comodo: `npm run anteprima` costruisce il sito, lo avvia e apre da solo il browser (per una pagina precisa: `npm run anteprima -- /corsi/`).
+
 ## Attivare pagamenti, ordini e avvisi
 
 Tutte le chiavi vanno su Cloudflare, *Workers & Pages → fgitalia → Settings → Variables and Secrets*, come **Secret** (mai nel codice).
