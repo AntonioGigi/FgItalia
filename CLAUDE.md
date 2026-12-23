@@ -8,3 +8,5 @@
 - Pubblica (unione in `main`, che fa partire Netlify) solo quando scrive "pubblica".
 - Mai chiedere o scrivere in chat password e chiavi: vanno solo nelle variabili di Netlify/Cloudflare.
 - Prima di ogni invio: `npx vitest run`, `npx astro check`, `npx astro build`.
+- Usa sempre lo stile di FGItalia, anche quando si prende spunto da altri siti: blu notte `#0f2138`, oro `#e0a030` per le azioni
+  principali, Plus Jakarta Sans, pulsanti arrotondati. Colori del sito in `src/styles/global.css`, del pannello in `src/styles/pannello.css`.

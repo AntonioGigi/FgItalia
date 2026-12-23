@@ -1,22 +1,24 @@
 /*
- * Pannello di gestione (/gestione-ordini/): tema scuro con menu laterale.
+ * Pannello di gestione (/gestione-ordini/): menu laterale e colori di FGItalia
+ * (blu notte del logo, oro per le azioni principali, pulsanti arrotondati come sul sito).
  * È caricato solo da quella pagina, quindi non tocca il sito pubblico.
  */
 .pannello-app {
   color-scheme: dark;
-  --p-fondo: #070d1a;
-  --p-lato: #0a1222;
-  --p-carta: #0d1729;
-  --p-rialzo: #14213a;
-  --p-bordo: #1d2b47;
-  --p-bordo-campo: #3b4e77;
-  --p-testo: #eef2fb;
-  --p-testo-2: #b1bdd6;
-  --p-testo-3: #8b9aba;
-  --p-primario: #8ea2ff;
-  --p-primario-forte: #a9b8ff;
-  --p-su-primario: #0a1024;
-  --p-blu: #1b2754;
+  --p-fondo: #091525;
+  --p-lato: #0f2138;
+  --p-carta: #10233b;
+  --p-rialzo: #18304e;
+  --p-bordo: #22405f;
+  --p-bordo-campo: #4c6c93;
+  --p-testo: #f1f5fa;
+  --p-testo-2: #bccadb;
+  --p-testo-3: #94a8bf;
+  --p-primario: #e0a030;
+  --p-primario-forte: #f0b850;
+  --p-link: #a6cbf3;
+  --p-su-primario: #0f2138;
+  --p-blu: #24466f;
   --p-verde: #6fdba0;
   --p-verde-fondo: #0f2f23;
   --p-rosso: #ff9f92;
@@ -59,7 +61,7 @@
 }
 
 .pannello-app a {
-  color: var(--p-primario-forte);
+  color: var(--p-link);
 }
 
 .pannello-app a:hover {
@@ -67,7 +69,7 @@
 }
 
 .pannello-app :focus-visible {
-  outline: 2px solid var(--p-primario-forte);
+  outline: 2px solid var(--p-link);
   outline-offset: 2px;
 }
 
@@ -176,6 +178,10 @@
   flex-shrink: 0;
 }
 
+.barra-pannello nav a[aria-current='page'] > svg {
+  color: var(--p-primario);
+}
+
 .barra-pannello nav b {
   min-width: 22px;
   margin-left: auto;
@@ -243,7 +249,7 @@
   gap: 8px;
   padding: 10px 16px;
   border-width: 1px;
-  border-radius: 9px;
+  border-radius: 999px; /* come sul sito */
   font-size: 0.95rem;
   box-shadow: none;
 }
@@ -284,7 +290,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--p-primario-forte);
+  color: var(--p-link);
   font: inherit;
   font-weight: 600;
   text-decoration: underline;
@@ -512,7 +518,7 @@
 }
 
 .filtri button[aria-pressed='true'] span {
-  color: var(--p-primario-forte);
+  color: var(--p-link);
 }
 
 .ricerca {
@@ -707,7 +713,7 @@
   padding: 3px 10px;
   border-radius: 7px;
   background: var(--p-blu);
-  color: var(--p-primario-forte);
+  color: var(--p-link);
   font-size: 0.82rem;
   font-weight: 600;
   white-space: nowrap;
@@ -847,7 +853,7 @@
 .collaboratori__regole summary,
 .collaboratore__altro summary,
 .cronologia summary {
-  color: var(--p-primario-forte);
+  color: var(--p-link);
   font-weight: 600;
   cursor: pointer;
 }
