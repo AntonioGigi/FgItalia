@@ -40,7 +40,7 @@ textarea,
   font-family: var(--font) !important;
 }
 
-/* ——— barra comune del pannello (uguale a /gestione-ordini/) ——— */
+/* ——— barra del pannello (colori di src/styles/pannello.css) ——— */
 .barra-pannello {
   position: sticky;
   top: 0;
@@ -50,10 +50,10 @@ textarea,
   gap: 16px;
   height: var(--altezza-barra);
   padding: 0 16px;
-  background: var(--blu-900);
-  color: #fff;
+  background: #0a1222;
+  color: #eef2fb;
   font-family: var(--font);
-  border-bottom: 3px solid var(--oro);
+  border-bottom: 1px solid #1d2b47;
   box-sizing: border-box;
 }
 
@@ -77,12 +77,10 @@ textarea,
 
 .barra-pannello__logo small {
   display: block;
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: var(--oro);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  line-height: 1;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #8b9aba;
+  line-height: 1.1;
 }
 
 .barra-pannello nav {
@@ -98,22 +96,23 @@ textarea,
   gap: 6px;
   align-items: center;
   padding: 8px 12px;
-  border-radius: 999px;
-  color: #c9d3da;
-  font-size: 0.9rem;
-  font-weight: 700;
+  border-radius: 9px;
+  color: #b1bdd6;
+  font-size: 0.92rem;
+  font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
 }
 
 .barra-pannello nav a:hover {
-  background: rgb(255 255 255 / 0.1);
+  background: #14213a;
   color: #fff;
 }
 
 .barra-pannello nav a[aria-current='page'] {
-  background: var(--oro);
-  color: var(--blu-900);
+  background: #1b2754;
+  color: #fff;
+  font-weight: 700;
 }
 
 @media (max-width: 720px) {
