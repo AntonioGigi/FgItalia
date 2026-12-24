@@ -48,8 +48,12 @@
     <script>
       // Accesso con la password del pannello ordini (pagina /cms-accesso/) invece dell'account GitHub
       window.CMS_MANUAL_INIT = true;
+      try {
+        localStorage.removeItem('decap-cms.entries.viewStyle'); // c'è solo l'elenco a righe
+      } catch {}
     </script>
     <script src="https://unpkg.com/decap-cms@3.16.3/dist/decap-cms.js"></script>
+    <script src="/admin/prodotti.js"></script>
     <script>
       // l'anteprima dei prodotti usa gli stessi colori e caratteri del sito
       CMS.registerPreviewStyle('/admin/tema-anteprima.css');

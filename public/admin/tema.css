@@ -696,3 +696,501 @@ header[class*='-AppHeader'],
 .avviso-prova[hidden] {
   display: none;
 }
+
+/* ═════ disposizione come il resto del pannello (gli attributi data-… li mette prodotti.js) ═════ */
+
+/* ——— elenco: raccolte in alto come linguette, poi titolo e righe ——— */
+[class*='-CollectionContainer'] {
+  max-width: 1100px;
+  margin: 0 auto !important;
+  padding: 22px 24px 40px;
+  box-sizing: border-box;
+}
+
+[class*='-SidebarContainer'] {
+  position: static !important;
+  display: flex;
+  flex-flow: row wrap !important;
+  align-items: center;
+  gap: 12px;
+  width: auto !important;
+  height: auto !important;
+  max-height: none !important;
+  margin: 0 0 24px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  overflow: visible !important;
+}
+
+[class*='-SidebarHeading'],
+[class*='-SidebarNavLink'] [class*='-IconWrapper'] {
+  display: none !important;
+}
+
+[class*='-SidebarNavList'] {
+  order: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 !important;
+  padding: 5px;
+  border: 1px solid var(--p-bordo);
+  border-radius: 11px;
+  background: var(--p-carta);
+  overflow: visible !important;
+}
+
+[class*='-SidebarNavLink'] {
+  padding: 8px 13px !important;
+  border-radius: 8px;
+}
+
+[class*='-SearchContainer'] {
+  order: 2;
+  flex: 1 1 220px;
+  max-width: 320px;
+  margin: 0 0 0 auto !important;
+}
+
+[class*='-CollectionMain'] {
+  padding: 0 !important;
+}
+
+[class*='-CollectionTopContainer'] {
+  width: auto !important;
+  margin: 0 0 18px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+}
+
+[class*='-CollectionTopHeading'] {
+  font-size: 2rem !important;
+  line-height: 1.2 !important;
+}
+
+[class*='-CollectionTopNewButton'] {
+  height: auto !important;
+  padding: 11px 18px !important;
+  line-height: 1.2 !important;
+}
+
+[class*='-CollectionTopDescription'] {
+  max-width: 68ch;
+  font-size: 0.92rem !important;
+}
+
+/* scelta tra righe e griglia: resta solo l'elenco a righe */
+[class*='-ViewControlsSection'] {
+  display: none !important;
+}
+
+[class*='-CollectionControlsContainer'] {
+  width: auto !important;
+  margin: 0 0 12px !important;
+}
+
+[class*='-CardsGrid'] {
+  display: block !important;
+  margin: 0 !important;
+  border: 1px solid var(--p-bordo);
+  border-radius: 14px;
+  background: var(--p-carta);
+  overflow: hidden;
+}
+
+[class*='-CardsGrid']:empty {
+  display: none !important;
+}
+
+[class*='-CardsGrid'] > [class*='-ListCard'] {
+  width: auto !important;
+  max-width: none !important;
+  margin: 0 !important;
+  border-width: 0 0 1px !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+[class*='-CardsGrid'] > [class*='-ListCard']:hover {
+  background: var(--p-rialzo) !important;
+}
+
+[class*='-ListCardLink'] {
+  max-width: none !important;
+  padding: 16px 18px !important;
+}
+
+[class*='-ListCardLink']:focus-visible {
+  outline: 2px solid var(--p-link);
+  outline-offset: -3px;
+}
+
+/* riga prodotto: foto · nome e codice · prezzo · stato */
+[class*='-ListCardLink'][data-nome] {
+  display: grid !important;
+  grid-template-columns: 52px minmax(0, 1fr) 150px 130px;
+  align-items: center;
+  gap: 16px;
+  min-height: 72px;
+  padding: 10px 18px !important;
+  box-sizing: border-box;
+}
+
+[class*='-ListCardLink'][data-nome]::before {
+  content: '';
+  grid-column: 1;
+  width: 52px;
+  height: 52px;
+  border-radius: 9px;
+  background: var(--foto, none) center / contain no-repeat var(--p-rialzo);
+}
+
+[class*='-ListCardLink'][style*='--foto']::before {
+  background-color: #fff;
+}
+
+[class*='-ListCardTitle'][data-nome] {
+  display: grid;
+  grid-column: 2;
+  min-width: 0;
+  margin: 0 !important;
+  font-size: 0 !important; /* il testo grezzo del riassunto: al suo posto le due righe qui sotto */
+}
+
+[class*='-ListCardTitle'][data-nome]::before,
+[class*='-ListCardTitle'][data-nome]::after {
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[class*='-ListCardTitle'][data-nome]::before {
+  content: attr(data-nome);
+  grid-row: 1;
+}
+
+[class*='-ListCardTitle'][data-nome]::after {
+  content: attr(data-sotto);
+  grid-row: 2;
+  color: var(--p-testo-2);
+  font-size: 0.88rem;
+  font-weight: 400;
+}
+
+[class*='-ListCardTitle'][data-nome] > [class*='-TitleIcons'] {
+  position: absolute;
+}
+
+/* il prezzo sta nella riga, lo stato nella scheda che la contiene (un elemento ha solo due pseudo-elementi) */
+[class*='-ListCardLink'][data-prezzo]::after {
+  content: attr(data-prezzo);
+  grid-column: 3;
+  color: var(--p-testo);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* ——— scheda: campi in riquadri ——— */
+[class*='-ControlPaneContainer']:not([class*='-PreviewPaneContainer']) {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  max-width: 860px !important;
+  padding: 24px !important;
+  box-sizing: border-box;
+  font-size: 1rem !important;
+}
+
+[class*='-PreviewPaneContainer'][class*='-ControlPaneContainer'] {
+  container-type: inline-size;
+}
+
+[class*='-ControlContainer'] {
+  grid-column: 1 / -1;
+}
+
+[data-largo] {
+  box-sizing: border-box;
+  margin: 0 !important;
+  padding: 0 10px 16px;
+  background: var(--p-carta);
+}
+
+[data-largo='6'] {
+  grid-column: span 6;
+}
+
+[data-sinistra] {
+  padding-left: 20px;
+  border-left: 1px solid var(--p-bordo);
+}
+
+[data-destra] {
+  padding-right: 20px;
+  border-right: 1px solid var(--p-bordo);
+}
+
+[class*='-ListCard'][data-stato] {
+  position: relative;
+}
+
+[class*='-ListCard'][data-stato]::after {
+  content: attr(data-stato);
+  position: absolute;
+  top: 50%;
+  left: calc(100% - 148px); /* la colonna da 130px più il margine della riga */
+  padding: 3px 10px;
+  border-radius: 7px;
+  background: var(--p-verde-fondo);
+  color: var(--p-verde);
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.5;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+[class*='-ListCard'][data-tinta='ambra']::after {
+  background: var(--p-ambra-fondo);
+  color: var(--p-ambra);
+}
+
+[class*='-ListCard'][data-tinta='rosso']::after {
+  background: var(--p-rosso-fondo);
+  color: var(--p-rosso);
+}
+
+[class*='-ListCard'][data-tinta='grigio']::after {
+  background: var(--p-rialzo);
+  color: var(--p-testo-2);
+}
+
+[class*='-AppHeaderTestRepoIndicator'] {
+  display: none !important;
+}
+
+/* titolo del riquadro dentro la sua prima cella */
+[data-prima] {
+  padding-top: 58px; /* spazio del titolo, uguale per i due campi affiancati */
+  border-top: 1px solid var(--p-bordo);
+}
+
+[data-prima][data-sinistra] {
+  border-top-left-radius: 14px;
+}
+
+[data-prima][data-destra] {
+  border-top-right-radius: 14px;
+}
+
+[data-riquadro] {
+  position: relative;
+}
+
+[data-riquadro]::before {
+  content: attr(data-riquadro);
+  position: absolute;
+  top: 18px;
+  white-space: nowrap;
+  color: var(--p-testo);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+[data-ultimo] {
+  margin-bottom: 18px !important;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--p-bordo);
+}
+
+[data-ultimo][data-sinistra] {
+  border-bottom-left-radius: 14px;
+}
+
+[data-ultimo][data-destra] {
+  border-bottom-right-radius: 14px;
+}
+
+#nc-root [data-largo] [class*='-ControlTopbar'],
+#nc-root [data-largo] [class*='-ControlTopbar'] > * {
+  background: none !important;
+}
+
+/* campi alti e arrotondati come nel preventivo */
+[data-largo] > :is(input, textarea, [class*='-container'], div:not([class*='-ControlTopbar'])) {
+  border-radius: 9px !important;
+}
+
+[data-largo] > input,
+[data-largo] > textarea,
+[data-largo] [class*='-control'] {
+  border-width: 1px !important;
+  border-radius: 9px !important;
+}
+
+[data-largo] > textarea {
+  min-height: 96px !important;
+}
+
+.Resizer.vertical,
+.Resizer.vertical::before {
+  opacity: 1 !important;
+  background: var(--p-bordo) !important;
+}
+
+[class*='-PreviewPaneFrame'] {
+  background: var(--p-fondo) !important;
+}
+
+[data-largo] > :is([class*='-container'], div:not([class*='-ControlTopbar'], [class*='-container'])) {
+  border-width: 1px !important;
+}
+
+[data-largo] > [class*='-container'] [class*='-control'] {
+  border: 0 !important;
+}
+
+/* date: pulsanti "Adesso" e "Pulisci" */
+[data-largo] button:is([data-testid='now-button'], [data-testid='clear-button']) {
+  padding: 5px 12px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--p-blu) !important;
+  color: var(--p-testo) !important;
+  font-weight: 600 !important;
+}
+
+[class*='-InputContainer'] {
+  border-radius: 9px;
+}
+
+[class*='-SearchInput'] {
+  border: 1px solid var(--p-bordo) !important;
+  border-radius: 9px !important;
+  background-color: var(--p-carta) !important;
+}
+
+[class*='-PublishedButton'] {
+  border-radius: 999px !important;
+  background: var(--p-verde-fondo) !important;
+  color: var(--p-verde) !important;
+}
+
+/* riquadri stretti (finestra piccola o telefono): un campo per riga */
+@container (max-width: 480px) {
+  [data-largo='6'] {
+    grid-column: 1 / -1;
+    padding-inline: 20px;
+    border-inline: 1px solid var(--p-bordo);
+  }
+
+  [data-prima][data-destra]:not([data-sinistra]) {
+    padding-top: 0;
+    border-top: 0;
+    border-radius: 0;
+  }
+
+  [data-prima][data-sinistra] {
+    border-radius: 14px 14px 0 0;
+  }
+
+  [data-ultimo][data-sinistra]:not([data-destra]) {
+    margin-bottom: 0 !important;
+    border-bottom: 0;
+    border-radius: 0;
+  }
+
+  [data-ultimo][data-destra] {
+    border-bottom-right-radius: 14px;
+    border-bottom-left-radius: 14px;
+  }
+}
+
+@media (max-width: 700px) {
+  [class*='-CollectionContainer'] {
+    padding: 16px 14px 32px;
+  }
+
+  [class*='-SidebarNavList'] {
+    flex-wrap: nowrap;
+    width: 100%;
+    box-sizing: border-box;
+    overflow-x: auto !important;
+  }
+
+  [class*='-SidebarNavLink'] {
+    white-space: nowrap;
+  }
+
+  [class*='-SearchContainer'] {
+    max-width: none;
+  }
+
+  [class*='-ListCardLink'][data-nome] {
+    grid-template-columns: 52px minmax(0, 1fr) 110px;
+    gap: 12px;
+    padding: 12px 14px !important;
+  }
+
+  [class*='-ListCardLink'][data-prezzo]::after {
+    align-self: start;
+    font-size: 0.92rem;
+  }
+
+  [class*='-ListCard'][data-stato]::after {
+    top: auto;
+    right: 14px;
+    bottom: 10px;
+    left: auto;
+    font-size: 0.78rem;
+    transform: none;
+  }
+}
+
+[class*='-SearchResultHeading'] {
+  color: var(--p-testo) !important;
+}
+
+/* voce aperta dentro un elenco (variante, specifica, documento, foto) */
+[data-largo] [class*='-NestedObjectLabel'] ~ *,
+[data-largo] [class*='ListItemTopBar'] ~ div:not([class*='-NestedObjectLabel']) {
+  border-color: var(--p-bordo-campo) !important;
+  background-color: var(--p-rialzo) !important;
+}
+
+/* editor sul telefono: Decap lo tiene largo almeno 800px */
+@media (max-width: 800px) {
+  [class*='-EditorContainer'],
+  [class*='-ToolbarContainer'] {
+    min-width: 0 !important;
+  }
+
+  [class*='-ToolbarContainer'] {
+    overflow-x: auto;
+  }
+
+  [class*='-ToolbarContainer'] [class*='-BackCollection'],
+  [class*='-ToolbarContainer'] button {
+    white-space: nowrap;
+  }
+
+  /* niente riepilogo affiancato: i campi prendono tutta la larghezza */
+  [class*='-StyledSplitPane'] > .Pane1 {
+    width: 100% !important;
+  }
+
+  [class*='-StyledSplitPane'] > :is(.Resizer, .Pane2),
+  [class*='-ViewControls']:not([class*='-ViewControlsSection'], [class*='-ViewControlsButton']) {
+    display: none !important;
+  }
+
+  [class*='-ControlPaneContainer']:not([class*='-PreviewPaneContainer']) {
+    padding: 14px !important;
+  }
+}

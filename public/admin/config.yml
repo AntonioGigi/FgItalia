@@ -30,7 +30,8 @@ collections:
     create: true
     extension: md
     slug: '{{titolo}}'
-    summary: "{{titolo}}{{codice | ternary(' · ','')}}{{codice}}"
+    # le parti separate da ‖ diventano le colonne dell'elenco (public/admin/prodotti.js)
+    summary: '{{titolo}} ‖ {{codice}} ‖ {{sottocategoria}} ‖ {{prezzo}} ‖ {{varianti}} ‖ {{disponibilita}} ‖ {{pubblicato}} ‖ {{immagini}}'
     sortable_fields: [titolo, categoria, marca]
     view_groups:
       - label: Categoria
@@ -58,6 +59,10 @@ collections:
         display_fields: [nome]
         required: false
       - { label: Codice articolo, name: codice, widget: string, required: false }
+      - label: Descrizione breve
+        name: descrizione_breve
+        widget: text
+        hint: Due o tre frasi. Compare nel catalogo e nelle anteprime su WhatsApp/Facebook.
       - label: Prezzo (€, IVA esclusa)
         name: prezzo
         widget: number
@@ -66,25 +71,6 @@ collections:
         min: 0
         required: false
         hint: 'Lascia vuoto per mostrare "Prezzo su richiesta". Se compili le varianti qui sotto, conta il prezzo delle varianti.'
-      - label: Varianti con prezzo diverso (es. Acero / Rovere)
-        name: varianti
-        widget: list
-        required: false
-        summary: '{{fields.nome}} · € {{fields.prezzo}}'
-        hint: 'Facoltativo. Il cliente sceglie la variante nella scheda e paga il suo prezzo; nelle anteprime compare "da" il prezzo più basso.'
-        fields:
-          - { label: Nome, name: nome, widget: string, hint: 'Es. Acero' }
-          - { label: Prezzo (€, IVA esclusa), name: prezzo, widget: number, value_type: float, step: 0.01, min: 0 }
-          - { label: Codice articolo, name: codice, widget: string, required: false }
-      - label: Titolo della scelta
-        name: nome_varianti
-        widget: string
-        required: false
-        hint: 'Es. Finitura, Misura, Colore. Se vuoto: "Versione".'
-      - label: Descrizione breve
-        name: descrizione_breve
-        widget: text
-        hint: Due o tre frasi. Compare nel catalogo e nelle anteprime su WhatsApp/Facebook.
       - label: Disponibilità
         name: disponibilita
         widget: select
@@ -95,12 +81,28 @@ collections:
           - { label: Disponibile, value: disponibile }
           - { label: Su ordinazione, value: su_ordinazione }
           - { label: Esaurito (non ordinabile), value: esaurito }
+      - label: Varianti con prezzo diverso (es. Acero / Rovere)
+        name: varianti
+        widget: list
+        required: false
+        summary: '{{fields.nome}} · € {{fields.prezzo}}'
+        hint: 'Facoltativo. Il cliente sceglie la variante nella scheda e paga il suo prezzo; nelle anteprime compare "da" il prezzo più basso.'
+        fields:
+          - { label: Nome, name: nome, widget: string, hint: 'Es. Acero' }
+          - { label: 'Prezzo (€, IVA esclusa)', name: prezzo, widget: number, value_type: float, step: 0.01, min: 0 }
+          - { label: Codice articolo, name: codice, widget: string, required: false }
+      - label: Titolo della scelta
+        name: nome_varianti
+        widget: string
+        required: false
+        hint: 'Es. Finitura, Misura, Colore. Se vuoto: "Versione".'
       - label: Foto
         name: immagini
         widget: list
         hint: La prima foto è quella principale. Meglio foto su sfondo bianco.
         field: { label: Foto, name: foto, widget: image }
         required: false
+      - { label: Descrizione completa, name: body, widget: markdown, required: false }
       - label: Specifiche tecniche
         name: specifiche
         widget: list
@@ -114,6 +116,7 @@ collections:
         name: documenti
         widget: list
         required: false
+        default: [] # senza, ogni prodotto nuovo nasce con un documento vuoto e non si salva
         summary: '{{fields.titolo}}'
         hint: I clienti che hanno acquistato il prodotto li ritrovano nella loro area clienti.
         fields:
@@ -129,6 +132,8 @@ collections:
               - { label: Scheda tecnica o di sicurezza, value: scheda }
               - { label: Altro, value: altro }
           - { label: File (PDF), name: file, widget: file }
+      - { label: Pubblicato, name: pubblicato, widget: boolean, default: true }
+      - { label: In evidenza nella home, name: in_evidenza, widget: boolean, default: false }
       - label: Materiale di consumo (riordino rapido)
         name: consumabile
         widget: boolean
@@ -141,6 +146,13 @@ collections:
         min: 0
         required: false
         hint: Per le apparecchiature. Il cliente riceve un promemoria prima della scadenza. Vuoto = 12 mesi per le apparecchiature; 0 = nessuna manutenzione.
+      - label: Simulatore interattivo
+        name: simulatore
+        widget: select
+        required: false
+        options:
+          - { label: Schermo Winback BACK4, value: back4 }
+        hint: Mostra nella scheda il simulatore dello schermo del dispositivo.
       - label: Da abbinare (consumabili e accessori)
         name: consigliati
         widget: relation
@@ -151,16 +163,6 @@ collections:
         multiple: true
         required: false
         hint: 'Compaiono nella scheda sotto "Da abbinare". Se lo lasci vuoto il sito sceglie da solo (es. creme conduttrici per la tecar, elettrodi per l’elettroterapia).'
-      - label: Simulatore interattivo
-        name: simulatore
-        widget: select
-        required: false
-        options:
-          - { label: Schermo Winback BACK4, value: back4 }
-        hint: Mostra nella scheda il simulatore dello schermo del dispositivo.
-      - { label: In evidenza nella home, name: in_evidenza, widget: boolean, default: false }
-      - { label: Pubblicato, name: pubblicato, widget: boolean, default: true }
-      - { label: Descrizione completa, name: body, widget: markdown, required: false }
 
   - name: novita
     label: Novità
@@ -310,11 +312,11 @@ collections:
           - { label: Slogan, name: slogan, widget: string }
           - { label: Logo (facoltativo), name: logo, widget: image, required: false, hint: 'Se vuoto viene usato il logo grafico del sito.' }
           - { label: Anno di fondazione, name: anno_fondazione, widget: number, value_type: int }
+          - { label: Partita IVA, name: piva, widget: string }
           - { label: Indirizzo, name: indirizzo, widget: string }
           - { label: CAP, name: cap, widget: string }
           - { label: Città, name: citta, widget: string }
           - { label: Provincia, name: provincia, widget: string }
-          - { label: Partita IVA, name: piva, widget: string }
           - { label: Telefono, name: telefono, widget: string, required: false }
           - { label: Numero WhatsApp, name: whatsapp, widget: string, required: false, hint: 'Es. 333 1234567. Attiva il pulsante verde WhatsApp su tutto il sito.' }
           - { label: Email, name: email, widget: string, required: false }
@@ -323,7 +325,7 @@ collections:
           - { label: Facebook, name: facebook, widget: string, required: false, hint: 'Link alla pagina Facebook' }
           - { label: Accesso con Google nell'area clienti, name: accesso_google, widget: boolean, default: false, hint: 'Attivalo solo dopo aver inserito GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET su Cloudflare.' }
           - { label: Negozio online attivo, name: negozio_attivo, widget: boolean, hint: 'Se disattivato, i prodotti si possono solo ordinare su WhatsApp o con il modulo.' }
-          - { label: Costo spedizione (€, IVA inclusa), name: spedizione_costo, widget: number, value_type: float, step: 0.01, min: 0 }
-          - { label: Spedizione gratuita per ordini da (€, IVA esclusa), name: spedizione_gratis_da, widget: number, value_type: float, step: 1, min: 0, hint: '0 = spedizione mai gratuita' }
+          - { label: 'Costo spedizione (€, IVA inclusa)', name: spedizione_costo, widget: number, value_type: float, step: 0.01, min: 0 }
+          - { label: 'Spedizione gratuita per ordini da (€, IVA esclusa)', name: spedizione_gratis_da, widget: number, value_type: float, step: 1, min: 0, hint: '0 = spedizione mai gratuita' }
           - { label: Titolo principale della home, name: hero_titolo, widget: string }
           - { label: Testo della home, name: hero_testo, widget: text }

@@ -1,29 +1,194 @@
-/* Anteprima a destra nell'editor: stesso carattere e colori del sito */
+/* Riepilogo a destra nell'editor (public/admin/prodotti.js): stessi colori del pannello, vedi tema.css */
 @font-face {
   font-family: 'Plus Jakarta Sans Variable';
   font-weight: 200 800;
   src: url('/admin/plus-jakarta-sans.woff2') format('woff2-variations');
 }
 
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
 body {
-  font-family: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
-  color: #14212b;
-  line-height: 1.65;
-  padding: 8px 20px;
+  margin: 0;
+  padding: 24px;
+  background: #091525;
+  color: #bccadb;
+  font: 1rem/1.6 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+}
+
+.riquadro {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 20px;
+  border: 1px solid #22405f;
+  border-radius: 14px;
+  background: #10233b;
+  overflow-wrap: anywhere;
+}
+
+.riquadro > * {
+  margin: 0 0 14px;
+}
+
+.riquadro > :last-child {
+  margin-bottom: 0;
+}
+
+.sopra {
+  color: #e0a030;
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 
 h1,
 h2,
-h3 {
-  color: #0f2138;
+h3,
+strong {
+  color: #f1f5fa;
+}
+
+h1 {
+  font-size: 1.6rem;
+  font-weight: 800;
   line-height: 1.2;
 }
 
-a {
-  color: #2f5d8f;
+h2 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
 }
 
-img {
+a {
+  color: #a6cbf3;
+}
+
+/* le foto dei prodotti sono su fondo bianco, come sul sito */
+.foto {
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.foto img {
+  display: block;
   max-width: 100%;
-  border-radius: 12px;
+  max-height: 320px;
+}
+
+.foto--vuota {
+  min-height: 150px;
+  border: 1px dashed #4c6c93;
+  background: none;
+}
+
+.miniature {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.miniature img {
+  width: 64px;
+  height: 64px;
+  border-radius: 9px;
+  background: #fff;
+  object-fit: contain;
+}
+
+.etichette,
+.stati {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.etichette span,
+.stato {
+  padding: 3px 10px;
+  border-radius: 7px;
+  background: #24466f;
+  color: #f1f5fa;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.etichette span {
+  background: #18304e;
+  color: #bccadb;
+}
+
+.stato--disponibile {
+  background: #0f2f23;
+  color: #6fdba0;
+}
+
+.stato--su_ordinazione {
+  background: #35290f;
+  color: #f3c164;
+}
+
+.stato--esaurito {
+  background: #3b1a1b;
+  color: #ff9f92;
+}
+
+.stato--nascosto {
+  background: #18304e;
+  color: #bccadb;
+}
+
+.codice {
+  color: #94a8bf;
+  font-size: 0.9rem;
+}
+
+dl:empty {
+  display: none;
+}
+
+.riga {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 8px 0;
+  border-bottom: 1px solid #22405f;
+}
+
+.riga dd {
+  margin: 0;
+  color: #f1f5fa;
+  font-weight: 600;
+  text-align: right;
+}
+
+.prezzo {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.prezzo span {
+  margin-right: auto;
+}
+
+.prezzo strong {
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+
+.testo img {
+  max-width: 100%;
+  border-radius: 11px;
+}
+
+ul {
+  margin: 0;
+  padding-left: 20px;
 }
