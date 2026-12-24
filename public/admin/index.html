@@ -43,6 +43,7 @@
       </nav>
       </div>
     </header>
+    <p class="avviso-prova" data-prova hidden>Anteprima: puoi provare tutto, le modifiche non vengono salvate.</p>
     <div id="nc-root"></div>
     <script>
       // Accesso con la password del pannello ordini (pagina /cms-accesso/) invece dell'account GitHub
@@ -52,17 +53,41 @@
     <script>
       // l'anteprima dei prodotti usa gli stessi colori e caratteri del sito
       CMS.registerPreviewStyle('/admin/tema-anteprima.css');
-      CMS.init({
-        config: {
-          backend: {
-            name: 'github',
-            repo: 'AntonioGigi/FgItalia',
-            branch: 'main',
-            base_url: window.location.origin,
-            auth_endpoint: 'cms-accesso/',
-          },
-        },
-      });
+      const github = {
+        name: 'github',
+        repo: 'AntonioGigi/FgItalia',
+        branch: 'main',
+        base_url: window.location.origin,
+        auth_endpoint: 'cms-accesso/',
+      };
+
+      // In anteprima sul proprio computer (npm run anteprima) la chiave di GitHub non c'è: l'editor si apre
+      // con una copia dei contenuti (/admin/prova.json, creata solo lì) e le modifiche restano nella pagina.
+      async function contenutiDiProva() {
+        if (!['localhost', '127.0.0.1'].includes(location.hostname)) return null;
+        const r = await fetch('/admin/prova.json').catch(() => null);
+        if (!r?.ok) return null;
+        const albero = {};
+        for (const [percorso, content] of Object.entries(await r.json())) {
+          const parti = percorso.split('/');
+          const nome = parti.pop();
+          let nodo = albero;
+          for (const parte of parti) nodo = nodo[parte] ??= {};
+          nodo[nome] = { content };
+          albero[parti.join('/')] = nodo; // Decap cerca gli elenchi con il percorso intero della cartella
+        }
+        return albero;
+      }
+
+      contenutiDiProva()
+        .catch(() => null)
+        .then((prova) => {
+          if (prova) {
+            window.repoFiles = prova;
+            document.querySelector('[data-prova]').hidden = false;
+          }
+          CMS.init({ config: { backend: prova ? { name: 'test-repo', login: false } : github } });
+        });
 
       // menu a scomparsa sul telefono
       const barra = document.querySelector('[data-barra]');

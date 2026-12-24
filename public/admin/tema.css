@@ -673,3 +673,26 @@ header[class*='-AppHeader'],
 .Toastify__toast--success {
   background: #17704a !important;
 }
+
+/* avviso mostrato solo in anteprima sul proprio computer */
+.avviso-prova {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 300;
+  max-width: calc(100% - 32px);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 9px 16px;
+  border: 1px solid var(--p-ambra);
+  border-radius: 999px;
+  background: var(--p-ambra-fondo);
+  color: var(--p-ambra);
+  font-size: 0.85rem;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.avviso-prova[hidden] {
+  display: none;
+}

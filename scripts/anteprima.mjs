@@ -4,7 +4,7 @@
  * Nel pannello si entra con la password "anteprima": quella vera vale solo sul sito online.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 
 const PORTA = 4400;
@@ -26,6 +26,15 @@ if (await fetch(`http://localhost:${PORTA}/`).then(() => true, () => false)) {
 }
 
 if (spawnSync('npx', ['astro', 'build'], opzioni).status !== 0) process.exit(1);
+
+// copia dei contenuti per provare /admin/ senza la chiave di GitHub (sta solo in dist/, non va mai online)
+const contenuti = {};
+for (const cartella of ['src/content', 'src/data'])
+  for (const voce of readdirSync(cartella, { recursive: true })) {
+    const percorso = `${cartella}/${voce.replaceAll('\\', '/')}`;
+    if (/\.(md|json)$/.test(percorso)) contenuti[percorso] = readFileSync(percorso, 'utf8');
+  }
+writeFileSync('dist/admin/prova.json', JSON.stringify(contenuti));
 
 const server = spawn('npx', ['wrangler', 'dev', '--port', String(PORTA), '--var', 'ADMIN_PASSWORD:anteprima'], opzioni);
 let chiuso = false;

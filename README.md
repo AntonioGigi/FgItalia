@@ -50,7 +50,7 @@ La pubblicazione è automatica con **GitHub Actions** (`.github/workflows/pubbli
    1. GitHub → foto profilo → *Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token*.
    2. Nome "FGItalia pannello", scadenza la più lunga disponibile, *Repository access: Only select repositories* → `FgItalia`.
    3. *Permissions → Repository permissions → Contents: Read and write*. Genera e copia il token.
-   4. Su Cloudflare aggiungi il segreto `GITHUB_CMS_TOKEN` con il token. Alla scadenza crea un token nuovo e sostituiscilo.
+   4. Su Cloudflare (e su Netlify, finché il sito è lì) aggiungi il segreto `GITHUB_CMS_TOKEN` con il token. Alla scadenza crea un token nuovo e sostituiscilo.
 6. **Moduli contatti e corsi:** arrivano nel pannello, scheda *Messaggi*, e per email a `EMAIL_NOTIFICHE` (rispondendo si scrive al cliente).
 7. **Dominio:** su Cloudflare *Add a domain* → `fgitalia.it` (piano Free): Cloudflare copia i record DNS esistenti. **Controlla che ci siano tutti i record della posta Aruba** (MX, `mail`, `pop3`, `smtp`, `imap`, i TXT di SPF/DMARC e i record di Brevo) prima di cambiare i *name server* presso Aruba con quelli indicati da Cloudflare. Poi in *Workers & Pages → fgitalia → Settings → Domains & Routes → Add → Custom domain* aggiungi `www.fgitalia.it` e `fgitalia.it`. I vecchi indirizzi WordPress sono reindirizzati in `public/_redirects`; le intestazioni di sicurezza sono in `public/_headers`.
 
@@ -58,7 +58,7 @@ La pubblicazione è automatica con **GitHub Actions** (`.github/workflows/pubbli
 
 Prova in locale con le funzioni vere: `npm run build && npx wrangler dev` (le variabili di prova vanno in un file `.dev.vars`, escluso da git).
 
-Più comodo: `npm run anteprima` costruisce il sito, lo avvia e apre da solo il browser (per una pagina precisa: `npm run anteprima -- corsi`). Nel pannello in anteprima la password è `anteprima`.
+Più comodo: `npm run anteprima` costruisce il sito, lo avvia e apre da solo il browser (per una pagina precisa: `npm run anteprima -- corsi`). Nel pannello in anteprima la password è `anteprima`; in `/admin/` si entra senza password e le modifiche sono solo di prova.
 
 ## Attivare pagamenti, ordini e avvisi
 
