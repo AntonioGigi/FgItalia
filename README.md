@@ -58,7 +58,7 @@ La pubblicazione è automatica con **GitHub Actions** (`.github/workflows/pubbli
 
 Prova in locale con le funzioni vere: `npm run build && npx wrangler dev` (le variabili di prova vanno in un file `.dev.vars`, escluso da git).
 
-Più comodo: `npm run anteprima` costruisce il sito, lo avvia e apre da solo il browser (per una pagina precisa: `npm run anteprima -- /corsi/`).
+Più comodo: `npm run anteprima` costruisce il sito, lo avvia e apre da solo il browser (per una pagina precisa: `npm run anteprima -- corsi`). Nel pannello in anteprima la password è `anteprima`.
 
 ## Attivare pagamenti, ordini e avvisi
 

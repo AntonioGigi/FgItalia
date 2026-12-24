@@ -42,6 +42,10 @@ import { sito } from '../lib/sito';
         </label>
         <button class="pulsante pulsante--primario" type="submit">Entra</button>
         <p class="errore" role="alert" data-errore-accesso hidden></p>
+        <p class="suggerimento" data-nota-anteprima hidden>
+          Questa è l’anteprima sul tuo computer: la password è <strong>anteprima</strong>. Quella vera vale solo sul sito online. Ordini e
+          clienti veri qui non ci sono.
+        </p>
         <button class="collegamento accesso__modo" type="button" data-modo-accesso>Sei un collaboratore? Entra con la tua email</button>
       </form>
 
@@ -2095,6 +2099,7 @@ import { sito } from '../lib/sito';
         }
       });
 
+      $('[data-nota-anteprima]').hidden = location.hostname !== 'localhost';
       if (invito) void apriInvito(invito);
       else if (gettone) caricaElenco().catch(() => vista('accesso'));
       else vista('accesso');
