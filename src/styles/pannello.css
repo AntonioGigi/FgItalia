@@ -1279,6 +1279,194 @@
   color: var(--p-rosso);
 }
 
+.finanziamento,
+.coefficienti {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--p-bordo);
+  border-radius: 11px;
+  background: var(--p-rialzo);
+}
+
+.finanziamento__testa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.finanziamento h3 {
+  margin: 0;
+  font-size: 1.02rem;
+}
+
+.finanziamento summary {
+  color: var(--p-link);
+  font-size: 0.94rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.finanziamento details[open] summary {
+  margin-bottom: 12px;
+}
+
+.finanziamento__esito {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 9px;
+  background: var(--p-carta);
+}
+
+.finanziamento__esito :is(p, dl, dd) {
+  margin: 0;
+}
+
+.finanziamento__rata {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.finanziamento__rata span {
+  margin-right: auto;
+  color: var(--p-testo-2);
+}
+
+.finanziamento__rata strong {
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.finanziamento__rata :is(strong, small) {
+  white-space: nowrap;
+}
+
+/* selettori e campi di testo alti uguali, così le etichette restano in riga */
+:is(.finanziamento, .coefficienti) .campi :is(input, select) {
+  height: 46px;
+}
+
+.finanziamento__esito dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  font-size: 0.9rem;
+}
+
+.finanziamento__esito dt {
+  color: var(--p-testo-3);
+}
+
+.finanziamento__esito dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.finanziamento__manca {
+  color: var(--p-ambra);
+}
+
+.finanziamento__piano > div {
+  max-height: 380px;
+  overflow: auto;
+}
+
+.finanziamento__piano table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.finanziamento__piano :is(th, td) {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--p-bordo);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.finanziamento__piano :is(th, td):first-child {
+  text-align: left;
+}
+
+.finanziamento__piano th {
+  position: sticky;
+  top: 0;
+  background: var(--p-blu);
+  font-weight: 600;
+}
+
+.impostazioni .riquadro--largo {
+  grid-column: 1 / -1;
+  grid-template-rows: none;
+  justify-items: stretch;
+}
+
+.coefficienti__elenco {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr));
+  align-items: start;
+  gap: 14px;
+}
+
+.coefficienti > .collegamento {
+  justify-self: start;
+}
+
+.coefficienti__righe {
+  display: grid;
+  gap: 8px;
+}
+
+.coefficienti__testa,
+.coefficienti__riga {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) minmax(0, 1fr) 116px 30px;
+  align-items: center;
+  gap: 8px;
+}
+
+.coefficienti__testa {
+  font-size: 0.86rem;
+  color: var(--p-testo-2);
+}
+
+.coefficienti__riga output {
+  font-size: 0.86rem;
+  color: var(--p-testo-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.coefficienti__riga button {
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--p-rosso);
+  cursor: pointer;
+}
+
+.coefficienti__riga button:hover {
+  background: var(--p-rosso-fondo);
+}
+
+/* sul telefono la rata di esempio lascia posto ai campi */
+@media (max-width: 560px) {
+  .coefficienti__testa,
+  .coefficienti__riga {
+    grid-template-columns: 62px minmax(0, 1fr) minmax(0, 1fr) 30px;
+  }
+
+  .coefficienti__testa span:nth-child(4),
+  .coefficienti__riga output {
+    display: none;
+  }
+}
+
 .riepilogo {
   position: sticky;
   top: 24px;

@@ -1,3 +1,4 @@
+import { calcolaFinanziamento, TIPI_FINANZIAMENTO } from '../../src/lib/finanziamenti';
 import { euro } from '../../src/lib/negozio';
 import { sito } from '../../src/lib/sito';
 import { variabile, variabileFacoltativa, urlSito } from './ambiente';
@@ -385,6 +386,17 @@ ${p.note ? `<p><strong>Note del cliente:</strong> ${escape(p.note)}</p>` : ''}`,
   };
 }
 
+/** Le rate di leasing, noleggio o prestito proposte nel preventivo */
+function rateEmail(p: Preventivo) {
+  const righe = (p.finanziamenti ?? []).flatMap((f) => {
+    const c = calcolaFinanziamento(f, p);
+    if ('errore' in c) return [];
+    const { nome, ivaEsclusa } = TIPI_FINANZIAMENTO[f.tipo];
+    return [`<li><strong>${nome}, ${f.mesi} mesi:</strong> ${euro(c.rataCent)}${ivaEsclusa ? ' + IVA' : ''} al mese</li>`];
+  });
+  return righe.length ? `<p>Puoi pagare anche a rate (simulazione indicativa, i dettagli sono nel PDF):</p><ul>${righe.join('')}</ul>` : '';
+}
+
 export function emailPreventivoCliente(p: Preventivo, messaggio?: string) {
   const intestato = p.cliente.fatturazione.ragioneSociale || p.cliente.nome;
   return {
@@ -396,6 +408,7 @@ export function emailPreventivoCliente(p: Preventivo, messaggio?: string) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">
 ${p.righe.map((r) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e2e8ec">${r.quantita} × ${escape(r.titolo)}</td><td align="right" style="border-bottom:1px solid #e2e8ec;white-space:nowrap">${euro(r.totaleNettoCent)} + IVA</td></tr>`).join('')}
 <tr><td style="padding:8px 0;font-weight:bold">Totale IVA inclusa</td><td align="right" style="font-weight:bold">${euro(p.totaleCent)}</td></tr></table>
+${rateEmail(p)}
 <p>L’offerta è valida fino al ${dataBreve(p.validoFino)}. Per confermare basta rispondere a questa email${sito.telefono ? ` o chiamarci al ${escape(sito.telefono)}` : ''}.</p>
 ${p.cliente.id ? pulsante('Vedi i tuoi preventivi', linkAccount('preventivi')) : ''}`,
     ),

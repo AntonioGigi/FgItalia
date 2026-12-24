@@ -1,5 +1,6 @@
 import { getStore } from './archivio';
 import { ALIQUOTA_IVA, calcolaTotali, centesimi, type Catalogo, type RigaCarrello } from '../../src/lib/negozio';
+import type { Finanziamento } from '../../src/lib/finanziamenti';
 import type { Cliente, DatiFatturazione } from './clienti';
 
 /** Preventivi scaricati dai clienti e richieste di assistenza tecnica */
@@ -33,6 +34,8 @@ export interface Preventivo {
   ivaCent: number;
   totaleCent: number;
   note?: string;
+  /** leasing, noleggio e prestito proposti: il piano si ricalcola da qui e dai totali */
+  finanziamenti?: Finanziamento[];
   /** "fgitalia" per i preventivi fatti a mano dal pannello, assente per quelli scaricati dal carrello */
   autore?: 'fgitalia';
   modificato?: string;
@@ -105,6 +108,7 @@ export interface DatiPreventivoManuale {
   spedizione?: number;
   validitaGiorni?: number;
   note?: string;
+  finanziamenti?: Finanziamento[];
 }
 
 /**
@@ -146,6 +150,7 @@ export function creaPreventivoManuale(numero: string, d: DatiPreventivoManuale, 
     ivaCent,
     totaleCent: imponibileCent + ivaCent,
     ...(d.note?.trim() && { note: d.note.trim() }),
+    ...(d.finanziamenti?.length && { finanziamenti: d.finanziamenti }),
     autore: 'fgitalia',
     ...(creato && { modificato: adesso.toISOString() }),
   };

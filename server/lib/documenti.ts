@@ -1,7 +1,9 @@
+import { calcolaFinanziamento, TIPI_FINANZIAMENTO, type Finanziamento } from '../../src/lib/finanziamenti';
+import { euro } from '../../src/lib/negozio';
 import { sito } from '../../src/lib/sito';
 import type { DatiFatturazione } from './clienti';
 import { STATI, type Ordine } from './ordini';
-import { creaLettera, creaPdf } from './pdf';
+import { creaLettera, creaPdf, type SoluzionePdf } from './pdf';
 import type { Preventivo } from './pratiche';
 
 /** PDF dei preventivi e dei riepiloghi d'ordine, per l'area clienti e per il pannello */
@@ -21,9 +23,48 @@ const intestatario = (nome: string, email: string, f: DatiFatturazione & { nome?
     [email, telefono].filter(Boolean).join(' · ') || undefined,
   ].filter((r): r is string => !!r);
 
+const percento = (n: number) => `${String(n).replace('.', ',')}%`;
+
+/** Riquadro (e piano) di una soluzione di pagamento per il PDF del preventivo */
+function soluzionePdf(f: Finanziamento, p: Preventivo): SoluzionePdf | null {
+  const c = calcolaFinanziamento(f, p);
+  if ('errore' in c) return null;
+  const tipo = TIPI_FINANZIAMENTO[f.tipo];
+  const iva = tipo.ivaEsclusa ? ' + IVA' : '';
+  const spese = [f.speseIniziali && `spese iniziali ${euro(Math.round(f.speseIniziali * 100))}`, f.speseRata && `${euro(Math.round(f.speseRata * 100))} di spese per ogni rata`].filter(Boolean);
+  const rate = (n: number) => `${n} ${tipo.ivaEsclusa ? (n === 1 ? 'canone' : 'canoni') : n === 1 ? 'rata' : 'rate'}`;
+  return {
+    titolo: `${tipo.nome} · ${f.mesi} mesi`,
+    etichettaRata: `${tipo.rata} mensile`,
+    rata: euro(c.rataCent),
+    sottoRata: tipo.ivaEsclusa ? '+ IVA' : 'IVA inclusa nel prezzo',
+    righe: [
+      `${f.importo != null ? f.descrizione || 'Importo' : 'Importo del preventivo'}: ${euro(c.importoCent)}${iva}`,
+      [c.anticipoCent && `Anticipo ${percento(f.anticipo)}: ${euro(c.anticipoCent)}${iva}`, `${rate(f.mesi)} da ${euro(c.rataCent)}${iva}`, c.riscattoCent && `riscatto finale ${percento(f.riscatto)}: ${euro(c.riscattoCent)}${iva}`]
+        .filter(Boolean)
+        .join(' · '),
+      ...(spese.length ? [`Oltre a ${spese.join(' e ')}`] : []),
+      ...(f.tipo === 'prestito' ? [`Totale da pagare ${euro(c.totaleCent)} · TAN ${percento(c.tan!)} · TAEG indicativo ${percento(c.taeg ?? c.tan!)}`] : []),
+    ],
+    ...(f.pianoInPdf && {
+      piano:
+        f.tipo === 'noleggio'
+          ? {
+              colonne: ['N.', 'Canone', 'Totale pagato', 'Canoni residui'],
+              righe: c.piano.map((r) => [String(r.numero), ...[r.rataCent, r.pagatoCent, r.residuoCent].map(euro)]),
+            }
+          : {
+              colonne: ['N.', tipo.rata, 'Quota capitale', 'Quota interessi', 'Debito residuo'],
+              righe: c.piano.map((r) => [String(r.numero), ...[r.rataCent, r.capitaleCent!, r.interessiCent!, r.residuoCent].map(euro)]),
+            },
+    }),
+  };
+}
+
 export function pdfPreventivo(p: Preventivo, origine?: string) {
   const scadenza = dataBreve(`${p.validoFino}T12:00:00`);
   const daFgitalia = p.autore === 'fgitalia';
+  const finanziamenti = (p.finanziamenti ?? []).map((f) => soluzionePdf(f, p)).filter((f): f is SoluzionePdf => !!f);
   return creaPdf(
     {
       titolo: 'Preventivo',
@@ -51,7 +92,11 @@ export function pdfPreventivo(p: Preventivo, origine?: string) {
         { etichetta: 'IVA 22%', cent: p.ivaCent },
         { etichetta: 'Totale IVA inclusa', cent: p.totaleCent, forte: true },
       ],
+      finanziamenti,
       note: [
+        ...(finanziamenti.length
+          ? ['Le soluzioni di pagamento sono simulazioni indicative e non costituiscono offerta contrattuale: importi, tassi e condizioni definitivi sono quelli della società finanziaria, che valuta e approva la richiesta.']
+          : []),
         ...(p.referente
           ? [`Il tuo referente: ${[p.referente.nome, p.referente.telefono && `tel. ${p.referente.telefono}`, p.referente.email].filter(Boolean).join(' · ')}.`]
           : []),

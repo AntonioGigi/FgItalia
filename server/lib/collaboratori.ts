@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { getStore } from './archivio';
 import { variabile } from './ambiente';
 import type { DueFattori } from './dueFattori';
+import { TABELLE_VUOTE, type TabellaCoefficienti } from '../../src/lib/finanziamenti';
 import type { Preventivo } from './pratiche';
 
 /**
@@ -116,6 +117,12 @@ export async function leggiImpostazioni(): Promise<ImpostazioniCollaboratori> {
   };
 }
 export const salvaImpostazioni = (i: ImpostazioniCollaboratori) => archivioImpostazioni().setJSON(CHIAVE_IMPOSTAZIONI, i);
+
+/** Coefficienti di leasing, noleggio e prestito usati nei preventivi */
+const CHIAVE_COEFFICIENTI = 'coefficienti-finanziamento';
+export const leggiTabelle = async (): Promise<TabellaCoefficienti[]> =>
+  ((await archivioImpostazioni().get(CHIAVE_COEFFICIENTI, { type: 'json' })) as { tabelle: TabellaCoefficienti[] } | null)?.tabelle ?? TABELLE_VUOTE;
+export const salvaTabelle = (tabelle: TabellaCoefficienti[]) => archivioImpostazioni().setJSON(CHIAVE_COEFFICIENTI, { tabelle });
 
 // ——— gettoni di accesso e inviti ———
 

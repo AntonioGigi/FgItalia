@@ -118,6 +118,16 @@ import { sito } from '../lib/sito';
             <button type="button" class="pulsante pulsante--contorno" data-copia-sicurezza>Scarica la copia</button>
           </div>
           <p class="esito esito--prova" role="status" data-esito-prova hidden></p>
+          <form class="riquadro riquadro--largo" id="coefficienti" data-modulo-coefficienti novalidate>
+            <h2>Coefficienti di leasing, noleggio e prestito</h2>
+            <p>Il coefficiente è la rata mensile ogni 100 € finanziati: con 2,45 su 10.000 € la rata è di 245 €. Le tabelle che compili qui si scelgono da ogni preventivo; quelle vuote non compaiono. Se il coefficiente cambia con l’importo, aggiungi una riga per ogni scaglione.</p>
+            <div class="coefficienti__elenco" data-tabelle-coefficienti></div>
+            <div class="azioni-preventivo">
+              <button type="button" class="pulsante pulsante--contorno" data-nuova-tabella>+ Nuova tabella</button>
+              <button type="submit" class="pulsante pulsante--primario">Salva i coefficienti</button>
+            </div>
+            <p class="esito" role="status" data-esito-coefficienti hidden></p>
+          </form>
         </div>
         <div class="riquadro collaboratori" data-barra-collaboratori hidden>
           <form class="collaboratori__invita" data-invita-collaboratore>
@@ -351,6 +361,18 @@ import { sito } from '../lib/sito';
             </div>
           </fieldset>
 
+          <fieldset>
+            <legend>Finanziamento</legend>
+            <p class="suggerimento">Facoltativo: aggiungi una o più soluzioni e il cliente trova le rate nel PDF. Puoi finanziare tutto il preventivo o un importo a parte, anche per un prodotto che non è sul sito.</p>
+            <div class="voci" data-soluzioni></div>
+            <div class="aggiungi">
+              <button type="button" class="pulsante pulsante--contorno" data-aggiungi-soluzione="leasing">+ Leasing</button>
+              <button type="button" class="pulsante pulsante--contorno" data-aggiungi-soluzione="noleggio">+ Noleggio operativo</button>
+              <button type="button" class="pulsante pulsante--contorno" data-aggiungi-soluzione="prestito">+ Prestito personale</button>
+            </div>
+            <p class="suggerimento" data-solo-titolare>I coefficienti predefiniti si scrivono in <a href="#impostazioni" target="_blank">Impostazioni</a>.</p>
+          </fieldset>
+
           </div>
 
           <aside class="riepilogo" aria-label="Riepilogo del preventivo">
@@ -383,6 +405,8 @@ import { sito } from '../lib/sito';
     <script>
       import { euro } from '../lib/negozio';
       import { paginaProdotto } from '../lib/varianti';
+      import { editorCoefficienti, leggiImporto, soluzioniPreventivo } from '../lib/pannello-finanziamenti';
+      import type { Finanziamento, TabellaCoefficienti, TipoFinanziamento } from '../lib/finanziamenti';
 
       type Stato = 'in_attesa_pagamento' | 'ricevuto' | 'in_lavorazione' | 'spedito' | 'consegnato' | 'annullato';
       interface Indirizzo {
@@ -660,7 +684,7 @@ import { sito } from '../lib/sito';
           $('[data-ordini]').innerHTML = '';
           $('[data-vuoto]').hidden = true;
           $('[data-esito-prova]').hidden = true;
-          return;
+          return void disegnaCoefficienti();
         }
         ridisegnaRighe();
       }
@@ -1220,6 +1244,7 @@ import { sito } from '../lib/sito';
         righe: { id: string; titolo: string; codice?: string; quantita: number; listinoCent?: number; sconto?: number; nettoCent: number }[];
         spedizioneNettoCent: number;
         note?: string;
+        finanziamenti?: Finanziamento[];
         creatoDa?: { id: string; nome: string };
         stato?: StatoPreventivo;
         approvazione?: { scontoRichiesto: number; motivi?: string[]; richiesta: string; approvato?: string };
@@ -1256,21 +1281,18 @@ import { sito } from '../lib/sito';
       let preventivi: PreventivoInElenco[] = [];
       let voci: VocePreventivo[] = [];
       let preventivoAperto: string | undefined;
-      let strumenti: Promise<{ prodotti: ProdottoSito[]; clienti: ClienteRegistrato[] }> | undefined;
+      let strumenti: Promise<{ prodotti: ProdottoSito[]; clienti: ClienteRegistrato[]; tabelle: TabellaCoefficienti[] }> | undefined;
       const modPrev = () => $<HTMLFormElement>('[data-modulo-preventivo]');
       const campo = (nome: string) => modPrev().elements.namedItem(nome) as HTMLInputElement;
-      /** "1.234,50" o "1234.5" → 1234.5 */
-      const leggiNumero = (v: string) => {
-        const pulito = v.trim().replace(/[€\s]/g, '');
-        const n = Number(/,\d{1,2}$/.test(pulito) ? pulito.replace(/\./g, '').replace(',', '.') : pulito.replace(',', '.'));
-        return Number.isFinite(n) ? n : NaN;
-      };
+      const leggiNumero = leggiImporto;
       const numeroInCampo = (n: number) => (Number.isFinite(n) ? String(Math.round(n * 100) / 100).replace('.', ',') : '');
       const giorno = (iso: string) => new Intl.DateTimeFormat('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso.length === 10 ? `${iso}T12:00:00` : iso));
 
       function caricaStrumenti() {
-        strumenti ??= api({ azione: 'preventivo-strumenti' }).catch(() => ({ prodotti: [], clienti: [] }));
-        void strumenti.then(({ prodotti, clienti }) => {
+        strumenti ??= api({ azione: 'preventivo-strumenti' }).catch(() => ({ prodotti: [], clienti: [], tabelle: [] }));
+        void strumenti.then(({ prodotti, clienti, tabelle }) => {
+          soluzioni.impostaTabelle(tabelle);
+          disegnaRiepilogo();
           $('[data-elenco-prodotti]').innerHTML = prodotti
             .map((p) => `<option value="${escape(p.titolo)}">${p.prezzo ? `${euro(Math.round(p.prezzo * 100))} + IVA` : 'prezzo su richiesta'}</option>`)
             .join('');
@@ -1400,6 +1422,7 @@ import { sito } from '../lib/sito';
         for (const sel of ['[data-scarica-preventivo]', '[data-duplica-preventivo]', '[data-elimina-preventivo]']) $(sel).hidden = !preventivoAperto;
         disegnaStatoPreventivo(copia ? undefined : p);
         $('[data-esito-preventivo]').hidden = true;
+        soluzioni.carica(p?.finanziamenti);
         disegnaVoci();
         caricaStrumenti();
         filtro = 'preventivi';
@@ -1432,8 +1455,48 @@ import { sito } from '../lib/sito';
         return { imponibile, iva, totale: imponibile + iva, spedizione };
       }
 
+      const soluzioni = soluzioniPreventivo(
+        $('[data-soluzioni]'),
+        () => {
+          const t = totaliVoci();
+          return { imponibileCent: t.imponibile, totaleCent: t.totale };
+        },
+        () => disegnaRiepilogo(),
+      );
+      document.querySelectorAll<HTMLElement>('[data-aggiungi-soluzione]').forEach((b) =>
+        b.addEventListener('click', () => soluzioni.aggiungi(b.dataset.aggiungiSoluzione as TipoFinanziamento)),
+      );
+
+      const coefficienti = editorCoefficienti($('[data-tabelle-coefficienti]'));
+      const esitoCoefficienti = (testo: string, errore = false) => {
+        const esito = $('[data-esito-coefficienti]');
+        esito.textContent = testo;
+        esito.dataset.errore = String(errore);
+        esito.hidden = !testo;
+      };
+      async function disegnaCoefficienti() {
+        esitoCoefficienti('');
+        try {
+          coefficienti.carica(await api({ azione: 'coefficienti-leggi' }));
+        } catch (err) {
+          esitoCoefficienti((err as Error).message, true);
+        }
+      }
+      $('[data-nuova-tabella]').addEventListener('click', () => coefficienti.aggiungi());
+      $('[data-modulo-coefficienti]').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          coefficienti.carica(await api({ azione: 'coefficienti-salva', tabelle: coefficienti.dati() }));
+          strumenti = undefined; // il prossimo preventivo usa le tabelle nuove
+          esitoCoefficienti('Coefficienti salvati: li trovi nei nuovi preventivi.');
+        } catch (err) {
+          esitoCoefficienti((err as Error).message, true);
+        }
+      });
+
       function disegnaRiepilogo() {
         const t = totaliVoci();
+        soluzioni.aggiorna();
         const testo = (n: string) => escape(campo(n).value.trim());
         const nome = testo('ragioneSociale') || testo('nome');
         const sotto = [testo('ragioneSociale') && testo('nome'), testo('email') || testo('telefono')].filter(Boolean).join(' · ');
@@ -1460,7 +1523,8 @@ import { sito } from '../lib/sito';
             <div><dt>Imponibile</dt><dd>${euro(t.imponibile)}</dd></div>
             <div><dt>IVA 22%</dt><dd>${euro(t.iva)}</dd></div>
             <div class="riepilogo__totale"><dt>Totale</dt><dd>${euro(t.totale)}</dd></div>
-          </dl>`;
+          </dl>
+          ${soluzioni.riepilogo()}`;
       }
 
       function importoVoce(v: VocePreventivo) {
@@ -1517,7 +1581,7 @@ import { sito } from '../lib/sito';
       });
 
       modPrev().addEventListener('input', (e) => {
-        if (!(e.target as HTMLElement).closest('[data-voci]')) disegnaRiepilogo(); // le righe ci pensano da sole
+        if (!(e.target as HTMLElement).closest('[data-voci], [data-soluzioni]')) disegnaRiepilogo(); // righe e finanziamenti ci pensano da soli
       });
 
       $('[data-invia-email]').addEventListener('change', (e) => {
@@ -1589,6 +1653,8 @@ import { sito } from '../lib/sito';
         if (!daSalvare.length) return errore('Aggiungi almeno un prodotto.');
         const sbagliata = daSalvare.findIndex((v) => !v.titolo.trim() || !(v.quantita > 0) || !(v.prezzo >= 0) || !(v.sconto >= 0 && v.sconto <= 100));
         if (sbagliata >= 0) return errore(`Controlla la riga ${voci.indexOf(daSalvare[sbagliata]) + 1}: servono descrizione, quantità e prezzo (lo sconto da 0 a 100).`);
+        const erroreFinanziamento = soluzioni.errore();
+        if (erroreFinanziamento) return errore(erroreFinanziamento);
         const d = new FormData(modPrev());
         const invia = d.get('inviaEmail') === 'on';
         if (invia && !campo('email').value.trim()) return errore('Per mandarlo per email serve l’email del destinatario.');
@@ -1605,6 +1671,7 @@ import { sito } from '../lib/sito';
             spedizione: leggiNumero(String(d.get('spedizione') ?? '0')) || 0,
             validitaGiorni: Number(d.get('validitaGiorni')) || 30,
             note: d.get('note'),
+            finanziamenti: soluzioni.dati(),
             inviaEmail: invia,
             messaggio: d.get('messaggio'),
           });
