@@ -30,7 +30,7 @@ collections:
     create: true
     extension: md
     slug: '{{titolo}}'
-    summary: '{{titolo}}{{codice | prefix(" · ")}}'
+    summary: "{{titolo}}{{codice | ternary(' · ','')}}{{codice}}"
     sortable_fields: [titolo, categoria, marca]
     view_groups:
       - label: Categoria
@@ -89,6 +89,8 @@ collections:
         name: disponibilita
         widget: select
         default: disponibile
+        required: false # molti prodotti non ce l'hanno scritta: senza questa riga non si riuscirebbe a salvarli
+        hint: 'Se vuoto vale "Disponibile".'
         options:
           - { label: Disponibile, value: disponibile }
           - { label: Su ordinazione, value: su_ordinazione }

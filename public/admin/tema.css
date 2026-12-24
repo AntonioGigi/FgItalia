@@ -1,6 +1,8 @@
 /*
- * Tema del pannello "Prodotti e contenuti" (Decap CMS) con i colori e il carattere del sito.
+ * Tema del pannello "Prodotti e contenuti" (Decap CMS): stessi colori e stesso menu di /gestione-ordini/
+ * (src/styles/pannello.css: se cambi un colore o il menu lì, cambialo anche qui).
  * Decap usa classi generate (css-xxxx-NomeComponente): qui si aggancia la parte stabile del nome.
+ * L'anteprima a destra nell'editor resta bianca: mostra il prodotto come sul sito.
  */
 @font-face {
   font-family: 'Plus Jakarta Sans Variable';
@@ -11,24 +13,58 @@
 }
 
 :root {
-  --blu-900: #0f2138;
-  --blu-800: #1b3557;
-  --blu-700: #24466f;
-  --blu-600: #2f5d8f;
-  --blu-100: #e7edf4;
-  --blu-50: #f4f7fa;
-  --oro: #e0a030;
-  --oro-chiaro: #fbeed3;
-  --grigio-100: #f3f6f8;
-  --grigio-200: #e2e8ec;
-  --grigio-500: #6b7b87;
+  color-scheme: dark;
+  --p-fondo: #091525;
+  --p-lato: #0f2138;
+  --p-carta: #10233b;
+  --p-rialzo: #18304e;
+  --p-bordo: #22405f;
+  --p-bordo-campo: #4c6c93;
+  --p-testo: #f1f5fa;
+  --p-testo-2: #bccadb;
+  --p-testo-3: #94a8bf;
+  --p-primario: #e0a030;
+  --p-primario-forte: #f0b850;
+  --p-su-primario: #0f2138;
+  --p-link: #a6cbf3;
+  --p-blu: #24466f;
+  --p-verde: #6fdba0;
+  --p-verde-fondo: #0f2f23;
+  --p-rosso: #ff9f92;
+  --p-rosso-fondo: #3b1a1b;
+  --p-ambra: #f3c164;
+  --p-ambra-fondo: #35290f;
   --font: 'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --altezza-barra: 59px;
+  /* spazio occupato dal menu: a sinistra sul computer, in alto sugli schermi piccoli */
+  --menu-lato: 248px;
+  --menu-alto: 0px;
+}
+
+@media (max-width: 1100px) {
+  :root {
+    --menu-lato: 0px;
+    --menu-alto: 61px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+::view-transition-group(*) {
+  animation-duration: 0.18s;
 }
 
 html,
 body {
-  background: var(--grigio-100) !important;
+  background: var(--p-fondo) !important;
+}
+
+body {
+  margin: 0;
+  padding: var(--menu-alto) 0 0 var(--menu-lato);
 }
 
 body,
@@ -40,38 +76,47 @@ textarea,
   font-family: var(--font) !important;
 }
 
-/* ——— barra del pannello (colori di src/styles/pannello.css) ——— */
+/* ——— menu del pannello ——— */
 .barra-pannello {
-  position: sticky;
+  view-transition-name: barra;
+  position: fixed;
   top: 0;
+  left: 0;
   z-index: 400;
   display: flex;
-  align-items: center;
-  gap: 16px;
-  height: var(--altezza-barra);
-  padding: 0 16px;
-  background: var(--blu-900);
-  color: #eef2fb;
-  font-family: var(--font);
-  border-bottom: 1px solid #22405f;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 248px;
+  height: 100dvh;
+  padding: 18px 14px 14px;
+  border-right: 1px solid var(--p-bordo);
+  background: var(--p-lato);
+  color: var(--p-testo);
+  font-size: 16px;
+  line-height: 1.55;
+  overflow-y: auto;
+}
+
+.barra-pannello * {
   box-sizing: border-box;
 }
 
 .barra-pannello__logo {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 10px;
-  color: #fff;
+  padding: 0 4px;
+  color: var(--p-testo);
   font-weight: 800;
+  line-height: 1.2;
   text-decoration: none;
-  white-space: nowrap;
 }
 
 .barra-pannello__logo img {
-  height: 48px;
   width: auto;
-  padding: 1px 4px;
-  border-radius: 10px;
+  height: 38px;
+  padding: 2px 4px;
+  border-radius: 9px;
   background: #fff;
 }
 
@@ -79,153 +124,552 @@ textarea,
   display: block;
   font-size: 0.78rem;
   font-weight: 500;
-  color: #94a8bf;
-  line-height: 1.1;
+  color: var(--p-testo-3);
+}
+
+.barra-pannello__menu {
+  display: none;
+}
+
+.barra-pannello__corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.barra-pannello__nuovo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--p-primario);
+  color: var(--p-su-primario);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.barra-pannello__nuovo:hover {
+  background: var(--p-primario-forte);
 }
 
 .barra-pannello nav {
-  display: flex;
-  flex: 1;
-  gap: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  display: grid;
+  gap: 16px;
+}
+
+.barra-pannello__gruppo {
+  display: grid;
+  gap: 2px;
+}
+
+.barra-pannello__gruppo > p {
+  margin: 0 0 4px 12px;
+  font-size: 0.8rem;
+  color: var(--p-testo-3);
 }
 
 .barra-pannello nav a {
-  display: inline-flex;
-  gap: 6px;
+  display: flex;
   align-items: center;
-  padding: 8px 12px;
+  gap: 11px;
+  min-height: 40px;
+  padding: 7px 12px;
   border-radius: 9px;
-  color: #bccadb;
-  font-size: 0.92rem;
+  color: var(--p-testo-2);
+  font-size: 0.95rem;
   font-weight: 500;
   text-decoration: none;
-  white-space: nowrap;
+  transition: background-color 0.18s ease, color 0.18s ease;
 }
 
 .barra-pannello nav a:hover {
-  background: #18304e;
-  color: #fff;
+  background: var(--p-rialzo);
+  color: var(--p-testo);
 }
 
 .barra-pannello nav a[aria-current='page'] {
-  background: var(--blu-700);
+  background: var(--p-blu);
   color: #fff;
   font-weight: 700;
 }
 
-@media (max-width: 720px) {
-  .barra-pannello__logo span {
+.barra-pannello nav a[aria-current='page'] > svg {
+  color: var(--p-primario);
+}
+
+.barra-pannello a:focus-visible,
+.barra-pannello button:focus-visible {
+  outline: 2px solid var(--p-link);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1100px) {
+  .barra-pannello {
+    width: 100%;
+    height: auto;
+    max-height: 100dvh;
+    padding: 9px 14px;
+    border-right: 0;
+    border-bottom: 1px solid var(--p-bordo);
+  }
+
+  .barra-pannello__testa {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .barra-pannello__menu {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0 14px;
+    border: 1px solid var(--p-bordo-campo);
+    border-radius: 9px;
+    background: none;
+    color: var(--p-testo);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .barra-pannello__corpo {
     display: none;
+    margin-top: 14px;
+    padding-bottom: 8px;
+  }
+
+  .barra-pannello[data-aperto] .barra-pannello__corpo {
+    display: flex;
   }
 }
 
-/* ——— intestazione di Decap sotto la nostra barra ——— */
+/* ——— Decap: posizione accanto al menu ——— */
 header[class*='-AppHeader'] {
-  top: var(--altezza-barra) !important;
-  box-shadow: 0 1px 0 var(--grigio-200) !important;
+  top: var(--menu-alto) !important;
 }
 
-/* l'editor occupa tutta la finestra: lo faccio partire sotto la barra */
 [class*='-EditorContainer'] {
-  top: var(--altezza-barra) !important;
-  height: calc(100% - var(--altezza-barra)) !important;
+  top: var(--menu-alto) !important;
+  left: var(--menu-lato) !important;
+  width: calc(100% - var(--menu-lato)) !important;
+  height: calc(100% - var(--menu-alto)) !important;
 }
 
+/* ——— Decap: superfici e testi ——— */
+#nc-root,
+[class*='-AppMainContainer'],
+[class*='-CollectionMain'],
+[class*='-ControlPaneContainer'],
+[class*='-ControlContainer'] {
+  color: var(--p-testo-2) !important;
+}
+
+header[class*='-AppHeader'],
+[class*='-ToolbarContainer'] {
+  background: var(--p-lato) !important;
+  box-shadow: none !important;
+  border-bottom: 1px solid var(--p-bordo) !important;
+}
+
+[class*='-EditorContainer'],
+[class*='-StyledSplitPane'],
+[class*='-NoPreviewContainer'] {
+  background: var(--p-fondo) !important;
+  box-shadow: none !important;
+}
+
+[class*='-ToolbarSection'] {
+  border-color: var(--p-bordo) !important;
+}
+
+[class*='-SidebarContainer'],
+[class*='-CollectionTopContainer'],
+[class*='-ListCard']:not([class*='ListCardLink'], [class*='ListCardTitle']),
+[class*='-GridCard'],
+[class*='-SearchResultContainer'],
+[class*='-SettingsDropdown'],
+[class*='-DropdownList'],
+[class*='-SuggestionsContainer'] {
+  background: var(--p-carta) !important;
+  color: var(--p-testo-2) !important;
+  border: 1px solid var(--p-bordo) !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+}
+
+[class*='-ListCard']:not([class*='ListCardTitle']):hover,
+[class*='-GridCard']:hover {
+  background: var(--p-rialzo) !important;
+}
+
+[class*='-ListCard'] a:hover,
+[class*='-GridCardLink']:hover {
+  background: transparent !important;
+}
+
+[class*='-ListCardTitle'],
+[class*='-CardHeading'],
+[class*='-CollectionTopHeading'],
+[class*='-SidebarHeading'],
+[class*='-GroupHeading'],
+[class*='-BackCollection'],
+[class*='-StyledP'] {
+  color: var(--p-testo) !important;
+}
+
+[class*='-CollectionTopHeading'],
+[class*='-SidebarHeading'],
+[class*='-GroupHeading'] {
+  font-weight: 800 !important;
+}
+
+[class*='-CollectionTopDescription'],
+[class*='-CollectionLabel'],
+[class*='-NoEntriesMessage'],
+[class*='-PaginationMessage'],
+[class*='-ControlHint'] {
+  color: var(--p-testo-3) !important;
+}
+
+[class*='-BackArrow'],
+[class*='-IconWrapper']:not([class*='Avatar']) {
+  color: var(--p-testo-2) !important;
+}
+
+[class*='-AvatarPlaceholderIcon'] {
+  background: var(--p-blu) !important;
+  color: var(--p-testo) !important;
+}
+
+/* ——— Decap: collegamenti e pulsanti ——— */
 [class*='-AppHeaderNavLink'],
 [class*='-AppHeaderSiteLink'],
-[class*='-AppHeaderTestRepoIndicator'] {
-  color: var(--blu-700) !important;
+[class*='-AppHeaderTestRepoIndicator'],
+[class*='-SidebarNavLink'],
+[class*='-ViewControlsButton'],
+[class*='-ControlButton'],
+[class*='-ToolbarToggleLabel'],
+[class*='-TopBarButton'],
+[class*='-ExpandButton'] {
+  color: var(--p-testo-2) !important;
 }
 
-[class*='-AppHeaderNavLink'].header-link-active,
-[class*='-AppHeaderNavLink']:hover {
-  color: var(--blu-900) !important;
-  box-shadow: inset 0 -3px 0 var(--oro);
+[class*='-SidebarNavLink'] {
+  border-left: 0 !important;
+  font-weight: 500 !important;
+  transition: background-color 0.18s ease, color 0.18s ease;
 }
 
-/* pulsanti scuri di Decap → blu del sito; "Nuovo…" → oro */
+[class*='-SidebarNavLink']:hover,
+[class*='-AppHeaderNavLink']:hover,
+[class*='-ViewControlsButton']:hover {
+  color: var(--p-testo) !important;
+}
+
+[class*='-SidebarNavLink']:hover {
+  background: var(--p-rialzo) !important;
+}
+
+[class*='-SidebarNavLink'].sidebar-active {
+  background: var(--p-blu) !important;
+  color: #fff !important;
+  font-weight: 700 !important;
+}
+
+[class*='-SidebarNavLink'].sidebar-active [class*='-IconWrapper'],
+[class*='-AppHeaderNavLink'].header-link-active [class*='-IconWrapper'] {
+  color: var(--p-primario) !important;
+}
+
+[class*='-AppHeaderNavLink'].header-link-active {
+  color: var(--p-testo) !important;
+  box-shadow: inset 0 -3px 0 var(--p-primario);
+}
+
+[class*='-PreviewLink'],
+[class*='-RefreshPreviewButton'],
+[class*='-PreviewButtonContainer'] {
+  color: var(--p-link) !important;
+}
+
 [class*='-AppHeaderQuickNewButton'],
-[class*='-CollectionTopNewButton'] {
+[class*='-CollectionTopNewButton'],
+[class*='-PublishButton'],
+[class*='-LoginButton'],
+[class*='-UploadButton'] {
   border-radius: 999px !important;
-  background: var(--oro) !important;
-  color: var(--blu-900) !important;
-  font-weight: 800 !important;
+  background: var(--p-primario) !important;
+  color: var(--p-su-primario) !important;
+  font-weight: 700 !important;
   box-shadow: none !important;
 }
 
 [class*='-AppHeaderQuickNewButton']:hover,
-[class*='-CollectionTopNewButton']:hover {
-  background: #c98a1c !important;
+[class*='-CollectionTopNewButton']:hover,
+[class*='-PublishButton']:hover,
+[class*='-LoginButton']:hover,
+[class*='-UploadButton']:hover {
+  background: var(--p-primario-forte) !important;
 }
 
-/* schede bianche più morbide, come sul sito */
-[class*='-card-card'] {
-  border-radius: 18px !important;
-  box-shadow: 0 1px 2px rgb(8 22 63 / 0.06), 0 8px 24px rgb(8 22 63 / 0.06) !important;
+[class*='-PublishedToolbarButton'] {
+  border-radius: 999px !important;
+  background: var(--p-verde-fondo) !important;
+  color: var(--p-verde) !important;
 }
 
-[class*='-CollectionTopHeading'],
-[class*='-SidebarHeading'] {
-  color: var(--blu-900) !important;
-  font-weight: 800 !important;
+[class*='-BackStatusUnchanged'] {
+  color: var(--p-verde) !important;
 }
 
-[class*='-SidebarNavLink'] {
-  color: var(--blu-700) !important;
-  font-weight: 600;
+[class*='-BackStatusChanged'] {
+  color: var(--p-ambra) !important;
 }
 
-[class*='-SidebarNavLink'].sidebar-active,
-[class*='-SidebarNavLink']:hover {
-  background: var(--oro-chiaro) !important;
-  border-left-color: var(--oro) !important;
-  color: var(--blu-900) !important;
+[class*='-DeleteButton'],
+[class*='-FileWidgetButtonRemove'] {
+  border-radius: 999px !important;
+  background: var(--p-rosso-fondo) !important;
+  color: var(--p-rosso) !important;
 }
 
-[class*='-ViewControlsButton'] {
-  color: var(--blu-600) !important;
+[class*='-AddButton'],
+[class*='-FileWidgetButton']:not([class*='ButtonRemove']),
+[class*='-ButtonRound'] {
+  background: var(--p-blu) !important;
+  color: var(--p-testo) !important;
 }
 
-/* ——— editor ——— */
-[class*='-ToolbarContainer'] {
-  border-bottom: 1px solid var(--grigio-200);
+[class*='-AddButton'],
+[class*='-FileWidgetButton'] {
+  border-radius: 999px !important;
+}
+
+/* menu a tendina */
+[class*='-DropdownList'] {
+  border-radius: 11px !important;
+  background: var(--p-rialzo) !important;
+}
+
+[class*='-DropdownItem'],
+[class*='-StyledMenuItem'],
+[role='menuitem'] {
+  border-color: var(--p-bordo) !important;
+  background: transparent !important;
+  color: var(--p-testo) !important;
+}
+
+[class*='-DropdownItem']:is(:hover, :focus, .active),
+[class*='-StyledMenuItem']:is(:hover, :focus, .active),
+[role='menuitem']:is(:hover, :focus) {
+  background: var(--p-blu) !important;
+}
+
+/* ——— Decap: campi ——— */
+#nc-root input:not([type='checkbox'], [type='radio']),
+#nc-root textarea,
+#nc-root select,
+[class*='-SearchInput'] {
+  color: var(--p-testo) !important;
+}
+
+#nc-root ::placeholder {
+  color: var(--p-testo-3) !important;
+  opacity: 1;
+}
+
+[class*='-SearchInput'],
+[class*='-ControlPaneContainer'] input:not([type='checkbox'], [type='radio']),
+[class*='-TextControl'],
+[class*='-control'],
+[class*='-VisualEditorContainer'],
+[class*='-RawEditorContainer'] {
+  background-color: var(--p-fondo) !important;
+  color: var(--p-testo) !important;
 }
 
 [class*='-FieldLabel'] {
-  color: var(--blu-800) !important;
-  background-color: var(--blu-100) !important;
-  border-radius: 8px 8px 0 0 !important;
+  padding: 0 0 6px !important;
+  background: none !important;
+  color: var(--p-testo-2) !important;
+  font-size: 0.88rem !important;
+  font-weight: 600 !important;
+  text-transform: none !important;
 }
 
-[class*='-ControlContainer'] input:focus,
-[class*='-ControlContainer'] textarea:focus {
-  outline: none;
+/* i cantucci chiari che Decap disegna accanto alle etichette e sotto i titoli delle schede */
+[class*='-FieldLabel']::before,
+[class*='-FieldLabel']::after {
+  display: none !important;
 }
 
-[class*='-ControlContainer']:focus-within [class*='-FieldLabel'] {
-  background-color: var(--blu-700) !important;
-  color: #fff !important;
+[class*='-CardBody']::after,
+[class*='-GridCard'] ::after {
+  background: none !important;
+  box-shadow: none !important;
 }
 
-[class*='-ControlContainer']:focus-within input,
-[class*='-ControlContainer']:focus-within textarea,
-[class*='-ControlContainer']:focus-within [class*='-control'] {
-  border-color: var(--blu-700) !important;
+[class*='-ControlContainer'] :is(input, textarea, [class*='-control']),
+[class*='-ControlContainer'] > div:not([class*='-ControlTopbar']) {
+  border-color: var(--p-bordo-campo) !important;
+}
+
+[class*='-ControlContainer'] > div:not([class*='-ControlTopbar']),
+[class*='-ControlContainer'] > div > [class^='css-']:not([class*='-Button'], [class*='-ControlHint']) {
+  background-color: var(--p-fondo) !important;
+}
+
+[class*='-ControlContainer'] :is(input, textarea, [class*='-control'], [class*='-container']):focus-within {
+  border-color: var(--p-primario) !important;
+}
+
+/* elenchi di scelta */
+[class*='-container'],
+[class*='-singleValue'],
+[class*='-multiValueLabel'],
+[class*='-indicatorContainer'] {
+  background-color: transparent !important;
+  color: var(--p-testo) !important;
+}
+
+[class*='-multiValue'] {
+  background-color: var(--p-blu) !important;
+}
+
+[class*='-indicatorSeparator'] {
+  background-color: var(--p-bordo-campo) !important;
+}
+
+[class*='-menu']:not([class*='-menuList'], [class*='-menuPortal']) {
+  border: 1px solid var(--p-bordo-campo) !important;
+  background-color: var(--p-rialzo) !important;
+  color: var(--p-testo) !important;
+}
+
+[class*='-option'] {
+  background-color: transparent !important;
+  color: var(--p-testo) !important;
+}
+
+[class*='-option']:hover,
+[class*='-option'][aria-selected='true'] {
+  background-color: var(--p-blu) !important;
+}
+
+/* gruppi di campi (foto, specifiche, varianti) */
+[class*='-TopBarContainer'],
+[class*='ListItemTopBar'],
+[class*='-NestedObjectLabel'] {
+  border-color: var(--p-bordo) !important;
+  background: var(--p-rialzo) !important;
+  color: var(--p-testo-2) !important;
 }
 
 [class*='-ToggleBackground'] {
-  background-color: var(--grigio-200);
+  background-color: var(--p-bordo-campo) !important;
 }
 
-[class*='-ControlHint'] {
-  color: var(--grigio-500) !important;
+[aria-checked='true'] [class*='-ToggleBackground'] {
+  background-color: var(--p-primario) !important;
 }
 
-/* "Pubblica" nel blu del sito */
-[class*='-PublishButton'] {
-  border-radius: 999px !important;
-  background-color: var(--blu-700) !important;
+/* editor di testo */
+[class*='-EditorControlBar'] {
+  background: var(--p-fondo) !important;
+}
+
+[class*='-EditorControlBar'] > * {
+  background: var(--p-rialzo) !important;
+}
+
+[class*='-ControlContainer'] [data-slate-editor],
+[class*='-ControlContainer'] [data-slate-editor] * {
+  color: var(--p-testo) !important;
+}
+
+[class*='-ControlContainer'] [data-slate-editor],
+[class*='-ControlContainer'] div:has(> [data-slate-editor]) {
+  background: var(--p-fondo) !important;
+}
+
+.Resizer {
+  background: var(--p-bordo) !important;
+}
+
+/* finestra delle foto */
+[class*='-StyledModal'] {
+  border: 1px solid var(--p-bordo) !important;
+  background: var(--p-carta) !important;
+  color: var(--p-testo-2) !important;
+}
+
+[class*='-StyledModal'] :is(h1, h2, p, [class*='-CardText'], [class*='-EmptyMessageContainer']) {
+  color: var(--p-testo) !important;
+}
+
+[class*='-StyledModal'] [class*='-Card']:not([class*='-CardText'], [class*='-CardGrid'], [class*='-CardImage']) {
+  border-color: var(--p-bordo) !important;
+  background: var(--p-rialzo) !important;
+}
+
+[class*='-CloseButton'] {
+  background: var(--p-blu) !important;
   color: #fff !important;
+}
+
+[class*='-StyledModal'] [class*='-ActionButton'] {
+  border-radius: 999px !important;
+  background: var(--p-rialzo) !important;
+  color: var(--p-testo-2) !important;
+}
+
+/* pagina di accesso */
+[class*='-StyledAuthenticationPage'],
+[class*='-AuthenticationPage'] {
+  background: transparent !important;
+}
+
+[class*='-CustomIconWrapper'] {
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: #fff;
+}
+
+/* il cursore dentro gli elenchi di scelta non deve coprire la prima lettera */
+[class*='-ControlContainer'] [class*='-control'] input {
+  background: transparent !important;
+}
+
+[class*='-ControlContainer'] [data-slate-editor],
+[class*='-ControlContainer'] div:has(> [data-slate-editor]) {
+  border-color: var(--p-bordo-campo) !important;
+}
+
+[class*='-FileLinks'],
+[class*='-FileLinks'] a {
+  color: var(--p-link) !important;
+}
+
+[class*='-NetlifyCreditIcon'] {
+  filter: brightness(0) invert(0.7);
+}
+
+.Toastify__toast {
+  border-radius: 12px !important;
+  font-family: var(--font) !important;
+}
+
+.Toastify__toast--error {
+  background: #a32a1f !important;
+}
+
+.Toastify__toast--success {
+  background: #17704a !important;
 }

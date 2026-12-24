@@ -523,6 +523,9 @@ import { sito } from '../lib/sito';
         $('[data-richiesta]').hidden = nome !== 'richiesta';
         document.body.dataset.vista = nome; // senza accesso il menu laterale non si vede
         chiudiMenu();
+        // entrata leggera della nuova sezione (niente se il computer chiede meno animazioni)
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+          $(`[data-${nome}]`).animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
         window.scrollTo(0, 0);
       }
 
@@ -826,7 +829,8 @@ import { sito } from '../lib/sito';
             .catch(() => {});
           contaDaApprovare();
         }
-        if (daLink.startsWith('AS-')) apriRichiesta(daLink);
+        if (daLink === 'nuovo-preventivo') nuovoPreventivo(); // dal menu di "Prodotti e contenuti"
+        else if (daLink.startsWith('AS-')) apriRichiesta(daLink);
         else if (daLink.startsWith('PV-')) void apriPreventivo(daLink);
         else if (daLink && daLink !== 'ordini' && !SCHEDE_CON_LINK.includes(daLink)) apri(daLink);
       }
@@ -1279,8 +1283,12 @@ import { sito } from '../lib/sito';
       }
 
       async function disegnaPreventivi() {
-        $('[data-vuoto]').hidden = true;
-        $('[data-ordini]').innerHTML = '<li class="caricamento">Caricamento…</li>';
+        // già scaricati: li mostro subito e intanto li aggiorno, così la pagina non lampeggia
+        if (preventivi.length) mostraPreventivi();
+        else {
+          $('[data-vuoto]').hidden = true;
+          $('[data-ordini]').innerHTML = '<li class="caricamento">Caricamento…</li>';
+        }
         try {
           preventivi = await api({ azione: 'preventivi-elenco' });
         } catch (err) {

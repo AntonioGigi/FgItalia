@@ -73,8 +73,20 @@
   outline-offset: 2px;
 }
 
+/* passaggio morbido tra pannello e "Prodotti e contenuti" (/admin/tema.css ha la stessa regola) */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+::view-transition-group(*) {
+  animation-duration: 0.18s;
+}
+
 /* ——— menu laterale ——— */
 .barra-pannello {
+  view-transition-name: barra; /* resta ferma mentre cambia il contenuto */
   position: sticky;
   top: 0;
   z-index: 20;
@@ -161,6 +173,7 @@
   font-size: 0.95rem;
   font-weight: 500;
   text-decoration: none;
+  transition: background-color 0.18s ease, color 0.18s ease;
 }
 
 .barra-pannello nav a:hover {
@@ -1153,6 +1166,7 @@
 
 .campi {
   display: grid;
+  align-items: end; /* un'etichetta su due righe non deve spingere giù il suo campo */
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 14px;
 }
