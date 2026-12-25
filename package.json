@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "private": true,
   "engines": {
-    "node": ">=20.3.0"
+    "node": ">=22.23.4"
   },
   "scripts": {
     "dev": "astro dev",
@@ -17,7 +17,7 @@
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
     "@netlify/blobs": "^11.1.12",
-    "astro": "5.18.2",
+    "astro": "7.5.3",
     "pdf-lib": "^1.17.1",
     "qrcode": "^1.5.4",
     "stripe": "^22.6.2"

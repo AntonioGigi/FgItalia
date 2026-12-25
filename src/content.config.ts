@@ -1,9 +1,10 @@
-import { defineCollection, reference, z } from 'astro:content';
+import { defineCollection, reference } from 'astro:content';
+import { z } from 'astro/zod';
 import { glob } from 'astro/loaders';
 
 // Il pannello di gestione può salvare i campi facoltativi vuoti come "" o null:
 // li trattiamo come assenti, così un campo lasciato vuoto non blocca la pubblicazione.
-const vuotoComeAssente = <T extends z.ZodTypeAny>(schema: T) =>
+const vuotoComeAssente = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === '' || v === null ? undefined : v), schema.optional());
 
 const categorie = defineCollection({
