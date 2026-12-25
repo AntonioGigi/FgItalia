@@ -4,6 +4,7 @@ import Base from '../../layouts/Base.astro';
 import Icona from '../../components/Icona.astro';
 import Condividi from '../../components/Condividi.astro';
 import CardProdotto from '../../components/CardProdotto.astro';
+import Recensioni from '../../components/Recensioni.astro';
 import SimulatoreBack4 from '../../components/SimulatoreBack4.astro';
 import { prodottiPubblicati, type Prodotto } from '../../lib/catalogo';
 import { sito, soloCifre, linkWhatsApp, prezzo, statiDisponibilita, formatoData } from '../../lib/sito';
@@ -124,6 +125,7 @@ const datiStrutturati = {
           </div>
           <h1>{titolo}</h1>
           {(scelta?.codice ?? codice) && <p class="scheda__codice">Codice: <span data-codice-mostrato>{scelta?.codice ?? codice}</span></p>}
+          <a class="sintesi-recensioni" href="#recensioni" data-sintesi-recensioni hidden></a>
           <p class="scheda__breve">{descrizione_breve}</p>
 
           <p class:list={['scheda__stato', `scheda__stato--${disponibilita}`]}>
@@ -408,6 +410,8 @@ const datiStrutturati = {
       </section>
     )
   }
+
+  <Recensioni prodotto={prodotto.id} />
 
   {
     correlati.length > 0 && (

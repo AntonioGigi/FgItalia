@@ -230,6 +230,8 @@ export async function ordiniCliente(c: Cliente): Promise<Ordine[]> {
 /** Informazioni pubblicate sul sito per l'area clienti (src/pages/api/area-clienti.json.ts) */
 export interface SchedaAreaClienti {
   titolo: string;
+  /** sottocategoria, es. "Tecarterapia" */
+  tipo?: string;
   codice?: string;
   immagine?: string;
   consumabile: boolean;

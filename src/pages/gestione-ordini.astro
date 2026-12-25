@@ -311,6 +311,20 @@ import { sito } from '../lib/sito';
             <button class="pulsante pulsante--primario" type="button" data-approva-preventivo data-solo-titolare hidden>Approva</button>
           </div>
 
+          <details class="riquadro dettatura" data-dettatura>
+            <summary><Icona nome="microfono" dimensione={20} /> <span><strong>Detta il preventivo</strong><small>Di’ cliente, prodotti, sconti e condizioni: i campi si compilano da soli</small></span></summary>
+            <p class="suggerimento">Esempio: “Preventivo per il dottor Mario Rossi, due Genesy 600 con sconto del 10%, una Magnetomed 7200 a 1.500 euro, spedizione 50 euro, valido 15 giorni”.</p>
+            <div class="aggiungi">
+              <button type="button" class="pulsante pulsante--primario dettatura__microfono" data-microfono aria-pressed="false"><Icona nome="microfono" dimensione={18} /> <span>Inizia a parlare</span></button>
+              <p class="suggerimento" data-senza-voce hidden>Questo browser non trascrive la voce: usa Chrome, Edge o Safari, oppure tocca il riquadro e detta con il microfono della tastiera.</p>
+            </div>
+            <label><span>Frase (puoi correggerla o scriverla)</span><textarea rows="3" data-frase></textarea></label>
+            <div class="azioni-preventivo"><button type="button" class="pulsante pulsante--contorno" data-leggi-frase>Rileggi la frase</button></div>
+            <p class="esito" role="status" data-stato-dettatura></p>
+            <div class="dettatura__capito" data-capito hidden></div>
+            <p class="suggerimento">La voce la trascrive il servizio del browser (Google, Microsoft o Apple); il sito non registra l’audio. Non dettare informazioni sulla salute dei pazienti.</p>
+          </details>
+
           <div class="due-colonne">
           <div class="colonna-moduli">
           <fieldset>
@@ -381,12 +395,14 @@ import { sito } from '../lib/sito';
 
           <div class="invio">
             <label class="spunta"><input type="checkbox" name="inviaEmail" data-invia-email /> Manda il PDF al cliente per email quando salvo</label>
+            <label class="spunta"><input type="checkbox" name="promemoria" checked /> Ricorda al cliente la scadenza per email, qualche giorno prima</label>
             <label class="intero" data-campo-messaggio hidden><span>Messaggio nell’email (facoltativo)</span><textarea name="messaggio" rows="3" placeholder="Gentile dottore, come d’accordo le invio il preventivo…"></textarea></label>
           </div>
 
           <div class="azioni-preventivo">
             <button class="pulsante pulsante--primario" type="submit">Salva e scarica il PDF</button>
             <button class="pulsante pulsante--contorno" type="button" data-scarica-preventivo hidden>Scarica il PDF</button>
+            <button class="pulsante pulsante--contorno" type="button" data-accetta-preventivo hidden>Segna come accettato</button>
             <button class="pulsante pulsante--contorno" type="button" data-duplica-preventivo hidden>Duplica</button>
             <button class="collegamento elimina" type="button" data-elimina-preventivo data-solo-titolare hidden>Elimina</button>
             <button class="collegamento elimina" type="button" data-annulla-preventivo data-solo-collaboratore hidden>Annulla il preventivo</button>
@@ -406,6 +422,8 @@ import { sito } from '../lib/sito';
       import { euro } from '../lib/negozio';
       import { paginaProdotto } from '../lib/varianti';
       import { editorCoefficienti, leggiImporto, soluzioniPreventivo } from '../lib/pannello-finanziamenti';
+      import { dettaturaPreventivo } from '../lib/pannello-dettatura';
+      import { corpoRecensione, STATI_RECENSIONE, stelle, type RecensionePannello } from '../lib/pannello-recensioni';
       import type { Finanziamento, TabellaCoefficienti, TipoFinanziamento } from '../lib/finanziamenti';
 
       type Stato = 'in_attesa_pagamento' | 'ricevuto' | 'in_lavorazione' | 'spedito' | 'consegnato' | 'annullato';
@@ -510,7 +528,8 @@ import { sito } from '../lib/sito';
       let richieste: Richiesta[] = [];
       let richiestaAperta: Richiesta | undefined;
       let messaggi: Messaggio[] = [];
-      const SCHEDE_CON_LINK = ['assistenza', 'preventivi', 'messaggi', 'collaboratori', 'registro', 'account', 'impostazioni'];
+      let recensioni: RecensionePannello[] = [];
+      const SCHEDE_CON_LINK = ['assistenza', 'preventivi', 'messaggi', 'recensioni', 'collaboratori', 'registro', 'account', 'impostazioni'];
       // chi usa il pannello: i permessi veri li controlla il server, qui si nasconde solo ciò che non serve
       let ruolo: 'admin' | 'collaboratore' = gettone.startsWith('c.') ? 'collaboratore' : 'admin';
       let scontoMassimo = 10;
@@ -520,7 +539,7 @@ import { sito } from '../lib/sito';
         document.body.dataset.ruolo = r;
         $('[data-utente]').textContent = r === 'collaboratore' ? (nome ?? '') : 'Titolare';
         $('[data-utente-ruolo]').textContent = r === 'collaboratore' ? 'Collaboratore' : 'Accesso completo';
-        if (!titolare() && ['collaboratori', 'registro', 'impostazioni'].includes(filtro)) filtro = 'aperti';
+        if (!titolare() && ['recensioni', 'collaboratori', 'registro', 'impostazioni'].includes(filtro)) filtro = 'aperti';
         if (titolare() && filtro === 'account') filtro = 'aperti';
       }
       impostaUtente(ruolo);
@@ -582,6 +601,11 @@ import { sito } from '../lib/sito';
         preventivi: ['Archivio', 'Preventivi'],
         assistenza: ['Dopo la vendita', 'Assistenza'],
         messaggi: ['Dal sito', 'Messaggi', 'Richieste dai contatti, dimostrazioni e iscrizioni ai corsi. Ti arrivano anche per email.'],
+        recensioni: [
+          'Dal sito',
+          'Recensioni',
+          'Le scrive solo chi ha un ordine consegnato e compaiono nella scheda del prodotto quando le pubblichi (entro un quarto d’ora). Per legge vanno pubblicate anche quelle negative: puoi rispondere, o rifiutare solo per i motivi in elenco.',
+        ],
         collaboratori: [
           'Gestione',
           'Collaboratori',
@@ -597,7 +621,7 @@ import { sito } from '../lib/sito';
         prova: (x: T) => boolean;
       }
       const oggi = () => new Date().toISOString().slice(0, 10);
-      const scaduto = (p: PreventivoInElenco) => p.validoFino < oggi() && p.stato !== 'annullato';
+      const scaduto = (p: PreventivoInElenco) => p.validoFino < oggi() && p.stato !== 'annullato' && !p.accettato;
       const SOTTO_ORDINI: SottoFiltro<Ordine>[] = [
         { id: 'aperti', testo: 'Da gestire', prova: (o) => APERTI.includes(o.stato) },
         { id: 'spediti', testo: 'Spediti', prova: (o) => ['spedito', 'consegnato'].includes(o.stato) },
@@ -606,7 +630,8 @@ import { sito } from '../lib/sito';
       const SOTTO_PREVENTIVI: SottoFiltro<PreventivoInElenco>[] = [
         { id: 'tutti', testo: 'Tutti', prova: () => true },
         { id: 'da_approvare', testo: 'Da approvare', prova: (p) => p.stato === 'da_approvare' },
-        { id: 'validi', testo: 'Validi', prova: (p) => !scaduto(p) && p.stato !== 'annullato' && p.stato !== 'da_approvare' },
+        { id: 'validi', testo: 'Validi', prova: (p) => !scaduto(p) && !p.accettato && p.stato !== 'annullato' && p.stato !== 'da_approvare' },
+        { id: 'accettati', testo: 'Accettati', prova: (p) => !!p.accettato && p.stato !== 'annullato' },
         { id: 'scaduti', testo: 'Scaduti', prova: scaduto },
         { id: 'annullati', testo: 'Annullati', prova: (p) => p.stato === 'annullato' },
         { id: 'carrello', testo: 'Dal carrello', prova: (p) => p.autore === 'cliente' },
@@ -621,8 +646,14 @@ import { sito } from '../lib/sito';
         { id: 'nuovi', testo: 'Da leggere', prova: (m) => !m.archiviato && !m.letto },
         { id: 'archiviati', testo: 'Archiviati', prova: (m) => m.archiviato },
       ];
+      const SOTTO_RECENSIONI: SottoFiltro<RecensionePannello>[] = [
+        { id: 'tutte', testo: 'Tutte', prova: () => true },
+        { id: 'in_attesa', testo: 'Da controllare', prova: (r) => r.stato === 'in_attesa' },
+        { id: 'pubblicata', testo: 'Sul sito', prova: (r) => r.stato === 'pubblicata' },
+        { id: 'rifiutata', testo: 'Rifiutate', prova: (r) => r.stato === 'rifiutata' },
+      ];
       /** filtro scelto in ogni sezione (per gli ordini è `filtro` stesso) */
-      const sottoScelto: Record<string, string> = { preventivi: 'tutti', assistenza: 'tutte', messaggi: 'arrivo' };
+      const sottoScelto: Record<string, string> = { preventivi: 'tutti', assistenza: 'tutte', messaggi: 'arrivo', recensioni: 'tutte' };
 
       /** disegna i filtri con i contatori e restituisce le righe da mostrare, tenendo conto della ricerca */
       function filtra<T>(tutte: T[], filtri: SottoFiltro<T>[], testoDi: (x: T) => unknown[]): T[] {
@@ -658,6 +689,7 @@ import { sito } from '../lib/sito';
         conta('aperti', ordini.filter((o) => APERTI.includes(o.stato)).length);
         conta('assistenza', richieste.filter((r) => r.stato !== 'chiusa').length);
         conta('messaggi', messaggi.filter((m) => !m.letto && !m.archiviato).length);
+        conta('recensioni', recensioni.filter((r) => r.stato === 'in_attesa').length);
       }
 
       let sezioneDisegnata = '';
@@ -673,7 +705,7 @@ import { sito } from '../lib/sito';
         $('[data-testo-sezione]').textContent = testo ?? '';
         $('[data-testo-sezione]').hidden = !testo;
         $('[data-filtri]').innerHTML = '';
-        $('[data-strumenti]').hidden = !['ordini', 'preventivi', 'assistenza', 'messaggi', 'registro'].includes(s);
+        $('[data-strumenti]').hidden = !['ordini', 'preventivi', 'assistenza', 'messaggi', 'recensioni', 'registro'].includes(s);
         for (const nome of ['preventivi', 'collaboratori', 'registro', 'account', 'impostazioni']) $(`[data-barra-${nome}]`).hidden = s !== nome;
         $('[data-ordini]').dataset.sezione = s;
         if (s === 'collaboratori') return void disegnaCollaboratori();
@@ -695,6 +727,7 @@ import { sito } from '../lib/sito';
         if (s === 'ordini') disegnaOrdini();
         else if (s === 'assistenza') disegnaRichieste();
         else if (s === 'messaggi') disegnaMessaggi();
+        else if (s === 'recensioni') disegnaRecensioni();
         else if (s === 'preventivi') mostraPreventivi();
         else if (s === 'registro') mostraRegistro();
       }
@@ -784,6 +817,50 @@ import { sito } from '../lib/sito';
           })
           .join('');
       }
+      function disegnaRecensioni(aperta?: string) {
+        const scelte = filtra(recensioni, SOTTO_RECENSIONI, (r) => [r.nome, r.titolo, r.ordine, r.testo]);
+        mostraVuoto(!scelte.length, 'Nessuna recensione per ora: i clienti possono scriverla dalla pagina dell’ordine, dopo la consegna.');
+        $('[data-ordini]').innerHTML = scelte
+          .map(
+            (r) => `<li class="riga messaggio${r.stato === 'in_attesa' ? ' messaggio--nuovo' : ''}"><details ${r.id === aperta ? 'open' : ''}>
+              <summary class="riga__apri">${celle({
+                titolo: escape(r.nome),
+                sotto: escape(r.testo),
+                meta: escape(r.titolo),
+                metaSotto: giorno(r.creata),
+                importo: stelle(r.voto),
+                stato: `<span class="etichetta-stato" data-stato="${r.stato === 'pubblicata' ? 'consegnato' : r.stato === 'rifiutata' ? 'annullato' : 'ricevuto'}">${STATI_RECENSIONE[r.stato]}</span>`,
+              })}</summary>${corpoRecensione(r, escape)}</details></li>`,
+          )
+          .join('');
+      }
+      async function gestisciRecensione(b: HTMLButtonElement) {
+        const corpo = b.closest<HTMLElement>('[data-recensione-corpo]')!;
+        const id = corpo.dataset.recensioneCorpo!;
+        const cosa = b.dataset.recensione!;
+        const esito = corpo.querySelector<HTMLElement>('[data-esito-recensione]')!;
+        const motivo = corpo.querySelector<HTMLSelectElement>('[data-motivo]')?.value;
+        esito.hidden = true;
+        if (cosa === 'elimina' && !confirm('Eliminare per sempre questa recensione? Fallo solo se te lo chiede chi l’ha scritta.')) return;
+        b.disabled = true;
+        try {
+          if (cosa === 'elimina') {
+            await api({ azione: 'recensione-elimina', id });
+            recensioni = recensioni.filter((r) => r.id !== id);
+          } else {
+            const risposta = corpo.querySelector<HTMLTextAreaElement>('[data-risposta]')!.value;
+            const nuova: RecensionePannello = await api({ azione: 'recensione-aggiorna', id, risposta, ...(cosa !== 'risposta' && { stato: cosa, motivo }) });
+            recensioni = recensioni.map((r) => (r.id === id ? nuova : r));
+          }
+          aggiornaContatori();
+          disegnaRecensioni(cosa === 'risposta' ? id : undefined);
+        } catch (err) {
+          esito.textContent = (err as Error).message;
+          esito.dataset.errore = 'true';
+          esito.hidden = false;
+          b.disabled = false;
+        }
+      }
       async function aggiornaMessaggio(id: string, modifiche: Partial<Pick<Messaggio, 'letto' | 'archiviato'>>) {
         const m: Messaggio = await api({ azione: 'messaggio-aggiorna', id, ...modifiche });
         messaggi = messaggi.map((x) => (x.id === m.id ? m : x));
@@ -838,10 +915,11 @@ import { sito } from '../lib/sito';
           io.vociLibereMassimo ? `voci libere fino a ${euro(Math.round(io.vociLibereMassimo * 100))} l’una` : '',
         ].filter(Boolean);
         $('[data-nota-sconto]').textContent = `Senza approvazione puoi fare preventivi con ${regole.join(', ')}. Oltre, il preventivo va al titolare per l’approvazione prima di poterlo scaricare o inviare.`;
-        [ordini, richieste, messaggi] = await Promise.all([
+        [ordini, richieste, messaggi, recensioni] = await Promise.all([
           api({ azione: 'elenco' }),
           api({ azione: 'assistenza-elenco' }).catch(() => []),
           api({ azione: 'messaggi-elenco' }).catch(() => []),
+          titolare() ? api({ azione: 'recensioni-elenco' }).catch(() => []) : [],
         ]);
         const daLink = decodeURIComponent(location.hash.slice(1));
         if (SCHEDE_CON_LINK.includes(daLink)) filtro = daLink;
@@ -983,6 +1061,8 @@ import { sito } from '../lib/sito';
         const preventivoBtn = t.closest<HTMLElement>('[data-apri-preventivo]');
         if (preventivoBtn) return void apriPreventivo(preventivoBtn.dataset.apriPreventivo!);
         if (t.closest('[data-nuovo-preventivo]')) return void nuovoPreventivo();
+        const recensioneBtn = t.closest<HTMLButtonElement>('button[data-recensione]');
+        if (recensioneBtn) return void gestisciRecensione(recensioneBtn);
         const archivia = t.closest<HTMLElement>('[data-archivia]');
         if (archivia) {
           const m = messaggi.find((x) => x.id === archivia.dataset.archivia);
@@ -1250,6 +1330,8 @@ import { sito } from '../lib/sito';
         approvazione?: { scontoRichiesto: number; motivi?: string[]; richiesta: string; approvato?: string };
         referente?: { nome: string; email: string; telefono?: string };
         storico?: { data: string; chi: string; azione: string }[];
+        promemoria?: boolean;
+        accettato?: string;
       }
       interface PreventivoInElenco {
         numero: string;
@@ -1262,6 +1344,7 @@ import { sito } from '../lib/sito';
         creatoDa?: string;
         stato?: StatoPreventivo;
         scontoRichiesto?: number;
+        accettato?: string;
       }
       type StatoPreventivo = 'da_approvare' | 'approvato' | 'annullato';
       interface ClienteRegistrato {
@@ -1275,6 +1358,7 @@ import { sito } from '../lib/sito';
         titolo: string;
         prezzo: number | null;
         codice: string | null;
+        tipo?: string;
       }
 
       const CAMPI_CLIENTE = ['nome', 'ragioneSociale', 'email', 'telefono', 'via', 'cap', 'citta', 'provincia', 'partitaIva', 'codiceFiscale', 'codiceSdi', 'pec'];
@@ -1349,7 +1433,9 @@ import { sito } from '../lib/sito';
             ? ['da_approvare', `Da approvare${p.scontoRichiesto ? ` · ${String(p.scontoRichiesto).replace('.', ',')}%` : ''}`]
             : p.stato === 'annullato'
               ? ['annullato', 'Annullato']
-              : scaduto(p)
+              : p.accettato
+                ? ['consegnato', 'Accettato']
+                : scaduto(p)
                 ? ['scaduto', 'Scaduto']
                 : p.stato === 'approvato'
                   ? ['consegnato', 'Approvato']
@@ -1371,9 +1457,11 @@ import { sito } from '../lib/sito';
         const testo = $('[data-testo-stato-preventivo]');
         const percentuale = (n?: number) => `${String(n ?? 0).replace('.', ',')}%`;
         box.dataset.stato = p?.stato ?? '';
-        box.hidden = !p?.stato && !(p?.creatoDa && titolare());
+        box.hidden = !p?.stato && !p?.accettato && !(p?.creatoDa && titolare());
+        if (p?.accettato && p.stato !== 'annullato') box.dataset.stato = 'approvato';
         const motivi = (p?.approvazione?.motivi?.length ? p.approvazione.motivi : [`sconto del ${percentuale(p?.approvazione?.scontoRichiesto)}`]).map(escape).join('; ');
-        if (p?.stato === 'da_approvare')
+        if (p?.accettato && p.stato !== 'annullato') testo.innerHTML = `<strong>Accettato dal cliente</strong> il ${giorno(p.accettato)}. Non parte nessun promemoria.`;
+        else if (p?.stato === 'da_approvare')
           testo.innerHTML = titolare()
             ? `<strong>${escape(p.creatoDa?.nome ?? 'Un collaboratore')}</strong> chiede la tua approvazione: <strong>${motivi}</strong>. Controlla le righe qui sotto: puoi approvarlo così o modificarlo e salvarlo, che vale come approvazione.`
             : `In attesa dell’approvazione del titolare: <strong>${motivi}</strong>. Potrai scaricarlo e inviarlo appena approvato (ti arriva un’email).`;
@@ -1384,6 +1472,9 @@ import { sito } from '../lib/sito';
         $('[data-approva-preventivo]').hidden = p?.stato !== 'da_approvare';
         const bloccato = !titolare() && (p?.stato === 'da_approvare' || p?.stato === 'annullato');
         $('[data-scarica-preventivo]').hidden = !preventivoAperto || bloccato;
+        $('[data-accetta-preventivo]').hidden = !preventivoAperto || p?.stato === 'da_approvare' || p?.stato === 'annullato';
+        $('[data-accetta-preventivo]').textContent = p?.accettato ? 'Togli “accettato”' : 'Segna come accettato';
+        $('[data-accetta-preventivo]').dataset.accettato = p?.accettato ? '1' : '';
         $('[data-annulla-preventivo]').hidden = !preventivoAperto || p?.stato === 'annullato';
         modPrev().querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled = !titolare() && p?.stato === 'annullato';
         const storico = p?.storico ?? [];
@@ -1414,6 +1505,9 @@ import { sito } from '../lib/sito';
           ? String(Math.max(1, Math.round((Date.parse(`${p.validoFino}T12:00:00`) - Date.parse(p.creato)) / 86_400_000)))
           : '30';
         (modulo.elements.namedItem('note') as HTMLTextAreaElement).value = p?.note ?? '';
+        campo('promemoria').checked = p?.promemoria !== false;
+        dettatura.azzera();
+        $<HTMLDetailsElement>('[data-dettatura]').open = false;
         $('[data-campo-messaggio]').hidden = true;
         $('[data-titolo-preventivo]').textContent = preventivoAperto ?? 'Nuovo preventivo';
         $('[data-sottotitolo-preventivo]').textContent = preventivoAperto
@@ -1454,6 +1548,19 @@ import { sito } from '../lib/sito';
         const iva = Math.round(imponibile * 0.22);
         return { imponibile, iva, totale: imponibile + iva, spedizione };
       }
+
+      const dettatura = dettaturaPreventivo($('[data-dettatura]'), caricaStrumenti, (d, righe) => {
+        const c = d.registrato;
+        if (c) riempiCliente(c);
+        for (const [nome, valore] of Object.entries({ nome: c ? '' : d.nome, ragioneSociale: c ? '' : d.ragioneSociale, email: d.email, telefono: d.telefono }))
+          if (valore) campo(nome).value = valore;
+        if (d.spedizione != null) campo('spedizione').value = numeroInCampo(d.spedizione);
+        if (d.validitaGiorni) campo('validitaGiorni').value = String(d.validitaGiorni);
+        const note = modPrev().elements.namedItem('note') as HTMLTextAreaElement;
+        if (d.note) note.value = [note.value.trim(), d.note].filter(Boolean).join('\n');
+        voci.push(...righe);
+        disegnaVoci();
+      });
 
       const soluzioni = soluzioniPreventivo(
         $('[data-soluzioni]'),
@@ -1600,14 +1707,17 @@ import { sito } from '../lib/sito';
         ultima?.querySelector<HTMLInputElement>(scelto.prezzo ? '[data-campo="quantita"]' : '[data-campo="prezzo"]')?.focus();
       });
 
+      function riempiCliente(c: ClienteRegistrato) {
+        const valori: Record<string, string | undefined> = { ...c.fatturazione, nome: c.nome, email: c.email, telefono: c.telefono };
+        for (const n of CAMPI_CLIENTE) campo(n).value = valori[n] ?? '';
+      }
       $<HTMLInputElement>('[data-cerca-cliente]').addEventListener('change', async (e) => {
         const input = e.target as HTMLInputElement;
         const { clienti } = await caricaStrumenti();
         const cercato = input.value.trim().toLowerCase();
         const c = clienti.find((x) => x.email.toLowerCase() === cercato);
         if (!c) return;
-        const valori: Record<string, string | undefined> = { ...c.fatturazione, nome: c.nome, email: c.email, telefono: c.telefono };
-        for (const n of CAMPI_CLIENTE) campo(n).value = valori[n] ?? '';
+        riempiCliente(c);
         input.value = '';
         disegnaRiepilogo();
       });
@@ -1672,6 +1782,7 @@ import { sito } from '../lib/sito';
             validitaGiorni: Number(d.get('validitaGiorni')) || 30,
             note: d.get('note'),
             finanziamenti: soluzioni.dati(),
+            promemoria: d.get('promemoria') === 'on',
             inviaEmail: invia,
             messaggio: d.get('messaggio'),
           });
@@ -1727,6 +1838,16 @@ import { sito } from '../lib/sito';
           esito.dataset.errore = 'false';
           esito.hidden = false;
           contaDaApprovare();
+        } catch (err) {
+          alert((err as Error).message);
+        }
+      });
+
+      $('[data-accetta-preventivo]').addEventListener('click', async (e) => {
+        if (!preventivoAperto) return;
+        const giaAccettato = !!(e.currentTarget as HTMLElement).dataset.accettato;
+        try {
+          compilaPreventivo(await api({ azione: 'preventivo-accettato', numero: preventivoAperto, accettato: !giaAccettato }));
         } catch (err) {
           alert((err as Error).message);
         }

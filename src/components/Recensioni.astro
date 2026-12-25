@@ -1,0 +1,205 @@
+---
+/** Recensioni verificate di un prodotto: si caricano dal server, la sezione resta nascosta finché non ce ne sono */
+interface Props {
+  prodotto: string;
+}
+const { prodotto } = Astro.props;
+---
+
+<section class="sezione recensioni" id="recensioni" data-recensioni={prodotto} hidden>
+  <div class="contenitore">
+    <div class="recensioni__testa">
+      <div>
+        <span class="sopratitolo">Recensioni verificate</span>
+        <h2>Cosa ne pensa chi lo usa</h2>
+      </div>
+      <p class="recensioni__media"><strong data-media></strong><span data-stelle-media></span><small data-totale></small></p>
+    </div>
+    <ul class="recensioni__elenco" data-elenco-recensioni></ul>
+    <button class="pulsante pulsante--contorno" type="button" data-altre hidden>Mostra tutte</button>
+    <p class="recensioni__regole">
+      Può scrivere una recensione solo chi ha acquistato il prodotto su questo sito e l’ha ricevuto: lo verifichiamo con il numero
+      d’ordine. Pubblichiamo sia quelle positive sia quelle negative; escludiamo solo quelle offensive, con dati personali o sanitari, con
+      promesse di guarigione o che non parlano del prodotto. Non diamo nulla in cambio. Sono opinioni personali: per l’uso valgono le
+      istruzioni del fabbricante.
+    </p>
+  </div>
+</section>
+
+<script>
+  interface Pubblica {
+    nome: string;
+    voto: number;
+    testo: string;
+    data: string;
+    risposta?: string;
+  }
+  const crea = (tag: string, classe: string, testo?: string) => {
+    const e = document.createElement(tag);
+    if (classe) e.className = classe;
+    if (testo != null) e.textContent = testo;
+    return e;
+  };
+  const stelle = (voto: number) => {
+    const piene = Math.round(voto);
+    const s = crea('span', 'recensioni__stelle', '★'.repeat(piene));
+    s.append(crea('i', '', '★'.repeat(5 - piene)));
+    s.setAttribute('role', 'img');
+    s.setAttribute('aria-label', `${String(voto).replace('.', ',')} su 5`);
+    return s;
+  };
+  const giorno = (d: string) => new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${d}T12:00:00`));
+
+  const sezione = document.querySelector<HTMLElement>('[data-recensioni]');
+  if (sezione) {
+    const $ = (sel: string) => sezione.querySelector<HTMLElement>(sel)!;
+    fetch(`/api/recensioni?prodotto=${encodeURIComponent(sezione.dataset.recensioni!)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { totale: number; media: number; recensioni: Pubblica[] } | null) => {
+        if (!d?.totale) return;
+        const media = d.media.toFixed(1).replace('.', ',');
+        const quante = d.totale === 1 ? '1 recensione' : `${d.totale} recensioni`;
+        $('[data-media]').textContent = media;
+        $('[data-stelle-media]').replaceChildren(stelle(d.media));
+        $('[data-totale]').textContent = quante;
+        const righe = d.recensioni.map((r, i) => {
+          const li = crea('li', '');
+          li.hidden = i >= 4;
+          const testa = crea('p', 'recensioni__chi');
+          testa.append(stelle(r.voto), crea('strong', '', r.nome), crea('small', '', `Acquisto verificato · ${giorno(r.data)}`));
+          li.append(testa, crea('p', 'recensioni__testo', r.testo));
+          if (r.risposta) {
+            const b = crea('blockquote', '');
+            b.append(crea('strong', '', 'Risposta di FGItalia'), crea('p', 'recensioni__testo', r.risposta));
+            li.append(b);
+          }
+          return li;
+        });
+        $('[data-elenco-recensioni]').replaceChildren(...righe);
+        const altre = $('[data-altre]');
+        altre.hidden = righe.length <= 4;
+        altre.addEventListener('click', () => {
+          righe.forEach((r) => (r.hidden = false));
+          altre.hidden = true;
+        });
+        sezione.hidden = false;
+
+        // stelle sotto il titolo del prodotto
+        const sintesi = document.querySelector<HTMLAnchorElement>('[data-sintesi-recensioni]');
+        if (sintesi) {
+          sintesi.replaceChildren(stelle(d.media), `${media} · ${quante}`);
+          sintesi.hidden = false;
+        }
+        // stelle nei risultati di Google
+        for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+          const dati = JSON.parse(s.textContent || '{}');
+          if (dati['@type'] !== 'Product') continue;
+          dati.aggregateRating = { '@type': 'AggregateRating', ratingValue: d.media, reviewCount: d.totale };
+          s.textContent = JSON.stringify(dati);
+        }
+      })
+      .catch(() => {}); // senza recensioni la scheda funziona lo stesso
+  }
+</script>
+
+<style is:global>
+  .recensioni__stelle {
+    color: var(--accento);
+    letter-spacing: 1px;
+  }
+
+  .recensioni__stelle i {
+    color: var(--grigio-300);
+    font-style: normal;
+  }
+
+  .recensioni__testa {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .recensioni__testa h2 {
+    margin: 0;
+  }
+
+  .recensioni__media {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
+  .recensioni__media strong {
+    font-size: 2rem;
+    color: var(--blu-900);
+  }
+
+  .recensioni__media small,
+  .recensioni__chi small {
+    color: var(--grigio-500);
+  }
+
+  .recensioni__elenco {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    gap: 16px;
+    margin: 0 0 20px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .recensioni__elenco li:not([hidden]) {
+    padding: 22px;
+    border: 1px solid var(--grigio-200);
+    border-radius: var(--raggio);
+    background: var(--bianco);
+  }
+
+  .recensioni__chi {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin: 0 0 10px;
+  }
+
+  .recensioni__chi small {
+    flex-basis: 100%;
+  }
+
+  .recensioni__testo {
+    margin: 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  .recensioni__elenco blockquote {
+    margin: 14px 0 0;
+    padding: 12px 16px;
+    border-left: 3px solid var(--accento);
+    border-radius: 0 10px 10px 0;
+    background: var(--blu-50);
+  }
+
+  .recensioni__regole {
+    max-width: 90ch;
+    margin: 20px 0 0;
+    font-size: 0.85rem;
+    color: var(--grigio-500);
+  }
+
+  .sintesi-recensioni:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+</style>

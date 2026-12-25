@@ -4,6 +4,7 @@ import { sito } from '../../src/lib/sito';
 import { variabile, variabileFacoltativa, urlSito } from './ambiente';
 import { GIORNI_RECESSO, STATI, type Ordine } from './ordini';
 import { prossimaManutenzione, type Cliente, type Dispositivo } from './clienti';
+import type { Recensione } from './recensioni';
 import { STATI_ASSISTENZA, TIPI_ASSISTENZA, type Preventivo, type RichiestaAssistenza } from './pratiche';
 
 /**
@@ -229,7 +230,9 @@ export function emailAggiornamentoStato(o: Ordine, nota?: string) {
     oggetto: `Ordine ${o.numero}: ${STATI[o.stato].toLowerCase()}`,
     html: pagina(
       `Ordine ${o.numero}: ${STATI[o.stato]}`,
-      `<p>${testi[o.stato] ?? `Lo stato del tuo ordine è ora: ${STATI[o.stato]}.`}</p>${nota ? `<p style="padding:12px 16px;background:#f4f7fa;border-radius:10px">${escape(nota)}</p>` : ''}${tracking}${pulsante('Vedi il tuo ordine', linkStato(o))}`,
+      `<p>${testi[o.stato] ?? `Lo stato del tuo ordine è ora: ${STATI[o.stato]}.`}</p>${nota ? `<p style="padding:12px 16px;background:#f4f7fa;border-radius:10px">${escape(nota)}</p>` : ''}${tracking}${pulsante('Vedi il tuo ordine', linkStato(o))}${
+        o.stato === 'consegnato' && o.pagato ? `<p>Come ti trovi con i prodotti? La tua opinione aiuta gli altri professionisti: <a href="${escape(linkStato(o))}#recensioni" style="color:#0f2138;font-weight:bold">lascia una recensione</a>.</p>` : ''
+      }`,
     ),
   };
 }
@@ -432,6 +435,59 @@ export function emailPromemoriaManutenzione(c: Cliente, dispositivi: Dispositivo
 <p>Le verifiche periodiche mantengono i dispositivi sicuri ed efficaci e sono richieste in caso di ispezione. Prenota l’intervento con un clic: ti richiamiamo noi.</p>
 ${pulsante('Prenota la manutenzione', linkAccount('dispositivi'))}
 <p style="font-size:12px;color:#6b7b87">Ricevi questo promemoria perché l’hai attivato nella tua area clienti. Puoi disattivarlo in qualsiasi momento da “I miei dati”.</p>`,
+    ),
+  };
+}
+
+/** Qualche giorno prima della scadenza, una volta sola */
+export function emailPromemoriaPreventivo(p: Preventivo) {
+  const intestato = p.cliente.fatturazione.ragioneSociale || p.cliente.nome;
+  const telefono = p.referente?.telefono || sito.telefono;
+  return {
+    oggetto: `Il tuo preventivo ${p.numero} scade il ${dataBreve(p.validoFino)}`,
+    html: pagina(
+      'Il tuo preventivo sta per scadere',
+      `<p>Gentile ${escape(intestato)},</p>
+<p>ti ricordiamo che i prezzi del preventivo <strong>${escape(p.numero)}</strong> sono validi fino al <strong>${dataBreve(p.validoFino)}</strong>. Lo trovi di nuovo in allegato.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">
+${p.righe.map((r) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e2e8ec">${r.quantita} × ${escape(r.titolo)}</td><td align="right" style="border-bottom:1px solid #e2e8ec;white-space:nowrap">${euro(r.totaleNettoCent)} + IVA</td></tr>`).join('')}
+<tr><td style="padding:8px 0;font-weight:bold">Totale IVA inclusa</td><td align="right" style="font-weight:bold">${euro(p.totaleCent)}</td></tr></table>
+<p>Per confermare, o se hai una domanda, rispondi a questa email${telefono ? ` o chiamaci al ${escape(telefono)}` : ''}.</p>
+<p style="font-size:12px;color:#6b7b87">Se ci hai già risposto non serve fare altro. È l’unico promemoria che mandiamo per questa scadenza.</p>`,
+    ),
+  };
+}
+
+/** Al negozio, la mattina in cui ci sono preventivi in scadenza */
+export function emailPreventiviInScadenza(voci: { p: Preventivo; esito: string }[]) {
+  return {
+    oggetto: `⏳ ${voci.length === 1 ? `Il preventivo ${voci[0].p.numero} sta` : `${voci.length} preventivi stanno`} per scadere`,
+    html: pagina(
+      'Preventivi in scadenza',
+      `<p>Una telefonata adesso può fare la differenza:</p>
+${voci
+  .map(
+    ({ p, esito }) => `<p style="padding:12px 16px;background:#f4f7fa;border-radius:10px"><strong>${escape(p.cliente.fatturazione.ragioneSociale || p.cliente.nome)}</strong> · ${euro(p.totaleCent)}<br>
+${escape(p.numero)}, scade il ${dataBreve(p.validoFino)}${p.creatoDa ? ` · fatto da ${escape(p.creatoDa.nome)}` : ''}<br>
+${[p.cliente.telefono && `Tel. ${escape(p.cliente.telefono)}`, escape(p.cliente.email)].filter(Boolean).join(' · ')}<br>
+<em>${escape(esito)}</em></p>`,
+  )
+  .join('')}
+<p>Se un cliente ha già detto di sì, aprilo nel pannello e premi “Segna come accettato”.</p>
+${pulsante('Apri i preventivi', linkPannello())}`,
+    ),
+  };
+}
+
+export function emailNuovaRecensione(r: Recensione) {
+  return {
+    oggetto: `⭐ Nuova recensione (${r.voto} su 5) – ${r.titolo}`,
+    html: pagina(
+      'Nuova recensione da controllare',
+      `<p><strong>${escape(r.nome)}</strong> ha dato <strong>${r.voto} su 5</strong> a ${escape(r.titolo)} (ordine ${escape(r.ordine)}):</p>
+<p style="padding:12px 16px;background:#f4f7fa;border-radius:10px">${escape(r.testo).replace(/\n/g, '<br>')}</p>
+<p>Comparirà sul sito quando la pubblichi dal pannello.</p>
+${pulsante('Apri le recensioni', linkPannello('recensioni'))}`,
     ),
   };
 }

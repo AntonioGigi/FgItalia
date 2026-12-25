@@ -17,6 +17,7 @@ export const GET: APIRoute = async () => {
       const scheda = {
         titolo: d.titolo,
         codice: d.codice,
+        tipo: d.sottocategoria,
         immagine: d.immagini[0],
         consumabile: d.consumabile ?? d.categoria.id === 'materiali-di-consumo',
         ...(mesi > 0 && { manutenzioneMesi: mesi }),

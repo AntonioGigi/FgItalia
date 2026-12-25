@@ -14,9 +14,9 @@
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page"
   },
-  // archivio di ordini, clienti, preventivi, messaggi, fatture
+  // archivio di ordini, clienti, preventivi, messaggi, recensioni, fatture
   "r2_buckets": [{ "binding": "DATI", "bucket_name": "fgitalia-dati" }],
-  // funzioni programmate (orari UTC): promemoria manutenzione, pulizia dei messaggi vecchi e annunci di corsi/promozioni
+  // funzioni programmate (orari UTC): promemoria manutenzione e preventivi in scadenza, pulizia dei messaggi vecchi e annunci di corsi/promozioni
   "triggers": { "crons": ["0 7 * * *", "17 * * * *"] },
   // le variabili impostate dal pannello Cloudflare restano anche dopo ogni pubblicazione
   "keep_vars": true,

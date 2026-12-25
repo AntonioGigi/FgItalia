@@ -64,6 +64,15 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
       <h3>Aggiornamenti</h3>
       <ul class="storico" data-storico></ul>
 
+      <section class="recensisci" id="recensioni" data-recensisci hidden>
+        <h3>Lascia una recensione</h3>
+        <p>
+          Racconta come ti trovi: aiuta chi deve scegliere. La pubblichiamo nella scheda del prodotto dopo un controllo, positiva o negativa
+          che sia. Non scrivere dati personali, informazioni sulla salute tue o dei pazienti, né promesse di guarigione.
+        </p>
+        <div data-elenco-recensibili></div>
+      </section>
+
       <section class="recesso" id="recesso" data-recesso hidden>
         <div data-recesso-invito>
           <h3>Diritto di recesso</h3>
@@ -117,6 +126,12 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
   import { svuotaCarrello } from '../lib/carrello';
   import { euro } from '../lib/negozio';
 
+  interface Recensibile {
+    id: string;
+    titolo: string;
+    recensione?: { voto: number; testo: string; stato: 'in_attesa' | 'pubblicata' | 'rifiutata'; motivo?: string };
+  }
+
   interface VistaOrdine {
     numero: string;
     creato: string;
@@ -127,6 +142,7 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
     consegna?: { corriere?: string; tracking?: string; link?: string };
     storico: { stato: string; data: string; nota?: string }[];
     recedibile: boolean;
+    recensibili?: Recensibile[];
     recesso?: { data: string; nome: string; prodotti: { titolo: string; quantita: number }[]; nota?: string; ricevuta?: boolean };
   }
 
@@ -180,9 +196,58 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
     }
   }
 
+  const STATI_RECENSIONE = { in_attesa: 'Grazie! La stiamo controllando: tra poco sarà nella scheda del prodotto.', pubblicata: 'Pubblicata, grazie!', rifiutata: 'Non pubblicata' };
+  const stelle = (voto: number) => `<span class="recensisci__voto" role="img" aria-label="${voto} su 5">${'★'.repeat(voto)}<i>${'★'.repeat(5 - voto)}</i></span>`;
+
+  function disegnaRecensibili(prodotti: Recensibile[] = []) {
+    $('[data-recensisci]').hidden = !prodotti.length;
+    $('[data-elenco-recensibili]').innerHTML = prodotti
+      .map((p) => {
+        const r = p.recensione;
+        if (r)
+          return `<div class="recensisci__fatta"><strong>${escape(p.titolo)}</strong> ${stelle(r.voto)}<p>${STATI_RECENSIONE[r.stato]}${r.motivo ? `: ${escape(r.motivo.toLowerCase())}. Se vuoi chiarire, scrivici.` : ''}</p></div>`;
+        return `<details><summary>${escape(p.titolo)}</summary><form data-recensione="${escape(p.id)}">
+          <fieldset class="recensisci__stelle"><legend>Il tuo voto</legend>${[5, 4, 3, 2, 1]
+            .map((n) => `<input type="radio" name="voto" value="${n}" id="v-${escape(p.id)}-${n}" required /><label for="v-${escape(p.id)}-${n}" title="${n} su 5"><span>${n} su 5</span>★</label>`)
+            .join('')}</fieldset>
+          <label><span>La tua opinione</span><textarea name="testo" rows="4" required minlength="10" maxlength="2000"></textarea></label>
+          <label><span>Nome da mostrare</span><input name="nome" required maxlength="60" placeholder="Es. Maria R." /></label>
+          <button class="pulsante pulsante--primario" type="submit">Invia la recensione</button>
+          <p class="cerca__errore" role="alert" hidden></p></form></details>`;
+      })
+      .join('');
+    const unica = radice.querySelectorAll<HTMLDetailsElement>('[data-elenco-recensibili] details');
+    if (unica.length === 1) unica[0].open = true;
+  }
+
+  $('[data-elenco-recensibili]').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const modulo = e.target as HTMLFormElement;
+    const dati = new FormData(modulo);
+    const invia = modulo.querySelector<HTMLButtonElement>('[type="submit"]')!;
+    const errore = modulo.querySelector<HTMLElement>('[role="alert"]')!;
+    errore.hidden = true;
+    invia.disabled = true;
+    try {
+      const risposta = await fetch(`/api/recensioni?${credenziali}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prodotto: modulo.dataset.recensione, voto: Number(dati.get('voto')), testo: dati.get('testo'), nome: dati.get('nome') }),
+      });
+      const esito = await risposta.json().catch(() => null);
+      if (!risposta.ok || !esito) throw new Error(esito?.errore ?? 'Invio non riuscito: riprova o scrivici.');
+      disegnaRecensibili(esito.recensibili);
+    } catch (err) {
+      errore.textContent = err instanceof TypeError ? 'Connessione non riuscita: controlla la rete e riprova.' : (err as Error).message;
+      errore.hidden = false;
+      invia.disabled = false;
+    }
+  });
+
   function disegna(o: VistaOrdine) {
     mostra('dettaglio');
     disegnaRecesso(o);
+    disegnaRecensibili(o.recensibili);
     $('[data-numero]').textContent = o.numero;
     $('[data-data]').textContent = `Effettuato il ${dataOra(o.creato)}`;
     const stato = $('[data-stato]');
@@ -227,6 +292,7 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
         credenziali = parametri;
         disegna(await risposta.json());
         if (location.hash === '#recesso') $('[data-recesso]').scrollIntoView({ block: 'center' });
+        if (location.hash === '#recensioni') $('[data-recensisci]').scrollIntoView();
         return true;
       }
       const dati = await risposta.json().catch(() => null);
@@ -423,6 +489,121 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
+  }
+
+  .recensisci {
+    padding: 20px 24px;
+    margin-bottom: 24px;
+    border-radius: var(--raggio);
+    background: var(--blu-50);
+    scroll-margin-top: 110px;
+  }
+
+  .recensisci h3 {
+    margin: 0 0 8px;
+  }
+
+  .recensisci > p {
+    margin: 0 0 14px;
+    font-size: 0.92rem;
+    color: var(--grigio-700);
+  }
+
+  .recensisci :global(details),
+  .recensisci :global(.recensisci__fatta) {
+    margin-top: 10px;
+    padding: 14px 18px;
+    border: 1px solid var(--grigio-200);
+    border-radius: 14px;
+    background: var(--bianco);
+  }
+
+  .recensisci :global(summary) {
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .recensisci :global(.recensisci__fatta p) {
+    margin: 4px 0 0;
+  }
+
+  .recensisci :global(form) {
+    display: grid;
+    gap: 14px;
+    margin-top: 14px;
+  }
+
+  .recensisci :global(form > .pulsante) {
+    justify-self: start;
+  }
+
+  .recensisci :global(form > label > span),
+  .recensisci :global(legend) {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--grigio-700);
+  }
+
+  .recensisci :global(textarea),
+  .recensisci :global(input[name='nome']) {
+    width: 100%;
+    padding: 13px 16px;
+    font: inherit;
+    border: 1px solid var(--grigio-300);
+    border-radius: 12px;
+  }
+
+  .recensisci :global(.recensisci__voto) {
+    color: var(--accento);
+  }
+
+  .recensisci :global(.recensisci__voto i) {
+    color: var(--grigio-300);
+    font-style: normal;
+  }
+
+  /* le stelle sono in ordine inverso (5…1): così il CSS colora anche quelle prima di quella scelta */
+  .recensisci :global(.recensisci__stelle) {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .recensisci :global(.recensisci__stelle input) {
+    position: absolute;
+    opacity: 0;
+  }
+
+  .recensisci :global(.recensisci__stelle label) {
+    padding: 0 4px;
+    font-size: 2.2rem;
+    line-height: 1.2;
+    color: var(--grigio-300);
+    cursor: pointer;
+  }
+
+  .recensisci :global(.recensisci__stelle label span) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .recensisci :global(.recensisci__stelle input:checked ~ label),
+  .recensisci :global(.recensisci__stelle label:hover),
+  .recensisci :global(.recensisci__stelle label:hover ~ label) {
+    color: var(--accento);
+  }
+
+  .recensisci :global(.recensisci__stelle input:focus-visible + label) {
+    outline: 2px solid var(--blu-600);
+    border-radius: 6px;
   }
 
   .dettaglio {

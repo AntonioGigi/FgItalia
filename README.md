@@ -51,7 +51,7 @@ La pubblicazione è automatica con **GitHub Actions** (`.github/workflows/pubbli
    2. Nome "FGItalia pannello", scadenza la più lunga disponibile, *Repository access: Only select repositories* → `FgItalia`.
    3. *Permissions → Repository permissions → Contents: Read and write*. Genera e copia il token.
    4. Su Cloudflare (e su Netlify, finché il sito è lì) aggiungi il segreto `GITHUB_CMS_TOKEN` con il token. Alla scadenza crea un token nuovo e sostituiscilo.
-6. **Moduli contatti e corsi:** arrivano nel pannello, scheda *Messaggi*, e per email a `EMAIL_NOTIFICHE` (rispondendo si scrive al cliente).
+6. **Moduli contatti e corsi:** arrivano nel pannello, scheda *Messaggi*, e per email a `EMAIL_NOTIFICHE` (rispondendo si scrive al cliente). Le **recensioni** (scheda *Recensioni*) le scrive solo chi ha un ordine consegnato, dalla pagina dell’ordine: vanno pubblicate anche quelle negative, si rifiutano solo per i motivi in elenco.
 7. **Dominio:** su Cloudflare *Add a domain* → `fgitalia.it` (piano Free): Cloudflare copia i record DNS esistenti. **Controlla che ci siano tutti i record della posta Aruba** (MX, `mail`, `pop3`, `smtp`, `imap`, i TXT di SPF/DMARC e i record di Brevo) prima di cambiare i *name server* presso Aruba con quelli indicati da Cloudflare. Poi in *Workers & Pages → fgitalia → Settings → Domains & Routes → Add → Custom domain* aggiungi `www.fgitalia.it` e `fgitalia.it`. I vecchi indirizzi WordPress sono reindirizzati in `public/_redirects`; le intestazioni di sicurezza sono in `public/_headers`.
 
 **Periodo di passaggio:** finché il dominio punta ancora a Netlify, lo stesso codice gira anche lì (`netlify.toml`): le funzioni di `server/netlify/` richiamano quelle di `server/funzioni/` con l'archivio su Netlify Blobs (`server/lib/archivio-netlify.ts`). Dopo lo spostamento del dominio si possono cancellare `netlify.toml`, `server/netlify/`, `server/lib/archivio-netlify.ts` e il pacchetto `@netlify/blobs`.
@@ -102,7 +102,7 @@ Gli account dei clienti, i preventivi e le richieste di assistenza sono salvati 
 4. **Riordino rapido:** i prodotti della categoria "Materiali di consumo" compaiono in automatico; per altri prodotti accendi "Materiale di consumo".
 5. **Manutenzione:** le apparecchiature hanno un promemoria ogni 12 mesi, modificabile per prodotto con "Manutenzione ogni (mesi)" (0 = nessuna). Ogni mattina il sito manda un'email ai clienti con una scadenza entro 30 giorni.
 6. **Assistenza:** le richieste arrivano via email a `EMAIL_NOTIFICHE` (quelle con lo studio fermo hanno 🔴 nell'oggetto) e si gestiscono in `/gestione-ordini/`, scheda "Assistenza". Rispondendo all'email si scrive direttamente al cliente.
-7. **Preventivi:** ogni preventivo scaricato da un cliente arriva anche via email a FGItalia, utile per richiamarlo.
+7. **Preventivi:** ogni preventivo scaricato da un cliente arriva anche via email a FGItalia, utile per richiamarlo. Nel pannello puoi compilarlo a voce (*Detta il preventivo*, gratis con Chrome, Edge o Safari: controlli e confermi prima che i campi si riempiano). Qualche giorno prima della scadenza parte da solo un promemoria al cliente con il PDF, una volta sola e solo se gliel’hai inviato dal pannello o l’ha scaricato lui, e un riepilogo a FGItalia; si spegne sul singolo preventivo o segnandolo come *accettato*.
 
 ## Accesso con Google (area clienti)
 

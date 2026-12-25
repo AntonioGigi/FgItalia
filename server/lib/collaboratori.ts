@@ -186,6 +186,7 @@ const AZIONI_COLLABORATORE = new Set([
   'preventivo-salva',
   'preventivo-pdf',
   'preventivo-annulla',
+  'preventivo-accettato',
   // messaggi dal sito e assistenza
   'messaggi-elenco',
   'messaggio-aggiorna',
