@@ -101,6 +101,18 @@ const azienda = {
     }
 
     <script>
+      // alcune estensioni del browser scuriscono la pagina: se succede, il logo passa alla versione chiara (Logo.astro)
+      const radice = document.documentElement;
+      const controllaSfondo = () => {
+        const [r, g, b, a = 1] = (getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g) ?? []).map(Number);
+        radice.toggleAttribute('data-scuro', a > 0 && (r + g + b) / 3 < 90);
+      };
+      controllaSfondo();
+      new MutationObserver(controllaSfondo).observe(document.head, { childList: true });
+      new MutationObserver(controllaSfondo).observe(radice, { attributes: true, attributeFilter: ['class', 'style', 'data-darkreader-scheme'] });
+    </script>
+
+    <script>
       const elementi = document.querySelectorAll('.appare');
       if ('IntersectionObserver' in window) {
         const osservatore = new IntersectionObserver(

@@ -11,7 +11,10 @@ const { chiaro = false } = Astro.props;
 <a href="/" class:list={['logo', { 'logo--chiaro': chiaro, 'logo--immagine': sito.logo }]} aria-label={`${sito.nome_breve} – torna alla home`}>
   {
     sito.logo ? (
-      <img src={sito.logo} alt={sito.nome_breve} width="900" height="590" />
+      <>
+        <img src={sito.logo} alt="" width="900" height="590" class:list={[sito.logo_scuro && 'logo__di-giorno']} />
+        {sito.logo_scuro && <img src={sito.logo_scuro} alt="" width="900" height="590" loading="lazy" class="logo__di-notte" />}
+      </>
     ) : (
       <>
         <span class="logo__segno" aria-hidden="true">
@@ -54,6 +57,16 @@ const { chiaro = false } = Astro.props;
     .logo img {
       height: 52px;
     }
+  }
+
+  /* pagina scurita da un'estensione (Dark Reader e simili, vedi Base.astro): il blu non si vedrebbe */
+  .logo__di-notte,
+  :global(html:is([data-scuro], [data-darkreader-scheme='dark'])) .logo__di-giorno {
+    display: none;
+  }
+
+  :global(html:is([data-scuro], [data-darkreader-scheme='dark'])) .logo__di-notte {
+    display: block;
   }
 
   /* il logo originale è blu e giallo: su fondo scuro lo appoggio su una targhetta bianca */

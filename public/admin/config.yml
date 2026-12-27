@@ -311,6 +311,7 @@ collections:
           - { label: Nome breve, name: nome_breve, widget: string }
           - { label: Slogan, name: slogan, widget: string }
           - { label: Logo (facoltativo), name: logo, widget: image, required: false, hint: 'Se vuoto viene usato il logo grafico del sito.' }
+          - { label: Logo per la modalità scura (facoltativo), name: logo_scuro, widget: image, required: false, hint: 'Versione con i colori chiari su sfondo trasparente: compare a chi guarda il sito in modalità scura. Se cambi il logo, cambia anche questo.' }
           - { label: Anno di fondazione, name: anno_fondazione, widget: number, value_type: int }
           - { label: Partita IVA, name: piva, widget: string }
           - { label: Indirizzo, name: indirizzo, widget: string }
