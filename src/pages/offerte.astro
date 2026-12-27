@@ -15,7 +15,6 @@ const descrizioni = await Promise.all(promozioni.map(async (p) => ({ p, Content:
 
 <Base titolo="Offerte" descrizione="Promozioni e prodotti in offerta per fisioterapisti e studi.">
   <TestataPagina
-    sopratitolo="Offerte"
     titolo={promozioni.length ? 'Le offerte del momento' : 'Offerte'}
     testo={promozioni.length
       ? 'Prezzi già scontati in tutto il sito, nel carrello e nei preventivi.'

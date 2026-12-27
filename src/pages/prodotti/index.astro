@@ -18,7 +18,6 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
 >
   <div class="testata-catalogo">
     <TestataPagina
-      sopratitolo="Catalogo"
       titolo="I nostri prodotti"
       testo="Tocca una categoria o scrivi cosa cerchi."
       briciole={[{ href: '/prodotti/', testo: 'Prodotti' }]}
@@ -96,6 +95,7 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
       </div>
     </div>
 
+    <h2 class="solo-lettori">Elenco dei prodotti</h2>
     <div class="griglia griglia--prodotti" data-griglia>
       {prodotti.map((p) => <CardProdotto prodotto={p} />)}
     </div>
@@ -533,7 +533,7 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
     border: 1px solid var(--bordo-campo);
     border-radius: var(--raggio-sm);
     background: var(--bianco)
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7b87' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235a6a76' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
       no-repeat right 10px center;
     font: inherit;
     appearance: none;
@@ -546,8 +546,7 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
       padding-block: 20px 44px;
     }
 
-    .testata-catalogo :global(.briciole),
-    .testata-catalogo :global(.sopratitolo) {
+    .testata-catalogo :global(.briciole) {
       display: none;
     }
 

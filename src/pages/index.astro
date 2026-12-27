@@ -30,22 +30,18 @@ const prossimoCorso = (await corsiPubblicati()).prossimi[0];
 
 const punti = [
   {
-    icona: 'scudo',
     titolo: 'Prodotti certificati',
     testo: 'Apparecchiature dotate delle certificazioni necessarie, da produttori selezionati come Globus ed EME.',
   },
   {
-    icona: 'persone',
     titolo: 'Consulenza diretta',
     testo: 'Parli con chi conosce davvero i prodotti: ti aiutiamo a scegliere in base al tuo lavoro.',
   },
   {
-    icona: 'camion',
     titolo: 'Spedizioni in tutta Italia',
     testo: 'Dalla Sicilia a tutta Italia: dal singolo consumabile all’allestimento completo dello studio.',
   },
   {
-    icona: 'chiave',
     titolo: 'Assistenza post-vendita',
     testo: 'Supporto prima e dopo l’acquisto e tutti i materiali di consumo per le tue apparecchiature.',
   },
@@ -148,13 +144,13 @@ const punti = [
         <h3>Trova il dispositivo giusto</h3>
         <p>Due domande e ti proponiamo le apparecchiature adatte a te.</p>
       </a>
-      <a class="bento__voce appare" href="/prodotti/?categoria=apparecchiature">
-        <span class="bento__icona"><Icona nome="calendario" /></span>
+      <a class="bento__voce bento__voce--foto appare" href="/prodotti/?categoria=apparecchiature">
+        <img src="/uploads/foto/apparecchiatura.webp" alt="" width="1400" height="933" loading="lazy" decoding="async" />
         <h3>Prenota una dimostrazione</h3>
         <p>Proviamo l’apparecchiatura nel tuo studio o nella nostra sede.</p>
       </a>
-      <a class="bento__voce bento__voce--chiara appare" href="/corsi/">
-        <span class="bento__icona"><Icona nome="persone" /></span>
+      <a class="bento__voce bento__voce--foto appare" href="/corsi/">
+        <img src="/uploads/foto/corso-pratica.webp" alt="" width="1400" height="919" loading="lazy" decoding="async" />
         {
           prossimoCorso ? (
             <>
@@ -190,7 +186,6 @@ const punti = [
   <section class="sezione">
     <div class="contenitore">
       <div class="sezione__testa appare">
-        <span class="sopratitolo">Il nostro catalogo</span>
         <h2>Tutto ciò che serve al tuo studio, in un unico fornitore</h2>
         <p class="testo-intro">
           Apparecchiature elettromedicali, strumenti per la terapia manuale e materiali di consumo per
@@ -209,7 +204,6 @@ const punti = [
         <div class="contenitore">
           <div class="riga-testa appare">
             <div>
-              <span class="sopratitolo">In offerta</span>
               <h2>{promozioni[0].data.titolo}</h2>
             </div>
             <a class="pulsante pulsante--primario" href="/offerte/">
@@ -232,7 +226,6 @@ const punti = [
         <div class="contenitore">
           <div class="riga-testa appare">
             <div>
-              <span class="sopratitolo">In evidenza</span>
               <h2>Prodotti consigliati</h2>
             </div>
             <a class="pulsante pulsante--contorno" href="/prodotti/">
@@ -250,7 +243,6 @@ const punti = [
   <section class="sezione">
     <div class="contenitore perche">
       <div class="perche__intro appare">
-        <span class="sopratitolo">Perché sceglierci</span>
         <h2>Un partner di fiducia, non un semplice fornitore</h2>
         <p class="testo-intro">
           Dal {sito.anno_fondazione} accompagniamo fisioterapisti e strutture sanitarie nella scelta delle attrezzature,
@@ -261,31 +253,28 @@ const punti = [
           <div><dt>Prodotti a catalogo</dt><dd data-conta-fino={prodotti.length}>{prodotti.length}</dd></div>
           <div><dt>Schede tecniche</dt><dd data-conta-fino={prodotti.filter((p) => p.data.scheda_pdf).length}>{prodotti.filter((p) => p.data.scheda_pdf).length}</dd></div>
         </dl>
-        <figure class="perche__foto">
-          <img
-            src="/uploads/foto/formazione-gruppo.webp"
-            alt={`Il team ${sito.nome_breve} con i professionisti a un corso di formazione`}
-            width="1200"
-            height="675"
-            loading="lazy"
-            decoding="async"
-          />
-          <figcaption>{anniAttivita} anni di esperienza, corsi e formazione accanto ai professionisti.</figcaption>
-        </figure>
       </div>
       <ul class="perche__punti">
         {
           punti.map((p) => (
             <li class="appare">
-              <span>
-                <Icona nome={p.icona} />
-              </span>
               <h3>{p.titolo}</h3>
               <p>{p.testo}</p>
             </li>
           ))
         }
       </ul>
+      <figure class="perche__foto">
+        <img
+          src="/uploads/foto/formazione-gruppo.webp"
+          alt={`Il team ${sito.nome_breve} con i professionisti a un corso di formazione`}
+          width="1200"
+          height="675"
+          loading="lazy"
+          decoding="async"
+        />
+        <figcaption>{anniAttivita} anni di esperienza, corsi e formazione accanto ai professionisti.</figcaption>
+      </figure>
     </div>
   </section>
 
@@ -297,7 +286,6 @@ const punti = [
         <div class="contenitore">
           <div class="riga-testa appare">
             <div>
-              <span class="sopratitolo">Novità e offerte</span>
               <h2>Dal nostro magazzino</h2>
             </div>
             <a class="pulsante pulsante--contorno" href="/novita/">
@@ -333,22 +321,8 @@ const punti = [
     position: relative;
     overflow: hidden;
     padding-block: clamp(48px, 8vw, 104px) clamp(56px, 9vw, 120px);
-    background:
-      radial-gradient(circle at 85% 20%, rgb(96 152 248 / 0.28), transparent 40%),
-      radial-gradient(circle at 10% 110%, rgb(0 48 152 / 0.5), transparent 45%),
-      var(--blu-900);
+    background: var(--blu-900);
     color: rgb(255 255 255 / 0.78);
-  }
-
-  .hero::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background-image:
-      linear-gradient(rgb(255 255 255 / 0.04) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(255 255 255 / 0.04) 1px, transparent 1px);
-    background-size: 48px 48px;
-    mask-image: linear-gradient(180deg, black, transparent 85%);
   }
 
   .hero__griglia {
@@ -378,7 +352,6 @@ const punti = [
     height: 8px;
     border-radius: 50%;
     background: var(--accento);
-    box-shadow: 0 0 0 4px rgb(248 200 0 / 0.25);
   }
 
   .hero h1 {
@@ -564,7 +537,8 @@ const punti = [
   }
 
   .griglia--categorie {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    gap: 20px;
   }
 
   .riga-testa {
@@ -585,11 +559,6 @@ const punti = [
     grid-template-columns: 1fr 1.15fr;
     gap: clamp(40px, 6vw, 80px);
     align-items: start;
-  }
-
-  .perche__intro {
-    position: sticky;
-    top: 110px;
   }
 
   .numeri {
@@ -619,17 +588,17 @@ const punti = [
   }
 
   .perche__foto {
-    margin: 32px 0 0;
+    grid-column: 1 / -1;
+    margin: 0;
   }
 
   .perche__foto img {
     display: block;
     width: 100%;
     height: auto;
-    aspect-ratio: 16 / 9;
+    max-height: 520px;
     object-fit: cover;
-    border-radius: var(--raggio);
-    box-shadow: var(--ombra);
+    border-radius: var(--raggio-grande);
   }
 
   .perche__foto figcaption {
@@ -638,45 +607,23 @@ const punti = [
     color: var(--grigio-500);
   }
 
+  /* elenco semplice: una linea e il testo, senza riquadri né icone */
   .perche__punti {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 20px;
+    gap: 32px 40px;
     list-style: none;
     margin: 0;
     padding: 0;
   }
 
   .perche__punti li {
-    padding: 28px;
-    border-radius: var(--raggio);
-    background: var(--blu-50);
-  }
-
-  .perche__punti li:nth-child(even) {
-    transform: translateY(32px);
-  }
-
-  .perche__punti li:nth-child(even).appare:not(.visibile) {
-    transform: translateY(50px);
-  }
-
-  .perche__punti span {
-    display: inline-flex;
-    width: 52px;
-    height: 52px;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--raggio-medio);
-    background: var(--bianco);
-    color: var(--accento-testo);
-    box-shadow: var(--ombra);
-    margin-bottom: 18px;
+    padding-top: 20px;
+    border-top: 2px solid var(--accento);
   }
 
   .perche__punti p {
     margin: 0;
-    font-size: 0.97rem;
     color: var(--grigio-700);
   }
 
@@ -739,18 +686,11 @@ const punti = [
       aspect-ratio: 4 / 3;
     }
 
-    .perche__intro {
-      position: static;
-    }
   }
 
   @media (max-width: 560px) {
     .perche__punti {
       grid-template-columns: 1fr;
-    }
-
-    .perche__punti li:nth-child(even) {
-      transform: none;
     }
 
     .hero__carta--2 {
@@ -817,14 +757,7 @@ const punti = [
   }
 
   .bento__icona {
-    display: inline-flex;
-    width: 46px;
-    height: 46px;
-    align-items: center;
-    justify-content: center;
     margin-bottom: auto;
-    border-radius: var(--raggio-medio);
-    background: var(--blu-100);
     color: var(--blu-700);
   }
 
@@ -834,10 +767,7 @@ const punti = [
     justify-content: flex-start;
     padding: clamp(24px, 3vw, 36px);
     border: 0;
-    background:
-      radial-gradient(circle at 90% 10%, rgb(96 152 248 / 0.35), transparent 45%),
-      radial-gradient(circle at 0% 100%, rgb(242 115 58 / 0.35), transparent 45%),
-      var(--blu-900);
+    background: var(--blu-900);
     color: rgb(255 255 255 / 0.78);
   }
 
@@ -862,10 +792,8 @@ const punti = [
     border-radius: 999px;
     background: rgb(255 255 255 / 0.12);
     color: var(--accento);
-    font-size: 0.78rem;
+    font-size: 0.85rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   .bento__azione {
@@ -946,13 +874,44 @@ const punti = [
     background: linear-gradient(140deg, var(--accento-chiaro), #fde7b8);
   }
 
-  .bento__voce--oro .bento__icona {
-    background: var(--bianco);
-    color: var(--accento-testo);
+  /* foto vera a tutto riquadro, con un velo blu sotto il testo */
+  .bento__voce--foto {
+    justify-content: flex-end;
+    border: 0;
+    background: var(--blu-900);
+    color: rgb(255 255 255 / 0.9);
   }
 
-  .bento__voce--chiara {
-    background: var(--blu-50);
+  .bento__voce--foto:hover {
+    color: var(--bianco);
+  }
+
+  .bento__voce--foto img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .bento__voce--foto::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, rgb(15 33 56 / 0.95) 15%, rgb(15 33 56 / 0.75) 50%, rgb(15 33 56 / 0.1));
+  }
+
+  .bento__voce--foto > :not(img) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .bento__voce--foto h3 {
+    color: var(--bianco);
+  }
+
+  .bento__voce--foto .bento__data {
+    color: var(--accento);
   }
 
   .bento__data {
@@ -1043,8 +1002,7 @@ const punti = [
     }
 
     .sezione__testa .testo-intro,
-    .perche .testo-intro,
-    .perche__foto {
+    .perche .testo-intro {
       display: none;
     }
 
@@ -1065,32 +1023,15 @@ const punti = [
     }
 
     .perche__punti {
-      gap: 10px;
+      gap: 20px;
     }
 
     .perche__punti li {
-      display: grid;
-      grid-template-columns: 44px 1fr;
-      column-gap: 14px;
-      align-items: center;
-      padding: 14px;
+      padding-top: 14px;
     }
 
-    .perche__punti span {
-      grid-row: span 2;
-      width: 44px;
-      height: 44px;
-      margin: 0;
-    }
-
-    .perche__punti h3 {
-      margin: 0;
-      font-size: 1.02rem;
-    }
-
-    .perche__punti p {
-      font-size: 0.9rem;
-      line-height: 1.4;
+    .bento__voce--foto {
+      min-height: 150px;
     }
   }
 </style>

@@ -13,7 +13,6 @@ import { sito } from '../lib/sito';
       <img src="/uploads/foto/apparecchiatura.webp" alt={`Un’apparecchiatura per tecarterapia nella sede ${sito.nome_breve}`} width="1400" height="933" loading="lazy" decoding="async" />
     </div>
     <div class="contenitore showroom__testo">
-      <span class="sopratitolo">Vieni a trovarci</span>
       <h2 id="titolo-showroom">Le apparecchiature, viste da vicino</h2>
       <p>Siamo ad {sito.citta}: passa in sede, fai le tue domande e scegli insieme a noi quello che serve al tuo studio.</p>
       <a class="pulsante pulsante--primario" href="/contatti/">Come raggiungerci <Icona nome="freccia" /></a>
@@ -93,10 +92,6 @@ import { sito } from '../lib/sito';
 
   .showroom__testo > * {
     max-width: 440px;
-  }
-
-  .showroom__testo .sopratitolo {
-    color: var(--accento);
   }
 
   .showroom__testo h2 {

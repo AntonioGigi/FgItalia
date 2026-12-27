@@ -14,12 +14,12 @@
   --accento-chiaro: #fbeed3;
   --grigio-900: #14212b;
   --grigio-700: #3d4d59;
-  --grigio-500: #6b7b87;
+  --grigio-500: #5a6a76;
   --grigio-300: #c9d3da;
   --grigio-200: #e2e8ec;
   --grigio-100: #f3f6f8;
   --bianco: #ffffff;
-  --whatsapp: #1fa855;
+  --whatsapp: #14803f;
 
   --font: 'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   /* angoli: queste misure e basta. Se un riquadro sta dentro un altro, raggio interno = esterno - distanza */
@@ -115,6 +115,7 @@ h3 {
 
 p {
   margin: 0 0 1em;
+  text-wrap: pretty;
 }
 
 :focus-visible {
@@ -148,29 +149,23 @@ p {
   text-align: center;
 }
 
+/* solo per un dato vero sopra il titolo (una data, "Ordine"), mai per ripetere il titolo: vedi DESIGN.md */
 .sopratitolo {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--accento-testo);
-  margin-bottom: 12px;
-}
-
-.sopratitolo::before {
-  content: '';
-  width: 20px;
-  height: 2px;
-  background: currentColor;
-  border-radius: 2px;
+  display: block;
+  margin-bottom: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--grigio-500);
 }
 
 .testo-intro {
   font-size: 1.15rem;
   color: var(--grigio-700);
+}
+
+::placeholder {
+  color: var(--grigio-500);
+  opacity: 1;
 }
 
 .pulsante {
@@ -204,11 +199,10 @@ p {
 .pulsante--primario {
   background: var(--accento);
   color: var(--blu-900);
-  box-shadow: 0 6px 20px rgb(248 200 0 / 0.35);
 }
 
 .pulsante--primario:hover {
-  background: #ffd633;
+  background: #edb34d;
   color: var(--blu-900);
 }
 
@@ -249,7 +243,7 @@ p {
 }
 
 .pulsante--whatsapp:hover {
-  background: #1b954b;
+  background: #0f6b33;
   color: var(--bianco);
 }
 

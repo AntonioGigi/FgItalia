@@ -10,7 +10,6 @@ const { prodotto } = Astro.props;
   <div class="contenitore">
     <div class="recensioni__testa">
       <div>
-        <span class="sopratitolo">Recensioni verificate</span>
         <h2>Cosa ne pensa chi lo usa</h2>
       </div>
       <p class="recensioni__media"><strong data-media></strong><span data-stelle-media></span><small data-totale></small></p>
@@ -181,8 +180,7 @@ const { prodotto } = Astro.props;
   .recensioni__elenco blockquote {
     margin: 14px 0 0;
     padding: 12px 16px;
-    border-left: 3px solid var(--accento);
-    border-radius: 0 10px 10px 0;
+    border-radius: var(--raggio-sm);
     background: var(--blu-50);
   }
 

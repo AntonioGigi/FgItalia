@@ -1,6 +1,4 @@
 ---
-import Icona from './Icona.astro';
-
 interface Props {
   titolo?: string;
   testo?: string;
@@ -14,7 +12,6 @@ const {
 
 <form class="avvisi" method="POST" action="/api/iscrizione" data-avvisi>
   <div class="avvisi__testo">
-    <span class="avvisi__icona"><Icona nome="email" /></span>
     <div>
       <h2>{titolo}</h2>
       <p>{testo}</p>
@@ -75,18 +72,6 @@ const {
   .avvisi__testo {
     display: flex;
     gap: 16px;
-  }
-
-  .avvisi__icona {
-    display: inline-flex;
-    flex-shrink: 0;
-    width: 52px;
-    height: 52px;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--raggio-medio);
-    background: var(--blu-700);
-    color: var(--accento);
   }
 
   .avvisi h2 {

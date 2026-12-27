@@ -13,7 +13,6 @@ const marchi = await marchiOrdinati();
 const paragrafi = (pagina.storia ?? '').split(/\n\s*\n/).filter((t) => t.trim());
 const foto = (pagina.foto ?? []).filter((f) => f.immagine);
 const [fotoCorsi, ...altreFotoCorsi] = (pagina.formazione_foto ?? []).filter((f) => f.immagine);
-const icone = ['scudo', 'persone', 'chiave'] as const;
 ---
 
 <Base
@@ -21,7 +20,6 @@ const icone = ['scudo', 'persone', 'chiave'] as const;
   descrizione={`${sito.ragione_sociale}: dal ${sito.anno_fondazione} grossista di apparecchiature elettromedicali, articoli medicali e materiale di consumo ad ${sito.citta}.`}
 >
   <TestataPagina
-    sopratitolo="Chi siamo"
     titolo={pagina.titolo}
     briciole={[{ href: '/chi-siamo/', testo: 'Chi siamo' }]}
   />
@@ -61,7 +59,6 @@ const icone = ['scudo', 'persone', 'chiave'] as const;
       )
     }
     <div class="appare">
-      <span class="sopratitolo">Formazione</span>
       <h2>{pagina.formazione_titolo}</h2>
       <p>{pagina.formazione_testo}</p>
       <a class="pulsante pulsante--scuro" href="/corsi/">Scopri i corsi <Icona nome="freccia" /></a>
@@ -77,15 +74,13 @@ const icone = ['scudo', 'persone', 'chiave'] as const;
 
   <section class="sezione sezione--chiara">
     <div class="contenitore">
-      <div class="sezione__testa sezione__testa--centro appare">
-        <span class="sopratitolo">I nostri valori</span>
+      <div class="sezione__testa appare">
         <h2>Come lavoriamo</h2>
       </div>
       <ul class="valori">
         {
-          (pagina.valori ?? []).map((v, i) => (
+          (pagina.valori ?? []).map((v) => (
             <li class="appare">
-              <span><Icona nome={icone[i % icone.length]} /></span>
               <h3>{v.titolo}</h3>
               <p>{v.testo}</p>
             </li>
@@ -97,8 +92,7 @@ const icone = ['scudo', 'persone', 'chiave'] as const;
 
   <section class="sezione">
     <div class="contenitore">
-      <div class="sezione__testa sezione__testa--centro appare">
-        <span class="sopratitolo">Partner</span>
+      <div class="sezione__testa appare">
         <h2>Marchi trattati</h2>
         <p class="testo-intro">Collaboriamo con produttori affermati per offrire affidabilità e assistenza nel tempo.</p>
       </div>
@@ -220,29 +214,15 @@ const icone = ['scudo', 'persone', 'chiave'] as const;
   .valori {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-    gap: 24px;
+    gap: 32px 40px;
     list-style: none;
     margin: 0;
     padding: 0;
   }
 
   .valori li {
-    padding: 32px;
-    border-radius: var(--raggio);
-    background: var(--bianco);
-    box-shadow: var(--ombra);
-  }
-
-  .valori span {
-    display: inline-flex;
-    width: 52px;
-    height: 52px;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--raggio-medio);
-    background: var(--accento-chiaro);
-    color: var(--accento-testo);
-    margin-bottom: 18px;
+    padding-top: 20px;
+    border-top: 2px solid var(--accento);
   }
 
   .valori p {
@@ -252,7 +232,7 @@ const icone = ['scudo', 'persone', 'chiave'] as const;
 
   .marchi {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
     gap: 16px;
     list-style: none;
     margin: 0;
@@ -263,11 +243,12 @@ const icone = ['scudo', 'persone', 'chiave'] as const;
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 110px;
-    padding: 20px;
+    min-height: 96px;
+    padding: 16px;
+    text-align: center;
     border-radius: var(--raggio);
     border: 1px solid var(--bordo);
-    font-size: 1.3rem;
+    font-size: 1.1rem;
     font-weight: 800;
     color: var(--blu-800);
   }
