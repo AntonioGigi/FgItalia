@@ -1,7 +1,7 @@
 ---
 /**
- * Prodotti in carosello. Di base (telefono, animazioni ridotte, senza script) è una fila che si scorre
- * con il dito; su schermi larghi lo script la dispone in 3D: si trascina, si usano le frecce o la tastiera.
+ * Prodotti in carosello. Di base (animazioni ridotte, senza script) è una fila che si scorre; lo script la dispone
+ * in 3D: si scorre con il dito, con due dita sul trackpad, trascinando con il mouse, con le frecce o la tastiera.
  */
 import CardProdotto from './CardProdotto.astro';
 import Icona from './Icona.astro';
@@ -38,7 +38,7 @@ const { prodotti, etichetta } = Astro.props;
     const conta = carosello.querySelector<HTMLElement>('[data-conta]')!;
     const voci = [...pista.children] as HTMLElement[];
     const n = voci.length;
-    const in3d = matchMedia('(min-width: 861px) and (prefers-reduced-motion: no-preference)');
+    const in3d = matchMedia('(prefers-reduced-motion: no-preference)');
     if (n < 3) continue;
 
     /** posizione attuale e di arrivo, in numero di schede: possono superare n, il giro non finisce mai */
@@ -46,8 +46,10 @@ const { prodotti, etichetta } = Astro.props;
     let meta = 0;
     let fotogramma = 0;
     let ultimo = 0;
-    let trascina: { id: number; x: number; meta: number; mosso: boolean } | undefined;
+    let trascina: { id: number; x: number; meta: number; mosso: boolean; ultimaX: number; ultimoT: number; velocita: number } | undefined;
     let ignoraClic = false;
+    /** pixel da percorrere per passare alla scheda seguente */
+    const passo = () => voci[0].offsetWidth * 0.85;
     const attivo = () => ((Math.round(meta) % n) + n) % n;
     /** distanza dal centro sul giro più corto */
     const distanza = (i: number, da: number) => ((((i - da + n / 2) % n) + n) % n) - n / 2;
@@ -119,7 +121,7 @@ const { prodotti, etichetta } = Astro.props;
     pista.addEventListener('dragstart', (e) => in3d.matches && e.preventDefault());
     pista.addEventListener('pointerdown', (e) => {
       ignoraClic = false;
-      if (in3d.matches && e.button === 0) trascina = { id: e.pointerId, x: e.clientX, meta: pos, mosso: false };
+      if (in3d.matches && e.button === 0) trascina = { id: e.pointerId, x: e.clientX, meta: pos, mosso: false, ultimaX: e.clientX, ultimoT: e.timeStamp, velocita: 0 };
     });
     pista.addEventListener('pointermove', (e) => {
       if (!trascina || trascina.id !== e.pointerId) return;
@@ -130,12 +132,32 @@ const { prodotti, etichetta } = Astro.props;
         pista.setPointerCapture(e.pointerId);
         pista.classList.add('in-mano');
       }
-      vai(trascina.meta - dx / 270);
+      const dt = e.timeStamp - trascina.ultimoT;
+      if (dt > 0) trascina.velocita = 0.6 * trascina.velocita + (0.4 * (e.clientX - trascina.ultimaX)) / dt;
+      trascina.ultimaX = e.clientX;
+      trascina.ultimoT = e.timeStamp;
+      vai(trascina.meta - dx / passo());
     });
+    // due dita sul trackpad (o Maiusc + rotella): in orizzontale scorre le schede, in verticale la pagina come sempre
+    let finito = 0;
+    pista.addEventListener(
+      'wheel',
+      (e) => {
+        if (!in3d.matches || e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+        e.preventDefault(); // altrimenti il browser torna alla pagina precedente
+        vai(meta + (e.deltaMode ? e.deltaX * 30 : e.deltaX) / (passo() * 1.2));
+        clearTimeout(finito);
+        finito = window.setTimeout(() => vai(Math.round(meta)), 140);
+      },
+      { passive: false },
+    );
+
     const lascia = () => {
       if (trascina?.mosso) {
         ignoraClic = true;
-        vai(Math.round(meta));
+        // un colpetto veloce passa alla scheda dopo anche se il dito si è mosso poco
+        const slancio = Math.max(-1, Math.min(1, (-trascina.velocita * 220) / passo()));
+        vai(Math.round(meta + slancio));
       }
       trascina = undefined;
       pista.classList.remove('in-mano');
@@ -194,7 +216,7 @@ const { prodotti, etichetta } = Astro.props;
     perspective: 1400px;
     cursor: grab;
     user-select: none;
-    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
   }
 
   .carosello--3d .carosello__pista.in-mano {
@@ -207,7 +229,7 @@ const { prodotti, etichetta } = Astro.props;
 
   .carosello--3d .carosello__pista > li {
     grid-area: 1 / 1;
-    width: 320px;
+    width: min(74vw, 320px);
     will-change: transform;
   }
 

@@ -14,7 +14,8 @@ Nuovo sito di **FGItalia di Francesco Gieri** (prodotti per la fisioterapia, Aci
 
 | Cosa | Dove |
 | --- | --- |
-| Dati aziendali, telefono, WhatsApp, email, social | `src/data/impostazioni.json` |
+| Dati aziendali, contatti e social, negozio, testi della home | `src/data/azienda.json`, `contatti.json`, `negozio.json`, `home.json` |
+| Avviso in alto (ferie, spedizioni sospese), Chi siamo, domande frequenti | `src/data/avviso.json`, `chi-siamo.json`, `domande.json` |
 | Prodotti (uno per file, con prezzo IVA esclusa) | `src/content/prodotti/*.md` |
 | Corsi di formazione | `src/content/corsi/*.md` |
 | Categorie / Marchi | `src/content/categorie/*.json`, `src/content/marchi/*.json` |

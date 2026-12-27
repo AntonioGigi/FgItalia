@@ -303,17 +303,27 @@ collections:
     editor:
       preview: false
     files:
-      - name: generali
-        label: Dati aziendali, contatti e social
-        file: src/data/impostazioni.json
+      - name: avviso
+        label: Avviso in alto (ferie, novità urgenti)
+        file: src/data/avviso.json
         fields:
-          - { label: Ragione sociale, name: ragione_sociale, widget: string }
-          - { label: Nome breve, name: nome_breve, widget: string }
-          - { label: Slogan, name: slogan, widget: string }
-          - { label: Logo (facoltativo), name: logo, widget: image, required: false, hint: 'Se vuoto viene usato il logo grafico del sito.' }
-          - { label: Logo per la modalità scura (facoltativo), name: logo_scuro, widget: image, required: false, hint: 'Versione con i colori chiari su sfondo trasparente: compare a chi guarda il sito in modalità scura. Se cambi il logo, cambia anche questo.' }
-          - { label: Anno di fondazione, name: anno_fondazione, widget: number, value_type: int }
-          - { label: Partita IVA, name: piva, widget: string }
+          - { label: Mostra l’avviso, name: avviso_attivo, widget: boolean, default: false, required: false, hint: 'Compare in cima a tutte le pagine.' }
+          - label: Aspetto
+            name: avviso_tipo
+            widget: select
+            default: informazione
+            options:
+              - { label: Informazione (blu), value: informazione }
+              - { label: Importante (oro), value: importante }
+          - { label: Testo, name: avviso_testo, widget: string, required: false, hint: 'Es. Siamo chiusi per ferie dal 10 al 20 agosto: gli ordini partono dal 21.' }
+          - { label: Dal giorno, name: avviso_dal, widget: datetime, time_format: false, date_format: DD/MM/YYYY, format: YYYY-MM-DD, required: false, hint: Vuoto = da subito. }
+          - { label: Fino al giorno (compreso), name: avviso_al, widget: datetime, time_format: false, date_format: DD/MM/YYYY, format: YYYY-MM-DD, required: false, hint: 'Dopo questo giorno sparisce da solo. Vuoto = finché non lo spegni.' }
+          - { label: Pagina da aprire (facoltativa), name: avviso_link, widget: string, required: false, hint: 'Es. /contatti/ oppure un indirizzo che inizia con https://' }
+          - { label: Testo del link, name: avviso_link_testo, widget: string, required: false, hint: 'Es. Scopri di più' }
+      - name: contatti
+        label: Contatti, orari e social
+        file: src/data/contatti.json
+        fields:
           - { label: Indirizzo, name: indirizzo, widget: string }
           - { label: CAP, name: cap, widget: string }
           - { label: Città, name: citta, widget: string }
@@ -324,9 +334,82 @@ collections:
           - { label: Orari, name: orari, widget: string, required: false, hint: 'Es. Lun–Ven 9:00–13:00 / 15:30–19:00' }
           - { label: Instagram, name: instagram, widget: string, required: false, hint: 'Nome utente (es. fgitalia) o link al profilo' }
           - { label: Facebook, name: facebook, widget: string, required: false, hint: 'Link alla pagina Facebook' }
-          - { label: Accesso con Google nell'area clienti, name: accesso_google, widget: boolean, default: false, hint: 'Attivalo solo dopo aver inserito GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET su Cloudflare.' }
+          - { label: TikTok, name: tiktok, widget: string, required: false, hint: 'Nome utente o link al profilo. Vuoto = non compare.' }
+          - { label: YouTube, name: youtube, widget: string, required: false, hint: 'Nome del canale o link. Vuoto = non compare.' }
+          - { label: LinkedIn, name: linkedin, widget: string, required: false, hint: 'Link alla pagina. Vuoto = non compare.' }
+      - name: home
+        label: Home page
+        file: src/data/home.json
+        fields:
+          - { label: Titolo principale della home, name: hero_titolo, widget: string }
+          - { label: Testo della home, name: hero_testo, widget: text }
+      - name: chi-siamo
+        label: Pagina Chi siamo
+        file: src/data/chi-siamo.json
+        fields:
+          - { label: Titolo, name: titolo, widget: string }
+          - { label: Introduzione, name: introduzione, widget: text }
+          - { label: Testo, name: storia, widget: text, hint: Lascia una riga vuota per iniziare un nuovo paragrafo. }
+          - label: Foto dello showroom
+            name: foto
+            widget: list
+            label_singular: Foto
+            required: false
+            hint: 'Con tre foto la prima viene più stretta. Meglio foto orizzontali.'
+            summary: '{{fields.descrizione}}'
+            fields:
+              - { label: Foto, name: immagine, widget: image }
+              - { label: Cosa si vede, name: descrizione, widget: string, hint: 'Una frase breve: la legge chi non vede e la usa Google.' }
+          - { label: Titolo della parte sui corsi, name: formazione_titolo, widget: string }
+          - { label: Testo sui corsi, name: formazione_testo, widget: text }
+          - label: Foto dei corsi
+            name: formazione_foto
+            widget: list
+            label_singular: Foto
+            required: false
+            hint: 'La prima è larga quanto la pagina.'
+            summary: '{{fields.descrizione}}'
+            fields:
+              - { label: Foto, name: immagine, widget: image }
+              - { label: Cosa si vede, name: descrizione, widget: string, hint: 'Una frase breve: la legge chi non vede e la usa Google.' }
+          - label: Come lavoriamo
+            name: valori
+            widget: list
+            label_singular: Punto
+            summary: '{{fields.titolo}}'
+            fields:
+              - { label: Titolo, name: titolo, widget: string }
+              - { label: Testo, name: testo, widget: text }
+      - name: domande
+        label: Domande frequenti
+        file: src/data/domande.json
+        fields:
+          - label: Domande
+            name: domande
+            widget: list
+            label_singular: Domanda
+            summary: '{{fields.domanda}}'
+            hint: 'Trascina per cambiare l’ordine. Quelle con lo stesso argomento vengono raggruppate.'
+            fields:
+              - { label: Argomento, name: argomento, widget: select, options: [Ordini e pagamenti, Spedizioni, Resi e garanzia, Apparecchiature e assistenza, Altro] }
+              - { label: Domanda, name: domanda, widget: string }
+              - { label: Risposta, name: risposta, widget: text, hint: 'Per un link scrivi [testo](/pagina/), es. [contattaci](/contatti/).' }
+      - name: negozio
+        label: Negozio e spedizione
+        file: src/data/negozio.json
+        fields:
           - { label: Negozio online attivo, name: negozio_attivo, widget: boolean, hint: 'Se disattivato, i prodotti si possono solo ordinare su WhatsApp o con il modulo.' }
           - { label: 'Costo spedizione (€, IVA inclusa)', name: spedizione_costo, widget: number, value_type: float, step: 0.01, min: 0 }
           - { label: 'Spedizione gratuita per ordini da (€, IVA esclusa)', name: spedizione_gratis_da, widget: number, value_type: float, step: 1, min: 0, hint: '0 = spedizione mai gratuita' }
-          - { label: Titolo principale della home, name: hero_titolo, widget: string }
-          - { label: Testo della home, name: hero_testo, widget: text }
+          - { label: Accesso con Google nell'area clienti, name: accesso_google, widget: boolean, default: false, hint: 'Attivalo solo dopo aver inserito GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET su Cloudflare.' }
+      - name: azienda
+        label: Dati aziendali e logo
+        file: src/data/azienda.json
+        fields:
+          - { label: Ragione sociale, name: ragione_sociale, widget: string }
+          - { label: Nome breve, name: nome_breve, widget: string }
+          - { label: Slogan, name: slogan, widget: string }
+          - { label: Logo (facoltativo), name: logo, widget: image, required: false, hint: 'Se vuoto viene usato il logo grafico del sito.' }
+          - { label: Logo per la modalità scura (facoltativo), name: logo_scuro, widget: image, required: false, hint: 'Versione con i colori chiari su sfondo trasparente: compare a chi guarda il sito in modalità scura. Se cambi il logo, cambia anche questo.' }
+          - { label: Anno di fondazione, name: anno_fondazione, widget: number, value_type: int }
+          - { label: Partita IVA, name: piva, widget: string }

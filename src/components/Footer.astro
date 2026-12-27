@@ -2,11 +2,9 @@
 import Logo from './Logo.astro';
 import Icona from './Icona.astro';
 import { categorieOrdinate } from '../lib/catalogo';
-import { sito, indirizzoCompleto, linkMappa, soloCifre, urlInstagram, urlFacebook, linkWhatsApp } from '../lib/sito';
+import { sito, indirizzoCompleto, linkMappa, soloCifre, profiliSocial, linkWhatsApp } from '../lib/sito';
 
 const categorie = await categorieOrdinate();
-const instagram = urlInstagram();
-const facebook = urlFacebook();
 const whatsapp = linkWhatsApp();
 const anno = new Date().getFullYear();
 ---
@@ -17,18 +15,13 @@ const anno = new Date().getFullYear();
       <Logo chiaro />
       <p>{sito.slogan}. Al servizio di fisioterapisti, studi e strutture sanitarie dal {sito.anno_fondazione}.</p>
       {
-        (instagram || facebook || whatsapp) && (
+        (profiliSocial.length > 0 || whatsapp) && (
           <div class="piede__social">
-            {instagram && (
-              <a href={instagram} target="_blank" rel="noopener" aria-label="Instagram">
-                <Icona nome="instagram" />
+            {profiliSocial.map((s) => (
+              <a href={s.url} target="_blank" rel="noopener" aria-label={s.nome}>
+                <Icona nome={s.icona} />
               </a>
-            )}
-            {facebook && (
-              <a href={facebook} target="_blank" rel="noopener" aria-label="Facebook">
-                <Icona nome="facebook" />
-              </a>
-            )}
+            ))}
             {whatsapp && (
               <a href={whatsapp} target="_blank" rel="noopener" aria-label="WhatsApp">
                 <Icona nome="whatsapp" />
@@ -61,6 +54,7 @@ const anno = new Date().getFullYear();
         <li><a href="/contatti/">Contatti</a></li>
         <li><a href="/contatti/#preventivo">Richiedi un preventivo</a></li>
         <li><a href="/trova/">Trova il dispositivo giusto</a></li>
+        <li><a href="/domande-frequenti/">Domande frequenti</a></li>
         <li><a href="/ordine/">Segui il tuo ordine</a></li>
         <li><a href="/ordine/#recesso">Recedi dal contratto</a></li>
         <li><a href="/condizioni-di-vendita/">Condizioni di vendita</a></li>

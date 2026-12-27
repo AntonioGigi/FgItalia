@@ -1,11 +1,12 @@
 ---
 import '../styles/global.css';
 import Header from '../components/Header.astro';
+import AvvisoSito from '../components/AvvisoSito.astro';
 import BannerOfferte from '../components/BannerOfferte.astro';
 import Footer from '../components/Footer.astro';
 import Icona from '../components/Icona.astro';
 import AvvisoProfessionisti from '../components/AvvisoProfessionisti.astro';
-import { sito, linkWhatsApp, urlFacebook, urlInstagram } from '../lib/sito';
+import { sito, linkWhatsApp, profiliSocial } from '../lib/sito';
 
 interface Props {
   titolo?: string;
@@ -34,7 +35,7 @@ const canonico = new URL(Astro.url.pathname, Astro.site);
 const immagineAssoluta = new URL(immagine, Astro.site);
 const whatsapp = linkWhatsApp('Buongiorno, vi contatto dal sito web.');
 
-const sameAs = [urlInstagram(), urlFacebook()].filter(Boolean);
+const sameAs = profiliSocial.map((s) => s.url);
 const azienda = {
   '@context': 'https://schema.org',
   '@type': 'MedicalBusiness',
@@ -84,6 +85,7 @@ const azienda = {
   </head>
   <body>
     <a class="vai-al-contenuto" href="#contenuto">Vai al contenuto</a>
+    <AvvisoSito />
     <BannerOfferte />
     <Header />
     <main id="contenuto">

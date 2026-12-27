@@ -1,6 +1,10 @@
-import impostazioni from '../data/impostazioni.json';
+import azienda from '../data/azienda.json';
+import contatti from '../data/contatti.json';
+import home from '../data/home.json';
+import negozio from '../data/negozio.json';
 
-export const sito = impostazioni;
+/** Un file per ogni voce di "Impostazioni del sito" nel pannello (public/admin/config.yml) */
+export const sito = { ...azienda, ...contatti, ...negozio, ...home };
 
 export const anniAttivita = new Date().getFullYear() - sito.anno_fondazione;
 
@@ -39,6 +43,21 @@ export function urlFacebook(): string | undefined {
   if (!sito.facebook) return undefined;
   return /^https?:\/\//.test(sito.facebook) ? sito.facebook : `https://www.facebook.com/${sito.facebook}`;
 }
+
+/** Profilo social da un link completo o dal solo nome utente */
+const profilo = (valore: string | undefined, base: string) =>
+  !valore ? undefined : /^https?:\/\//.test(valore) ? valore : `${base}${valore.trim().replace(/^@/, '')}`;
+
+/** I profili compilati nel pannello, nell'ordine in cui compaiono sul sito */
+export const profiliSocial = (
+  [
+    { nome: 'Instagram', icona: 'instagram', url: urlInstagram() },
+    { nome: 'Facebook', icona: 'facebook', url: urlFacebook() },
+    { nome: 'TikTok', icona: 'tiktok', url: profilo(sito.tiktok, 'https://www.tiktok.com/@') },
+    { nome: 'YouTube', icona: 'youtube', url: profilo(sito.youtube, 'https://www.youtube.com/@') },
+    { nome: 'LinkedIn', icona: 'linkedin', url: profilo(sito.linkedin, 'https://www.linkedin.com/company/') },
+  ] as const
+).filter((s): s is typeof s & { url: string } => !!s.url);
 
 export const formatoData = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
 

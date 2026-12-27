@@ -91,8 +91,12 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
     <div class="catalogo__vuoto" data-vuoto hidden={prodotti.length > 0}>
       <Icona nome="cerca" dimensione={40} />
       <h2>Nessun prodotto trovato</h2>
-      <p>Prova a cambiare i filtri, oppure chiedici direttamente: il nostro catalogo è molto più ampio di quello pubblicato.</p>
-      <a class="pulsante pulsante--scuro" href="/contatti/#preventivo">Chiedi una disponibilità</a>
+      <p>Prova con una parola sola, oppure chiedici direttamente: il nostro catalogo è molto più ampio di quello pubblicato.</p>
+      <div class="catalogo__vuoto-azioni">
+        <button class="pulsante pulsante--primario" type="button" data-azzera>Mostra tutti i prodotti</button>
+        <a class="pulsante pulsante--contorno" href="/trova/">Aiutami a scegliere</a>
+        <a class="pulsante pulsante--contorno" href="/contatti/#preventivo">Chiedi a noi</a>
+      </div>
     </div>
   </section>
 
@@ -100,6 +104,8 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
 </Base>
 
 <script>
+  import { cercaTesti, normale } from '../../lib/cerca';
+
   const form = document.querySelector<HTMLFormElement>('[data-filtri]')!;
   const griglia = document.querySelector<HTMLElement>('[data-griglia]')!;
   const schede = Array.from(document.querySelectorAll<HTMLElement>('[data-griglia] [data-prodotto]'));
@@ -109,15 +115,18 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
   const cerca = form.querySelector<HTMLInputElement>('[data-cerca]')!;
   const suggerimenti = form.querySelector<HTMLElement>('[data-suggerimenti]')!;
 
-  /** minuscole e senza accenti: "crèma" trova "crema" */
-  const normale = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  for (const s of schede) s.dataset.cerca = normale(s.dataset.testo ?? '');
-  const corrisponde = (scheda: HTMLElement, testo: string) => !testo || testo.split(/\s+/).every((p) => scheda.dataset.cerca!.includes(p));
+  const testi = schede.map((s) => normale(s.dataset.testo ?? ''));
+  /** schede trovate, anche con errori di battitura o parole simili (src/lib/cerca.ts) */
+  function cercaSchede(testo: string) {
+    const { trovati, simili } = cercaTesti(testi, testo);
+    return { trovate: new Set(schede.filter((_, i) => trovati[i])), simili };
+  }
   const prezzo = (s: HTMLElement) => (s.dataset.prezzo ? Number(s.dataset.prezzo) : Infinity);
 
   function filtra() {
     const dati = new FormData(form);
-    const testo = normale(String(dati.get('q') ?? '').trim());
+    const testo = String(dati.get('q') ?? '').trim();
+    const ricerca = testo ? cercaSchede(testo) : undefined;
     const categoria = String(dati.get('categoria') ?? '');
     const marca = String(dati.get('marca') ?? '');
     const disponibili = dati.get('disponibili') === 'on';
@@ -131,7 +140,7 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
         (!marca || scheda.dataset.marca === marca) &&
         (!disponibili || scheda.dataset.disponibilita === 'disponibile') &&
         (!offerta || scheda.dataset.offerta === 'si') &&
-        corrisponde(scheda, testo);
+        (!ricerca || ricerca.trovate.has(scheda));
       scheda.hidden = !ok;
       if (ok) visibili++;
     }
@@ -144,7 +153,8 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
     });
     griglia.append(...ordinate);
 
-    if (conteggio) conteggio.textContent = `${visibili} ${visibili === 1 ? 'prodotto' : 'prodotti'}`;
+    const quanti = `${visibili} ${visibili === 1 ? 'prodotto' : 'prodotti'}`;
+    if (conteggio) conteggio.textContent = ricerca?.simili && visibili ? `Nessun prodotto con “${testo}”: ecco i più simili (${visibili})` : quanti;
     if (vuoto) vuoto.hidden = visibili > 0;
 
     const parametri = new URLSearchParams();
@@ -156,8 +166,8 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
   // ——— suggerimenti mentre si scrive ———
   let attivo = -1;
   function mostraSuggerimenti() {
-    const testo = normale(cerca.value.trim());
-    const trovati = testo.length < 2 ? [] : schede.filter((s) => corrisponde(s, testo)).slice(0, 6);
+    const testo = cerca.value.trim();
+    const trovati = testo.length < 2 ? [] : [...cercaSchede(testo).trovate].slice(0, 6);
     attivo = -1;
     suggerimenti.replaceChildren(
       ...trovati.map((s, i) => {
@@ -204,6 +214,12 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
   });
   document.addEventListener('click', (e) => {
     if (!(e.target as Element).closest('.filtri__cerca')) suggerimenti.hidden = true;
+  });
+
+  document.querySelector('[data-azzera]')?.addEventListener('click', () => {
+    form.reset();
+    filtra();
+    form.scrollIntoView({ block: 'center' });
   });
 
   // Ripristina i filtri dall'indirizzo (es. link condivisi)
@@ -309,6 +325,13 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
 
   .catalogo__vuoto[hidden] {
     display: none;
+  }
+
+  .catalogo__vuoto-azioni {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
   }
 
   .catalogo__vuoto svg {

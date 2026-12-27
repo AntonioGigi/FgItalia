@@ -33,11 +33,19 @@
     ],
     categorie: [['Categoria', { titolo: 12, descrizione: 12, icona: 6, ordine: 6 }]],
     marchi: [['Marchio', { nome: 12, logo: 12, sito: 12 }]],
+    // un file per voce: i nomi dei campi sono tutti diversi, quindi basta un elenco solo
     impostazioni: [
-      ['Azienda', { ragione_sociale: 12, nome_breve: 6, slogan: 6, logo: 12, anno_fondazione: 6, piva: 6 }],
-      ['Contatti e social', { indirizzo: 12, cap: 6, citta: 6, provincia: 6, telefono: 6, whatsapp: 6, email: 6, orari: 12, instagram: 6, facebook: 6 }],
-      ['Negozio', { accesso_google: 6, negozio_attivo: 6, spedizione_costo: 6, spedizione_gratis_da: 6 }],
+      ['Avviso', { avviso_attivo: 6, avviso_tipo: 6, avviso_testo: 12 }],
+      ['Quando e dove porta', { avviso_dal: 12, avviso_al: 12, avviso_link: 6, avviso_link_testo: 6 }],
+      ['Contatti', { indirizzo: 12, cap: 6, citta: 6, provincia: 6, telefono: 6, whatsapp: 6, email: 6, orari: 12 }],
+      ['Social', { instagram: 6, facebook: 6, tiktok: 6, youtube: 6, linkedin: 12 }],
       ['Home', { hero_titolo: 12, hero_testo: 12 }],
+      ['Chi siamo', { titolo: 12, introduzione: 12, storia: 12, foto: 12 }],
+      ['Corsi', { formazione_titolo: 12, formazione_testo: 12, formazione_foto: 12 }],
+      ['Come lavoriamo', { valori: 12 }],
+      ['Domande frequenti', { domande: 12 }],
+      ['Negozio', { negozio_attivo: 12, spedizione_costo: 6, spedizione_gratis_da: 6, accesso_google: 12 }],
+      ['Azienda', { ragione_sociale: 12, nome_breve: 6, slogan: 6, logo: 12, logo_scuro: 12, anno_fondazione: 6, piva: 6 }],
     ],
   };
 

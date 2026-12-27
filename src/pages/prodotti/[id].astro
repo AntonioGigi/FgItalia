@@ -9,6 +9,7 @@ import SimulatoreBack4 from '../../components/SimulatoreBack4.astro';
 import { prodottiPubblicati, type Prodotto } from '../../lib/catalogo';
 import { sito, soloCifre, linkWhatsApp, prezzo, statiDisponibilita, formatoData } from '../../lib/sito';
 import { scontoPer, scontoSu } from '../../lib/promozioni';
+import { euro, prezzoIvatoCent } from '../../lib/negozio';
 import { idVariante } from '../../lib/varianti';
 import { consigliatiPer } from '../../lib/consigliati';
 
@@ -34,7 +35,8 @@ const varianti = prodotto.data.varianti
   });
 const scelta = varianti[0];
 const sconto = scelta ? scelta.sconto : scontoBase;
-const prezzoTesto = prezzo(scelta ? scelta.finale : (sconto?.prezzo ?? prodotto.data.prezzo));
+const prezzoFinale = scelta ? scelta.finale : (sconto?.prezzo ?? prodotto.data.prezzo);
+const prezzoTesto = prezzo(prezzoFinale);
 const idAcquisto = scelta?.id ?? prodotto.id;
 const { disponibilita } = prodotto.data;
 const esaurito = disponibilita === 'esaurito';
@@ -157,6 +159,7 @@ const datiStrutturati = {
                         value={v.id}
                         checked={i === 0}
                         data-prezzo={prezzo(v.finale)}
+                        data-ivato={euro(prezzoIvatoCent(v.finale))}
                         data-listino={v.sconto ? prezzo(v.listino) : ''}
                         data-codice={v.codice ?? ''}
                       />
@@ -175,6 +178,7 @@ const datiStrutturati = {
                   {sconto && <s data-listino-mostrato>{prezzo(sconto.listino)}</s>}
                   <strong class:list={{ 'scheda__prezzo--offerta': sconto }} data-prezzo-mostrato>{prezzoTesto}</strong>
                   <span>+ IVA</span>
+                  <small class="scheda__ivato"><span data-prezzo-ivato>{euro(prezzoIvatoCent(prezzoFinale!))}</span> IVA inclusa</small>
                 </>
               ) : (
                 <strong class="scheda__prezzo--richiesta">Prezzo su richiesta</strong>
@@ -450,8 +454,9 @@ const datiStrutturati = {
   document.querySelectorAll<HTMLInputElement>('[data-varianti] input[name="variante"]').forEach((scelta) =>
     scelta.addEventListener('change', () => {
       if (!scelta.checked) return;
-      const { prezzo = '', listino = '', codice = '' } = scelta.dataset;
+      const { prezzo = '', ivato = '', listino = '', codice = '' } = scelta.dataset;
       document.querySelectorAll<HTMLElement>('[data-prezzo-mostrato]').forEach((e) => (e.textContent = prezzo));
+      document.querySelectorAll<HTMLElement>('[data-prezzo-ivato]').forEach((e) => (e.textContent = ivato));
       document.querySelectorAll<HTMLElement>('[data-listino-mostrato]').forEach((e) => (e.textContent = listino));
       document.querySelectorAll<HTMLElement>('[data-prezzo-barra]').forEach((e) => (e.textContent = `${prezzo} + IVA`));
       if (codice) document.querySelectorAll<HTMLElement>('[data-codice-mostrato]').forEach((e) => (e.textContent = codice));
@@ -715,10 +720,17 @@ const datiStrutturati = {
     color: #b42318;
   }
 
+  .scheda__prezzo .scheda__ivato {
+    flex-basis: 100%;
+    font-size: 0.95rem;
+    color: var(--grigio-700);
+  }
+
   .scheda__prezzo {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: 8px;
+    gap: 2px 8px;
     margin-bottom: 24px;
   }
 
