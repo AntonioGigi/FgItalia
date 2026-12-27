@@ -1,1 +1,7 @@
-{ "titolo": "Materiali di consumo", "descrizione": "Creme conduttrici per tecar, creme e gel da massaggio, elettrodi, taping, lenzuolini, guanti e disinfettanti per l’attività quotidiana.", "icona": "consumabili", "ordine": 2 }
+{
+  "titolo": "Materiali di consumo",
+  "descrizione": "Creme conduttrici per tecar, creme e gel da massaggio, elettrodi, taping, lenzuolini, guanti e disinfettanti per l’attività quotidiana.",
+  "icona": "consumabili",
+  "ordine": 2,
+  "immagine": "/uploads/categorie/materiali-di-consumo.webp"
+}

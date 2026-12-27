@@ -1,1 +1,7 @@
-{ "titolo": "Tools", "descrizione": "Strumenti per la terapia manuale: IASTM, fibrolisori, coppettazione, massaggio vibrante, maderoterapia e accessori.", "icona": "strumenti", "ordine": 3 }
+{
+  "titolo": "Tools",
+  "descrizione": "Strumenti per la terapia manuale: IASTM, fibrolisori, coppettazione, massaggio vibrante, maderoterapia e accessori.",
+  "icona": "strumenti",
+  "ordine": 3,
+  "immagine": "/uploads/categorie/tools.webp"
+}

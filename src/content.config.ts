@@ -13,6 +13,8 @@ const categorie = defineCollection({
     titolo: z.string(),
     descrizione: z.string(),
     icona: z.enum(['fisioterapia', 'consumabili', 'strumenti', 'palestra', 'monitor', 'diagnostica', 'riabilitazione', 'medicale', 'pilates']),
+    /** foto (4:3) mostrata in cima al catalogo e nella home */
+    immagine: vuotoComeAssente(z.string()),
     ordine: z.number().default(99),
   }),
 });

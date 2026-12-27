@@ -1,0 +1,118 @@
+---
+/** Conferma "Aggiunto al carrello": sul telefono sale dal basso, sul computer sta al centro. */
+import Icona from './Icona.astro';
+
+interface Props {
+  titolo: string;
+  immagine?: string;
+}
+
+const { titolo, immagine } = Astro.props;
+---
+
+<dialog class="aggiunto" aria-labelledby="titolo-aggiunto" data-aggiunto>
+  <h2 id="titolo-aggiunto"><span><Icona nome="spunta" dimensione={22} /></span> Aggiunto al carrello</h2>
+  <div class="aggiunto__prodotto">
+    {immagine && <img src={immagine} alt="" loading="lazy" />}
+    <p>
+      <strong>{titolo}</strong>
+      <span data-aggiunto-dettaglio></span>
+    </p>
+  </div>
+  <div class="aggiunto__azioni">
+    <a class="pulsante pulsante--primario" href="/carrello/">Vai al carrello <Icona nome="freccia" /></a>
+    <button class="pulsante pulsante--contorno" type="button" data-aggiunto-chiudi>Continua a guardare</button>
+  </div>
+</dialog>
+
+<style>
+  .aggiunto {
+    width: min(460px, calc(100% - 32px));
+    padding: 28px;
+    border: 0;
+    border-radius: var(--raggio);
+    background: var(--bianco);
+    color: var(--grigio-900);
+    box-shadow: var(--ombra-forte);
+  }
+
+  .aggiunto::backdrop {
+    background: rgb(8 22 63 / 0.55);
+  }
+
+  .aggiunto h2 {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin: 0 0 20px;
+    font-size: 1.4rem;
+  }
+
+  .aggiunto h2 span {
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #067647;
+    color: var(--bianco);
+  }
+
+  .aggiunto__prodotto {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+
+  .aggiunto__prodotto img {
+    width: 76px;
+    height: 76px;
+    flex-shrink: 0;
+    object-fit: contain;
+    border-radius: var(--raggio-sm);
+    background: var(--grigio-100);
+  }
+
+  .aggiunto__prodotto p {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    line-height: 1.35;
+  }
+
+  .aggiunto__prodotto p span {
+    font-size: 0.95rem;
+    color: var(--grigio-700);
+  }
+
+  .aggiunto__azioni {
+    display: grid;
+    gap: 10px;
+  }
+
+  @media (max-width: 640px) {
+    .aggiunto {
+      width: 100%;
+      max-width: none;
+      margin: auto 0 0;
+      padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+      border-radius: var(--raggio-grande) var(--raggio-grande) 0 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .aggiunto[open] {
+      animation: sale-aggiunto 0.22s ease-out;
+    }
+  }
+
+  @keyframes sale-aggiunto {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+  }
+</style>

@@ -1011,11 +1011,86 @@ const punti = [
 
   @media (max-width: 560px) {
     .bento {
-      grid-template-columns: 1fr;
+      grid-auto-rows: auto;
+      gap: 12px;
     }
 
-    .bento__voce--grande {
-      grid-column: auto;
+    .bento__voce {
+      padding: 16px;
+    }
+
+    .bento__voce:not(.bento__voce--grande) p {
+      display: none;
+    }
+
+    .bento__voce h3 {
+      font-size: 1rem;
+    }
+
+    .bento__icona {
+      margin-bottom: 12px;
+    }
+
+    .bento__schermo {
+      height: 96px;
+      margin-top: 8px;
+    }
+
+    /* la home sul telefono va all'essenziale: i testi lunghi restano sul computer e in "Chi siamo" */
+    .griglia--categorie {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .sezione__testa .testo-intro,
+    .perche .testo-intro,
+    .perche__foto {
+      display: none;
+    }
+
+    .hero__visuale {
+      padding-block: 20px;
+    }
+
+    .hero__foto {
+      aspect-ratio: 16 / 10;
+    }
+
+    .perche {
+      gap: 28px;
+    }
+
+    .numeri {
+      margin-top: 20px;
+    }
+
+    .perche__punti {
+      gap: 10px;
+    }
+
+    .perche__punti li {
+      display: grid;
+      grid-template-columns: 44px 1fr;
+      column-gap: 14px;
+      align-items: center;
+      padding: 14px;
+    }
+
+    .perche__punti span {
+      grid-row: span 2;
+      width: 44px;
+      height: 44px;
+      margin: 0;
+    }
+
+    .perche__punti h3 {
+      margin: 0;
+      font-size: 1.02rem;
+    }
+
+    .perche__punti p {
+      font-size: 0.9rem;
+      line-height: 1.4;
     }
   }
 </style>

@@ -1,6 +1,7 @@
 ---
 import Logo from './Logo.astro';
 import Icona from './Icona.astro';
+import Cerca from './Cerca.astro';
 import { sito, soloCifre } from '../lib/sito';
 
 const voci = [
@@ -54,6 +55,9 @@ const attiva = (href: string) => (href === '/' ? percorso === '/' : percorso.sta
         )
       }
       <a class="pulsante pulsante--primario testata__cta" href="/contatti/#preventivo">Preventivo</a>
+      <button class="testata__carrello testata__cerca" type="button" aria-label="Cerca un prodotto" title="Cerca" data-apri-cerca>
+        <Icona nome="cerca" />
+      </button>
       <a class="testata__carrello" href="/account/" aria-label="Area clienti" title="Area clienti" data-link-account>
         <Icona nome="utente" />
         <span class="testata__collegato" data-collegato hidden></span>
@@ -76,6 +80,7 @@ const attiva = (href: string) => (href === '/' ? percorso === '/' : percorso.sta
     </div>
   </div>
 </header>
+<Cerca />
 
 <script>
   import { EVENTO, pezziNelCarrello } from '../lib/carrello';
@@ -181,7 +186,7 @@ const attiva = (href: string) => (href === '/' ? percorso === '/' : percorso.sta
   .testata__azioni {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 10px;
   }
 
   .testata__telefono {
@@ -208,6 +213,13 @@ const attiva = (href: string) => (href === '/' ? percorso === '/' : percorso.sta
     border-radius: var(--raggio-campo);
     color: var(--blu-900);
     transition: background-color 0.15s ease;
+  }
+
+  .testata__cerca {
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
   }
 
   .testata__carrello:hover {
@@ -270,7 +282,8 @@ const attiva = (href: string) => (href === '/' ? percorso === '/' : percorso.sta
     }
   }
 
-  @media (max-width: 900px) {
+  /* sotto questa misura menu, telefono e icone non stanno più su una riga */
+  @media (max-width: 1060px) {
     .testata__hamburger {
       display: inline-flex;
     }
@@ -282,6 +295,10 @@ const attiva = (href: string) => (href === '/' ? percorso === '/' : percorso.sta
 
     .testata__azioni {
       gap: 4px;
+    }
+
+    .testata__barra {
+      gap: 12px;
     }
 
     /* backdrop-filter renderebbe il menu "fixed" relativo alla testata */
@@ -349,6 +366,16 @@ const attiva = (href: string) => (href === '/' ? percorso === '/' : percorso.sta
 
     .menu__mobile-extra .pulsante--contorno {
       border-color: var(--bordo-campo);
+    }
+  }
+
+  @media (max-width: 380px) {
+    .testata__azioni {
+      gap: 0;
+    }
+
+    .testata__carrello {
+      width: 42px;
     }
   }
 </style>

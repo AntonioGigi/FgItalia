@@ -11,7 +11,15 @@ const { categoria, numero } = Astro.props;
 ---
 
 <a class="card-categoria appare" href={`/categorie/${categoria.id}/`}>
-  <span class="card-categoria__icona"><Icona nome={categoria.data.icona} dimensione={30} /></span>
+  {
+    categoria.data.immagine ? (
+      <img class="card-categoria__foto" src={categoria.data.immagine} alt="" width="640" height="480" loading="lazy" decoding="async" />
+    ) : (
+      <span class="card-categoria__icona">
+        <Icona nome={categoria.data.icona} dimensione={30} />
+      </span>
+    )
+  }
   <h3>{categoria.data.titolo}</h3>
   <p>{categoria.data.descrizione}</p>
   <span class="card-categoria__piede">
@@ -77,6 +85,16 @@ const { categoria, numero } = Astro.props;
     margin-bottom: 22px;
   }
 
+  .card-categoria__foto {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    margin-bottom: 20px;
+    object-fit: cover;
+    border-radius: var(--raggio-medio);
+    background: var(--blu-50);
+  }
+
   .card-categoria h3 {
     font-size: 1.3rem;
   }
@@ -94,5 +112,56 @@ const { categoria, numero } = Astro.props;
     font-weight: 700;
     font-size: 0.93rem;
     color: var(--blu-600);
+  }
+
+  /* telefono: due per riga, solo foto e nome */
+  @media (max-width: 560px) {
+    .card-categoria {
+      padding: 10px 10px 14px;
+    }
+
+    .card-categoria__foto {
+      margin-bottom: 12px;
+    }
+
+    /* numero dispari: l'ultima prende tutta la riga, con la foto a sinistra */
+    .card-categoria:last-child:nth-child(odd) {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: 42% 1fr;
+      column-gap: 16px;
+      padding-bottom: 10px;
+    }
+
+    .card-categoria:last-child:nth-child(odd) .card-categoria__foto {
+      grid-row: span 2;
+      margin: 0;
+    }
+
+    .card-categoria:last-child:nth-child(odd) h3 {
+      align-self: end;
+    }
+
+    .card-categoria:last-child:nth-child(odd) .card-categoria__piede {
+      align-self: start;
+    }
+
+    .card-categoria__icona {
+      margin-bottom: 12px;
+    }
+
+    .card-categoria h3 {
+      flex: 1;
+      margin-bottom: 4px;
+      font-size: 1rem;
+    }
+
+    .card-categoria p {
+      display: none;
+    }
+
+    .card-categoria__piede {
+      font-size: 0.85rem;
+    }
   }
 </style>

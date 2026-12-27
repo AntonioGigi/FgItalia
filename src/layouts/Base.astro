@@ -169,6 +169,22 @@ const azienda = {
       }
     </script>
 
+    <script>
+      // mentre si scende il pulsante WhatsApp si rimpicciolisce, per non coprire testi e prezzi; risalendo torna grande
+      const pulsante = document.querySelector('.whatsapp-fisso');
+      let ultimo = scrollY;
+      if (pulsante)
+        addEventListener(
+          'scroll',
+          () => {
+            if (Math.abs(scrollY - ultimo) < 8) return;
+            pulsante.classList.toggle('whatsapp-fisso--piccolo', scrollY > ultimo && scrollY > 80);
+            ultimo = scrollY;
+          },
+          { passive: true },
+        );
+    </script>
+
     <style>
       .whatsapp-fisso {
         position: fixed;
@@ -184,7 +200,19 @@ const azienda = {
         background: var(--whatsapp);
         color: var(--bianco);
         box-shadow: 0 10px 30px rgb(31 168 85 / 0.45);
-        transition: transform 0.15s ease;
+        transform-origin: 100% 100%;
+        transition: transform 0.2s ease;
+      }
+
+      @media (max-width: 900px) {
+        .whatsapp-fisso {
+          right: 12px;
+          bottom: 12px;
+        }
+
+        .whatsapp-fisso--piccolo {
+          transform: scale(0.7);
+        }
       }
 
       .whatsapp-fisso:hover {

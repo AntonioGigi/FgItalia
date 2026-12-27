@@ -206,7 +206,12 @@ const anno = new Date().getFullYear();
 
   @media (max-width: 520px) {
     .piede__griglia {
-      grid-template-columns: 1fr;
+      gap: 32px 20px;
+      padding-bottom: 32px;
+    }
+
+    .piede__griglia > :last-child {
+      grid-column: 1 / -1;
     }
   }
 </style>

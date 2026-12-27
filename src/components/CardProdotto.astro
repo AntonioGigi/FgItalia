@@ -1,7 +1,7 @@
 ---
 import { getEntry } from 'astro:content';
 import Icona from './Icona.astro';
-import type { Prodotto } from '../lib/catalogo';
+import { testoRicerca, type Prodotto } from '../lib/catalogo';
 import { scontoPer } from '../lib/promozioni';
 import { prezzo, statiDisponibilita } from '../lib/sito';
 
@@ -33,7 +33,7 @@ const marca = prodotto.data.marca ? await getEntry(prodotto.data.marca) : undefi
   data-disponibilita={disponibilita}
   data-sottocategoria={sottocategoria ?? ''}
   data-evidenza={prodotto.data.in_evidenza ? 'si' : undefined}
-  data-testo={`${titolo} ${marca?.data.nome ?? ''} ${prodotto.data.codice ?? ''} ${sottocategoria ?? ''} ${categoria?.data.titolo ?? ''} ${descrizione_breve}`.toLowerCase()}
+  data-testo={await testoRicerca(prodotto)}
 >
   <div class="card-prodotto__foto">
     {

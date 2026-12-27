@@ -2,6 +2,7 @@
 import { getEntry, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Icona from '../../components/Icona.astro';
+import AggiuntoCarrello from '../../components/AggiuntoCarrello.astro';
 import Condividi from '../../components/Condividi.astro';
 import CardProdotto from '../../components/CardProdotto.astro';
 import Recensioni from '../../components/Recensioni.astro';
@@ -201,9 +202,6 @@ const datiStrutturati = {
                 <button class="pulsante pulsante--primario acquisto__aggiungi" type="submit">
                   <Icona nome="carrello" /> Aggiungi al carrello
                 </button>
-                <p class="acquisto__avviso" role="status" data-avviso hidden>
-                  <Icona nome="spunta" dimensione={18} /> Aggiunto al carrello · <a href="/carrello/">Vai al carrello</a>
-                </p>
                 <p class="acquisto__pagamenti">
                   <Icona nome="lucchetto" dimensione={16} /> Pagamento sicuro con carta, PayPal, Apple Pay e Google Pay
                 </p>
@@ -357,6 +355,8 @@ const datiStrutturati = {
     )
   }
 
+  {acquistabileOnline && <AggiuntoCarrello titolo={titolo} immagine={prodotto.data.immagini[0]} />}
+
   <div class="barra-mobile" data-barra-mobile hidden>
     <div class="barra-mobile__info">
       <strong>{titolo}</strong>
@@ -434,19 +434,37 @@ const datiStrutturati = {
 </Base>
 
 <script>
-  import { aggiungi } from '../../lib/carrello';
+  import { aggiungi, pezziNelCarrello } from '../../lib/carrello';
+
+  // ——— conferma dopo "Aggiungi al carrello" ———
+  const conferma = document.querySelector<HTMLDialogElement>('[data-aggiunto]');
+  conferma?.querySelector('[data-aggiunto-chiudi]')?.addEventListener('click', () => conferma.close());
+  conferma?.addEventListener('click', (e) => e.target === conferma && conferma.close());
+  function confermaAggiunta(quantita: number) {
+    if (!conferma) return;
+    const versione = document.querySelector('[data-varianti] input:checked ~ .variante__nome')?.textContent;
+    const totale = pezziNelCarrello();
+    conferma.querySelector('[data-aggiunto-dettaglio]')!.textContent = [
+      versione,
+      `Quantità: ${quantita}`,
+      totale > quantita && `${totale} articoli nel carrello`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    if (!conferma.open) conferma.showModal();
+  }
 
   document.querySelectorAll<HTMLFormElement>('[data-acquisto]').forEach((modulo) => {
     const campo = modulo.querySelector<HTMLInputElement>('input[name="quantita"]')!;
-    const avviso = modulo.querySelector<HTMLElement>('[data-avviso]');
     const leggi = () => Math.min(99, Math.max(1, Math.floor(Number(campo.value)) || 1));
     modulo.querySelector('[data-meno]')?.addEventListener('click', () => (campo.value = String(Math.max(1, leggi() - 1))));
     modulo.querySelector('[data-piu]')?.addEventListener('click', () => (campo.value = String(Math.min(99, leggi() + 1))));
     modulo.addEventListener('submit', (e) => {
       e.preventDefault();
-      aggiungi(modulo.dataset.acquisto!, leggi());
+      const quantita = leggi();
+      aggiungi(modulo.dataset.acquisto!, quantita);
       campo.value = '1';
-      if (avviso) avviso.hidden = false;
+      confermaAggiunta(quantita);
     });
   });
 
@@ -520,14 +538,8 @@ const datiStrutturati = {
     }).observe(azioni);
     barra.querySelector<HTMLElement>('[data-aggiungi-rapido]')?.addEventListener('click', (e) => {
       const bottone = e.currentTarget as HTMLButtonElement;
-      const originale = bottone.innerHTML;
       aggiungi(bottone.dataset.aggiungiRapido!, 1);
-      bottone.textContent = '✓ Aggiunto';
-      bottone.disabled = true;
-      setTimeout(() => {
-        bottone.innerHTML = originale;
-        bottone.disabled = false;
-      }, 1800);
+      confermaAggiunta(1);
     });
   }
 
@@ -845,7 +857,6 @@ const datiStrutturati = {
     flex: 1 1 220px;
   }
 
-  .acquisto__avviso,
   .acquisto__pagamenti {
     flex-basis: 100%;
     display: flex;
@@ -854,11 +865,6 @@ const datiStrutturati = {
     margin: 0;
     font-size: 0.9rem;
     color: var(--grigio-500);
-  }
-
-  .acquisto__avviso {
-    font-weight: 700;
-    color: #067647;
   }
 
   .scheda__azioni {

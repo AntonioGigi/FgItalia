@@ -31,7 +31,7 @@
       ['Corso', { titolo: 12, data: 12, orario: 6, luogo: 6, docente: 6, prezzo: 6, immagine: 12, riassunto: 12 }],
       ['Sul sito', { avvisa_iscritti: 6, pubblicato: 6, body: 12 }],
     ],
-    categorie: [['Categoria', { titolo: 12, descrizione: 12, icona: 6, ordine: 6 }]],
+    categorie: [['Categoria', { titolo: 12, descrizione: 12, icona: 12, immagine: 12, ordine: 12 }]],
     marchi: [['Marchio', { nome: 12, logo: 12, sito: 12 }]],
     // un file per voce: i nomi dei campi sono tutti diversi, quindi basta un elenco solo
     impostazioni: [

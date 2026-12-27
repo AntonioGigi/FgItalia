@@ -5,32 +5,43 @@
  * La conferma resta salvata sul dispositivo del visitatore; chi accede all'area clienti
  * l'ha già data alla registrazione e non vede più l'avviso.
  */
+import Icona from './Icona.astro';
+import { sito, soloCifre } from '../lib/sito';
 ---
 
 <dialog class="avviso-pro" aria-labelledby="avviso-pro-titolo" data-avviso-pro>
   <div data-passo="domanda">
-    <h2 id="avviso-pro-titolo">Sei un professionista del settore?</h2>
-    <p>
-      L’accesso alla visualizzazione dei contenuti del sito www.fgitalia.it è riservato agli operatori del settore in
-      ottemperanza alla legislazione vigente sui dispositivi medici (Regolamento (UE) 2017/745 e Decreto Legislativo
-      5 agosto 2022, n. 137).
-    </p>
+    <h2 id="avviso-pro-titolo">Lavori nel settore sanitario?</h2>
+    <p>Questo sito è riservato ai professionisti: fisioterapisti, medici, studi, centri e rivenditori.</p>
     <div class="avviso-pro__azioni">
-      <button class="pulsante pulsante--primario" type="button" data-sono-pro>Sono un professionista</button>
-      <button class="pulsante pulsante--contorno" type="button" data-non-pro>Non sono un professionista</button>
+      <button class="pulsante pulsante--primario" type="button" data-sono-pro>Sì, sono un professionista</button>
+      <button class="pulsante pulsante--contorno" type="button" data-non-pro>No</button>
     </div>
-    <p class="avviso-pro__account">Hai già un account? <a href="/account/">Accedi all’area clienti</a></p>
+    <p class="avviso-pro__account">Hai già un account? <a href="/account/">Accedi</a></p>
+    <details class="avviso-pro__legge">
+      <summary>Perché lo chiediamo?</summary>
+      <p>
+        L’accesso alla visualizzazione dei contenuti del sito www.fgitalia.it è riservato agli operatori del settore in
+        ottemperanza alla legislazione vigente sui dispositivi medici (Regolamento (UE) 2017/745 e Decreto Legislativo
+        5 agosto 2022, n. 137).
+      </p>
+    </details>
   </div>
 
   <div data-passo="bloccato" hidden>
-    <h2>Accesso riservato</h2>
-    <p>
-      Ci dispiace, i contenuti di questo sito sono riservati agli operatori del settore sanitario, come previsto dalla
-      legislazione sui dispositivi medici (Regolamento (UE) 2017/745 e Decreto Legislativo 5 agosto 2022, n. 137).
-    </p>
+    <h2>Sito riservato ai professionisti</h2>
+    <p>Ci dispiace: per legge possiamo mostrare questi prodotti solo a chi lavora nel settore sanitario.</p>
     <div class="avviso-pro__azioni">
-      <button class="pulsante pulsante--contorno" type="button" data-indietro>Ho sbagliato, sono un professionista</button>
+      <button class="pulsante pulsante--primario" type="button" data-indietro>Ho sbagliato, torna indietro</button>
+      {
+        sito.telefono && (
+          <a class="pulsante pulsante--contorno" href={`tel:${soloCifre(sito.telefono)}`}>
+            <Icona nome="telefono" /> Chiamaci
+          </a>
+        )
+      }
     </div>
+    <p class="avviso-pro__account">Regolamento (UE) 2017/745 e Decreto Legislativo 5 agosto 2022, n. 137.</p>
   </div>
 </dialog>
 
@@ -113,11 +124,34 @@
     font-size: 0.92rem;
   }
 
+  .avviso-pro__legge {
+    margin-top: 16px;
+    font-size: 0.88rem;
+    color: var(--grigio-500);
+  }
+
+  .avviso-pro__legge summary {
+    display: inline-block;
+    padding: 6px;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .avviso-pro .avviso-pro__legge p {
+    margin: 8px 0 0;
+  }
+
   .avviso-pro__azioni {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 12px;
+  }
+
+  @media (max-width: 560px) {
+    .avviso-pro__azioni {
+      display: grid;
+    }
   }
 
   :global(html.avviso-pro-aperto) {

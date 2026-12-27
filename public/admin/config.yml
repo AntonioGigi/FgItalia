@@ -282,6 +282,7 @@ collections:
           - { label: Stetoscopio (diagnostica), value: diagnostica }
           - { label: Valigetta medica, value: medicale }
           - { label: Reformer (Pilates), value: pilates }
+      - { label: Foto, name: immagine, widget: image, required: false, hint: 'Orizzontale (4:3). Compare in cima al catalogo e nella home; senza foto si vede l’icona.' }
       - { label: Ordine di visualizzazione, name: ordine, widget: number, value_type: int, default: 99 }
 
   - name: marchi
