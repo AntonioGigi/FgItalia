@@ -3,6 +3,8 @@ import Base from '../layouts/Base.astro';
 import Icona from '../components/Icona.astro';
 import CardCategoria from '../components/CardCategoria.astro';
 import CardProdotto from '../components/CardProdotto.astro';
+import CaroselloProdotti from '../components/CaroselloProdotti.astro';
+import SezioneShowroom from '../components/SezioneShowroom.astro';
 import SezioneSocial from '../components/SezioneSocial.astro';
 import InvitoContatto from '../components/InvitoContatto.astro';
 import IscrizioneAvvisi from '../components/IscrizioneAvvisi.astro';
@@ -226,7 +228,7 @@ const punti = [
 
   {
     inEvidenza.length > 0 && (
-      <section class="sezione sezione--chiara">
+      <section class="sezione sezione--chiara consigliati">
         <div class="contenitore">
           <div class="riga-testa appare">
             <div>
@@ -237,15 +239,13 @@ const punti = [
               Vedi tutti <Icona nome="freccia" />
             </a>
           </div>
-          <div class="griglia griglia--prodotti">
-            {inEvidenza.map((p) => (
-              <CardProdotto prodotto={p} />
-            ))}
-          </div>
+          <CaroselloProdotti prodotti={inEvidenza} etichetta="Prodotti consigliati" />
         </div>
       </section>
     )
   }
+
+  <SezioneShowroom />
 
   <section class="sezione">
     <div class="contenitore perche">
@@ -556,6 +556,11 @@ const punti = [
 
   .iscrizione {
     margin-top: clamp(56px, 9vw, 112px);
+  }
+
+  /* le schede di lato del carosello escono dal contenitore senza allargare la pagina */
+  .consigliati {
+    overflow-x: clip;
   }
 
   .griglia--categorie {
