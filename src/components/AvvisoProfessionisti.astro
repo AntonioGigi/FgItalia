@@ -30,9 +30,9 @@ import { sito, soloCifre } from '../lib/sito';
 
   <div data-passo="bloccato" hidden>
     <h2>Sito riservato ai professionisti</h2>
-    <p>Ci dispiace: per legge possiamo mostrare questi prodotti solo a chi lavora nel settore sanitario.</p>
+    <p>Per legge possiamo mostrare i prodotti solo a chi lavora nel settore sanitario. Se ti serve qualcosa, parla con noi.</p>
     <div class="avviso-pro__azioni">
-      <button class="pulsante pulsante--primario" type="button" data-indietro>Ho sbagliato, torna indietro</button>
+      <button class="pulsante pulsante--primario" type="button" data-apri-richiesta>Dicci cosa ti serve</button>
       {
         sito.telefono && (
           <a class="pulsante pulsante--contorno" href={`tel:${soloCifre(sito.telefono)}`}>
@@ -41,7 +41,51 @@ import { sito, soloCifre } from '../lib/sito';
         )
       }
     </div>
-    <p class="avviso-pro__account">Regolamento (UE) 2017/745 e Decreto Legislativo 5 agosto 2022, n. 137.</p>
+    <p class="avviso-pro__account">Hai sbagliato? <button class="avviso-pro__link" type="button" data-vai="domanda">Torna indietro</button></p>
+    <p class="avviso-pro__norma">Regolamento (UE) 2017/745 e Decreto Legislativo 5 agosto 2022, n. 137.</p>
+  </div>
+
+  {/* solo una richiesta di contatto: qui non vanno nomi di prodotti, foto, prezzi o promesse (sarebbe pubblicità al pubblico) */}
+  <div data-passo="richiesta" hidden>
+    <h2>Dicci cosa ti serve</h2>
+    <p>Lascia un recapito: ti rispondiamo noi.</p>
+    <form class="richiesta" method="POST" action="/api/messaggio" data-richiesta>
+      <input type="hidden" name="form-name" value="privato" />
+      <p hidden><label>Non compilare questo campo: <input name="sito-web" tabindex="-1" autocomplete="off" /></label></p>
+      <label>
+        <span>Come ti chiami?</span>
+        <input name="nome" required maxlength="120" autocomplete="name" />
+      </label>
+      <label>
+        <span>Telefono o email</span>
+        <input name="contatto" required maxlength="200" />
+      </label>
+      <label>
+        <span>Di cosa hai bisogno?</span>
+        <textarea name="messaggio" rows="3" required maxlength="2000" aria-describedby="nota-salute"></textarea>
+      </label>
+      <p class="richiesta__nota" id="nota-salute">Non scrivere diagnosi o referti: ne parliamo a voce.</p>
+      <label class="richiesta__privacy">
+        <input type="checkbox" name="privacy" required />
+        <span>Ho letto l’<a href="/privacy/" target="_blank">informativa privacy</a> e acconsento al trattamento dei dati per ricevere una risposta.</span>
+      </label>
+      <p class="richiesta__errore" role="alert" data-errore hidden></p>
+      <button class="pulsante pulsante--primario" type="submit">Invia la richiesta</button>
+      <button class="avviso-pro__link" type="button" data-vai="bloccato">Indietro</button>
+    </form>
+  </div>
+
+  <div data-passo="inviata" hidden>
+    <span class="avviso-pro__fatto"><Icona nome="spunta" dimensione={30} /></span>
+    <h2 tabindex="-1">Richiesta inviata</h2>
+    <p>Grazie! Ti ricontattiamo noi. Puoi chiudere questa pagina.</p>
+    {
+      sito.telefono && (
+        <a class="pulsante pulsante--contorno" href={`tel:${soloCifre(sito.telefono)}`}>
+          <Icona nome="telefono" /> Hai fretta? Chiamaci
+        </a>
+      )
+    }
   </div>
 </dialog>
 
@@ -58,8 +102,11 @@ import { sito, soloCifre } from '../lib/sito';
   }
 
   if (finestra && !confermato()) {
-    const domanda = finestra.querySelector<HTMLElement>('[data-passo="domanda"]')!;
-    const bloccato = finestra.querySelector<HTMLElement>('[data-passo="bloccato"]')!;
+    const passi = finestra.querySelectorAll<HTMLElement>('[data-passo]');
+    const mostra = (nome: string) => {
+      passi.forEach((p) => (p.hidden = p.dataset.passo !== nome));
+      finestra.scrollTop = 0;
+    };
 
     // la finestra non si chiude con Esc: serve una scelta esplicita
     finestra.addEventListener('cancel', (e) => e.preventDefault());
@@ -75,13 +122,39 @@ import { sito, soloCifre } from '../lib/sito';
     });
 
     finestra.querySelector('[data-non-pro]')!.addEventListener('click', () => {
-      domanda.hidden = true;
-      bloccato.hidden = false;
+      mostra('bloccato');
     });
+    finestra.querySelectorAll<HTMLElement>('[data-vai]').forEach((b) => b.addEventListener('click', () => mostra(b.dataset.vai!)));
 
-    finestra.querySelector('[data-indietro]')!.addEventListener('click', () => {
-      bloccato.hidden = true;
-      domanda.hidden = false;
+    // ——— richiesta di un privato: si invia restando nella finestra ———
+    const modulo = finestra.querySelector<HTMLFormElement>('[data-richiesta]')!;
+    const errore = modulo.querySelector<HTMLElement>('[data-errore]')!;
+    const invia = modulo.querySelector<HTMLButtonElement>('[type="submit"]')!;
+    finestra.querySelector('[data-apri-richiesta]')!.addEventListener('click', () => {
+      mostra('richiesta');
+      modulo.querySelector<HTMLInputElement>('[name="nome"]')!.focus();
+    });
+    modulo.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errore.hidden = true;
+      invia.disabled = true;
+      invia.textContent = 'Invio in corso…';
+      try {
+        const r = await fetch('/api/messaggio', { method: 'POST', body: new FormData(modulo) });
+        const esito = await r.json().catch(() => ({}));
+        if (!r.ok || !esito.ok) throw new Error(esito.errore ?? '');
+        modulo.reset();
+        mostra('inviata');
+        finestra.querySelector<HTMLElement>('[data-passo="inviata"] h2')!.focus();
+      } catch (err) {
+        const testo = err instanceof Error && !(err instanceof TypeError) ? err.message : '';
+        errore.textContent = testo || 'La richiesta non è partita. Riprova tra poco, oppure chiamaci.';
+        errore.hidden = false;
+        errore.scrollIntoView({ block: 'center' });
+      } finally {
+        invia.disabled = false;
+        invia.textContent = 'Invia la richiesta';
+      }
     });
 
     document.documentElement.classList.add('avviso-pro-aperto');
@@ -122,6 +195,113 @@ import { sito, soloCifre } from '../lib/sito';
   .avviso-pro .avviso-pro__account {
     margin: 20px 0 0;
     font-size: 0.92rem;
+  }
+
+  .avviso-pro .avviso-pro__norma {
+    margin: 12px 0 0;
+    font-size: 0.8rem;
+    color: var(--grigio-500);
+  }
+
+  .avviso-pro__link {
+    padding: 8px;
+    border: 0;
+    background: none;
+    color: var(--blu-700);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .avviso-pro__fatto {
+    display: inline-flex;
+    width: 60px;
+    height: 60px;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+    border-radius: 50%;
+    background: #067647;
+    color: var(--bianco);
+  }
+
+  .avviso-pro h2:focus {
+    outline: none;
+  }
+
+  .richiesta {
+    display: grid;
+    gap: 14px;
+    text-align: left;
+  }
+
+  .richiesta label > span {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 600;
+    color: var(--blu-900);
+  }
+
+  .richiesta input:not([type='checkbox']),
+  .richiesta textarea {
+    width: 100%;
+    padding: 12px 16px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
+    background: var(--bianco);
+    color: var(--grigio-900);
+    font: inherit;
+    font-size: 1rem;
+  }
+
+  .richiesta textarea {
+    resize: vertical;
+  }
+
+  .richiesta input:focus,
+  .richiesta textarea:focus {
+    outline: none;
+    border-color: var(--accento);
+    box-shadow: 0 0 0 4px rgb(248 200 0 / 0.2);
+  }
+
+  .avviso-pro .richiesta__nota {
+    margin: -6px 0 0;
+    font-size: 0.9rem;
+  }
+
+  .richiesta .richiesta__privacy {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .richiesta .richiesta__privacy span {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 400;
+    color: var(--grigio-700);
+  }
+
+  .richiesta__privacy input {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    accent-color: var(--accento-testo);
+  }
+
+  .avviso-pro .richiesta__errore {
+    margin: 0;
+    padding: 10px 14px;
+    border-radius: var(--raggio-sm);
+    background: #fef3f2;
+    color: #b42318;
+    font-weight: 600;
+  }
+
+  .avviso-pro .richiesta__errore[hidden] {
+    display: none;
   }
 
   .avviso-pro__legge {

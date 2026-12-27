@@ -63,4 +63,33 @@ describe('moduli del sito', () => {
     expect(r.headers.get('location')).toContain('/contatti/');
     expect(archivi.get('messaggi')?.size ?? 0).toBe(0);
   });
+
+  const privato = { 'form-name': 'privato', nome: 'Mario', contatto: '333 123 4567', messaggio: 'Vorrei informazioni', privacy: 'on' };
+
+  it('un privato può lasciare solo il telefono: arriva come "privato" e la risposta è JSON', async () => {
+    const r = await invia(privato);
+    expect(await r.json()).toEqual({ ok: true });
+    const [m] = [...archivi.get('messaggi')!.values()] as any[];
+    expect(m).toMatchObject({ tipo: 'privato', email: '', telefono: '333 123 4567', testo: 'Vorrei informazioni' });
+    expect(email[0].subject).toBe('Richiesta di un privato da Mario');
+    expect(email[0].htmlContent).toContain('va richiamato');
+    expect(email[0].htmlContent).not.toContain('mailto:');
+  });
+
+  it('un privato può lasciare solo l’email: si risponde direttamente', async () => {
+    await invia({ ...privato, contatto: 'Mario@Example.com' });
+    const [m] = [...archivi.get('messaggi')!.values()] as any[];
+    expect(m.email).toBe('mario@example.com');
+    expect(m.telefono).toBeUndefined();
+    expect(email[0].replyTo.email).toBe('mario@example.com');
+  });
+
+  it('richiesta di un privato con dati mancanti o sbagliati: spiega cosa correggere e non salva', async () => {
+    for (const sbagliato of [{ contatto: 'boh' }, { contatto: 'mario@' }, { nome: '' }, { messaggio: ' ' }, { privacy: '' }]) {
+      const r = await invia({ ...privato, ...sbagliato });
+      expect(r.status).toBe(400);
+      expect((await r.json()).errore).toBeTruthy();
+    }
+    expect(archivi.get('messaggi')?.size ?? 0).toBe(0);
+  });
 });

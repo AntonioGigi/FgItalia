@@ -1,12 +1,13 @@
 import { getStore } from './archivio';
 import { randomBytes } from 'node:crypto';
 
-/** Messaggi arrivati dai moduli del sito (richiesta preventivo, iscrizione ai corsi) */
+/** Messaggi arrivati dai moduli del sito (preventivo, corsi, dimostrazione, richiesta di un privato) */
 export interface Messaggio {
   id: string;
-  tipo: 'preventivo' | 'corsi' | 'dimostrazione';
+  tipo: 'preventivo' | 'corsi' | 'dimostrazione' | 'privato';
   ricevuto: string;
   nome: string;
+  /** vuota se un privato ha lasciato solo il telefono */
   email: string;
   telefono?: string;
   /** campi aggiuntivi già etichettati, nell'ordine del modulo */

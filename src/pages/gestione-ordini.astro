@@ -453,7 +453,7 @@ import { sito } from '../lib/sito';
       }
       interface Messaggio {
         id: string;
-        tipo: 'preventivo' | 'corsi' | 'dimostrazione';
+        tipo: 'preventivo' | 'corsi' | 'dimostrazione' | 'privato';
         ricevuto: string;
         nome: string;
         email: string;
@@ -644,6 +644,7 @@ import { sito } from '../lib/sito';
       const SOTTO_MESSAGGI: SottoFiltro<Messaggio>[] = [
         { id: 'arrivo', testo: 'In arrivo', prova: (m) => !m.archiviato },
         { id: 'nuovi', testo: 'Da leggere', prova: (m) => !m.archiviato && !m.letto },
+        { id: 'privati', testo: 'Privati', prova: (m) => !m.archiviato && m.tipo === 'privato' },
         { id: 'archiviati', testo: 'Archiviati', prova: (m) => m.archiviato },
       ];
       const SOTTO_RECENSIONI: SottoFiltro<RecensionePannello>[] = [
@@ -776,6 +777,12 @@ import { sito } from '../lib/sito';
           .join('');
       }
 
+      const TIPI_MESSAGGIO: Record<Messaggio['tipo'], { testo: string; stato: string }> = {
+        preventivo: { testo: 'Preventivo', stato: 'ricevuto' },
+        corsi: { testo: 'Corso', stato: 'in_lavorazione' },
+        dimostrazione: { testo: 'Dimostrazione', stato: 'spedito' },
+        privato: { testo: 'Privato', stato: 'privato' },
+      };
       function disegnaMessaggi() {
         const scelti = filtra(messaggi, SOTTO_MESSAGGI, (m) => [m.nome, m.email, m.telefono, m.testo, ...m.dettagli.map((d) => d.valore)]);
         mostraVuoto(!scelti.length, sottoScelto.messaggi === 'archiviati' ? 'Nessun messaggio archiviato.' : 'Nessun messaggio: le nuove richieste dal sito compariranno qui.');
@@ -790,17 +797,21 @@ import { sito } from '../lib/sito';
               <summary class="riga__apri">${celle({
                 titolo: escape(m.nome),
                 sotto: escape(m.dettagli.map((d) => d.valore).join(' · ') || m.testo || ''),
-                meta: escape(m.email),
+                meta: escape(m.email || m.telefono || ''),
                 metaSotto: data(m.ricevuto),
                 importo: '',
-                stato: `<span class="etichetta-stato" data-stato="${m.tipo === 'corsi' ? 'in_lavorazione' : m.tipo === 'dimostrazione' ? 'spedito' : 'ricevuto'}">${m.tipo === 'corsi' ? 'Corso' : m.tipo === 'dimostrazione' ? 'Dimostrazione' : 'Preventivo'}</span>${etichettaIncarico(m.incaricato)}`,
+                stato: `<span class="etichetta-stato" data-stato="${TIPI_MESSAGGIO[m.tipo].stato}">${TIPI_MESSAGGIO[m.tipo].testo}</span>${etichettaIncarico(m.incaricato)}`,
               })}</summary>
               <div class="messaggio__corpo">
                 <p>${m.dettagli.map((d) => `<strong>${escape(d.etichetta)}:</strong> ${escape(d.valore)}`).join('<br>')}
                 ${m.telefono ? `${m.dettagli.length ? '<br>' : ''}<strong>Telefono:</strong> <a href="tel:${escape(telefono)}">${escape(m.telefono)}</a>` : ''}</p>
                 ${m.testo ? `<blockquote>${escape(m.testo).replace(/\n/g, '<br>')}</blockquote>` : ''}
                 <div class="messaggio__azioni">
-                  <a class="pulsante pulsante--primario" href="mailto:${escape(m.email)}?subject=${oggetto}">Rispondi per email</a>
+                  ${
+                    m.email
+                      ? `<a class="pulsante pulsante--primario" href="mailto:${escape(m.email)}?subject=${oggetto}">Rispondi per email</a>`
+                      : `<a class="pulsante pulsante--primario" href="tel:${escape(telefono)}">Chiama</a>`
+                  }
                   ${wa ? `<a class="pulsante pulsante--contorno" href="https://wa.me/${escape(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
                   ${(() => {
                     const dove = m.dettagli.find((d) => d.etichetta === 'Posizione') ?? m.dettagli.find((d) => d.etichetta === 'Indirizzo');

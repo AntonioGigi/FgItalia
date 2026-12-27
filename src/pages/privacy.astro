@@ -4,7 +4,7 @@ import TestataPagina from '../components/TestataPagina.astro';
 import { sito, indirizzoCompleto } from '../lib/sito';
 ---
 
-<Base titolo="Privacy e cookie" descrizione="Informativa sul trattamento dei dati personali e sull’uso dei cookie.">
+<Base titolo="Privacy e cookie" descrizione="Informativa sul trattamento dei dati personali e sull’uso dei cookie." senzaAvvisoPro>
   <TestataPagina titolo="Privacy e cookie" briciole={[{ href: '/privacy/', testo: 'Privacy' }]} />
 
   <section class="contenitore">
@@ -19,7 +19,8 @@ import { sito, indirizzoCompleto } from '../lib/sito';
         <li>
           <strong>Richieste di contatto e preventivo:</strong> i dati che inserisci nel modulo (nome, struttura, email,
           telefono, messaggio) servono solo a risponderti. Base giuridica: misure precontrattuali richieste da te (art.
-          6.1.b GDPR). Li conserviamo per 24 mesi dall’ultimo contatto.
+          6.1.b GDPR). Li conserviamo per 24 mesi dall’ultimo contatto. Se ci scrivi come privato bastano nome, telefono o
+          email e richiesta: non inserire diagnosi, referti o altre informazioni sulla tua salute.
         </li>
         <li>
           <strong>Ordini online:</strong> nome, contatti, indirizzi di spedizione e fatturazione, dati fiscali e
