@@ -201,7 +201,7 @@ const conTesto = await Promise.all(prossimi.map(async (corso) => ({ corso, Conte
     gap: 24px;
     padding: 28px;
     border-radius: var(--raggio);
-    border: 1px solid var(--grigio-200);
+    border: 1px solid var(--bordo);
   }
 
   .corso__data {
@@ -211,7 +211,7 @@ const conTesto = await Promise.all(prossimi.map(async (corso) => ({ corso, Conte
     justify-content: center;
     width: 76px;
     height: 84px;
-    border-radius: 16px;
+    border-radius: var(--raggio-medio);
     background: var(--blu-800);
     color: var(--bianco);
     text-transform: uppercase;
@@ -254,7 +254,7 @@ const conTesto = await Promise.all(prossimi.map(async (corso) => ({ corso, Conte
     list-style: none;
     margin: 0;
     padding: 0;
-    border-top: 1px solid var(--grigio-200);
+    border-top: 1px solid var(--bordo);
   }
 
   .passati li {
@@ -262,7 +262,7 @@ const conTesto = await Promise.all(prossimi.map(async (corso) => ({ corso, Conte
     flex-wrap: wrap;
     gap: 4px 20px;
     padding: 14px 0;
-    border-bottom: 1px solid var(--grigio-200);
+    border-bottom: 1px solid var(--bordo);
   }
 
   .passati time {
@@ -276,7 +276,7 @@ const conTesto = await Promise.all(prossimi.map(async (corso) => ({ corso, Conte
     display: grid;
     gap: 16px;
     padding: clamp(24px, 4vw, 36px);
-    border-radius: 24px;
+    border-radius: var(--raggio-grande);
     background: var(--bianco);
     box-shadow: var(--ombra-forte);
     scroll-margin-top: 100px;
@@ -300,8 +300,8 @@ const conTesto = await Promise.all(prossimi.map(async (corso) => ({ corso, Conte
     padding: 13px 16px;
     font: inherit;
     font-size: 1rem;
-    border: 1px solid var(--grigio-300);
-    border-radius: 12px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
     background: var(--bianco);
   }
 

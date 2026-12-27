@@ -227,7 +227,7 @@ const facebook = urlFacebook();
     height: 48px;
     align-items: center;
     justify-content: center;
-    border-radius: 14px;
+    border-radius: var(--raggio-medio);
     background: var(--blu-100);
     color: var(--blu-700);
   }
@@ -332,14 +332,14 @@ const facebook = urlFacebook();
     height: 44px;
     align-items: center;
     justify-content: center;
-    border-radius: 12px;
+    border-radius: var(--raggio-campo);
     background: var(--blu-800);
     color: var(--bianco);
   }
 
   .modulo {
     padding: clamp(24px, 4vw, 44px);
-    border-radius: 24px;
+    border-radius: var(--raggio-grande);
     background: var(--bianco);
     box-shadow: var(--ombra-forte);
     scroll-margin-top: 100px;
@@ -377,8 +377,8 @@ const facebook = urlFacebook();
     font: inherit;
     font-size: 1rem;
     color: var(--grigio-900);
-    border: 1px solid var(--grigio-300);
-    border-radius: 12px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
     background: var(--bianco);
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }

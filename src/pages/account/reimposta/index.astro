@@ -63,7 +63,7 @@ import TestataPagina from '../../../components/TestataPagina.astro';
     gap: 16px;
     max-width: 440px;
     padding: clamp(20px, 4vw, 32px);
-    border-radius: 24px;
+    border-radius: var(--raggio-grande);
     background: var(--bianco);
     box-shadow: var(--ombra-forte);
   }
@@ -85,8 +85,8 @@ import TestataPagina from '../../../components/TestataPagina.astro';
     width: 100%;
     padding: 12px 14px;
     font: inherit;
-    border: 1px solid var(--grigio-300);
-    border-radius: 12px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
   }
 
   .messaggio {

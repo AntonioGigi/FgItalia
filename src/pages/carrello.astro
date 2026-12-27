@@ -271,7 +271,7 @@ import { sito } from '../lib/sito';
     list-style: none;
     margin: 0;
     padding: 0;
-    border-top: 1px solid var(--grigio-200);
+    border-top: 1px solid var(--bordo);
   }
 
   .righe :global(.riga) {
@@ -280,13 +280,13 @@ import { sito } from '../lib/sito';
     align-items: center;
     gap: 16px;
     padding: 16px 0;
-    border-bottom: 1px solid var(--grigio-200);
+    border-bottom: 1px solid var(--bordo);
   }
 
   .righe :global(.riga__foto) {
     width: 76px;
     height: 76px;
-    border-radius: 12px;
+    border-radius: var(--raggio-campo);
     background: var(--grigio-100);
     overflow: hidden;
   }
@@ -318,7 +318,7 @@ import { sito } from '../lib/sito';
   .righe :global(.riga__quantita) {
     display: inline-flex;
     align-items: center;
-    border: 1px solid var(--grigio-300);
+    border: 1px solid var(--bordo-campo);
     border-radius: 999px;
   }
 
@@ -365,7 +365,7 @@ import { sito } from '../lib/sito';
     position: sticky;
     top: 100px;
     padding: clamp(20px, 3vw, 32px);
-    border-radius: 24px;
+    border-radius: var(--raggio-grande);
     background: var(--bianco);
     box-shadow: var(--ombra-forte);
   }
@@ -397,7 +397,7 @@ import { sito } from '../lib/sito';
   .riepilogo .riepilogo__totale {
     margin-top: 8px;
     padding-top: 16px;
-    border-top: 1px solid var(--grigio-200);
+    border-top: 1px solid var(--bordo);
     font-size: 1.3rem;
   }
 
@@ -416,7 +416,7 @@ import { sito } from '../lib/sito';
   .riepilogo__soglia {
     margin: 16px 0 0;
     padding: 12px 14px;
-    border-radius: 12px;
+    border-radius: var(--raggio-campo);
     background: var(--accento-chiaro);
     font-size: 0.9rem;
     font-weight: 600;
@@ -457,7 +457,7 @@ import { sito } from '../lib/sito';
   .riepilogo__errore {
     margin: 12px 0 0;
     padding: 10px 14px;
-    border-radius: 10px;
+    border-radius: var(--raggio-sm);
     background: #fef3f2;
     color: #b42318;
     font-size: 0.9rem;
@@ -484,7 +484,7 @@ import { sito } from '../lib/sito';
   .riepilogo__preventivo {
     margin-top: 20px;
     padding-top: 16px;
-    border-top: 1px solid var(--grigio-200);
+    border-top: 1px solid var(--bordo);
   }
 
   .riepilogo__pronto {
@@ -503,7 +503,7 @@ import { sito } from '../lib/sito';
     gap: 8px;
     margin: 20px 0 0;
     padding-top: 16px;
-    border-top: 1px solid var(--grigio-200);
+    border-top: 1px solid var(--bordo);
     font-size: 0.85rem;
     color: var(--grigio-700);
   }

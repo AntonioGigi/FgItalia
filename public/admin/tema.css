@@ -116,7 +116,7 @@ textarea,
   width: auto;
   height: 38px;
   padding: 2px 4px;
-  border-radius: 9px;
+  border-radius: 10px;
   background: #fff;
 }
 
@@ -179,7 +179,7 @@ textarea,
   gap: 11px;
   min-height: 40px;
   padding: 7px 12px;
-  border-radius: 9px;
+  border-radius: 10px;
   color: var(--p-testo-2);
   font-size: 0.95rem;
   font-weight: 500;
@@ -231,7 +231,7 @@ textarea,
     min-height: 42px;
     padding: 0 14px;
     border: 1px solid var(--p-bordo-campo);
-    border-radius: 9px;
+    border-radius: 10px;
     background: none;
     color: var(--p-testo);
     font: inherit;
@@ -454,7 +454,7 @@ header[class*='-AppHeader'],
 
 /* menu a tendina */
 [class*='-DropdownList'] {
-  border-radius: 11px !important;
+  border-radius: 12px !important;
   background: var(--p-rialzo) !important;
 }
 
@@ -736,14 +736,14 @@ header[class*='-AppHeader'],
   margin: 0 !important;
   padding: 5px;
   border: 1px solid var(--p-bordo);
-  border-radius: 11px;
+  border-radius: 12px;
   background: var(--p-carta);
   overflow: visible !important;
 }
 
 [class*='-SidebarNavLink'] {
   padding: 8px 13px !important;
-  border-radius: 8px;
+  border-radius: 10px;
 }
 
 [class*='-SearchContainer'] {
@@ -843,7 +843,7 @@ header[class*='-AppHeader'],
   grid-column: 1;
   width: 52px;
   height: 52px;
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--foto, none) center / contain no-repeat var(--p-rialzo);
 }
 
@@ -1024,14 +1024,14 @@ header[class*='-AppHeader'],
 
 /* campi alti e arrotondati come nel preventivo */
 [data-largo] > :is(input, textarea, [class*='-container'], div:not([class*='-ControlTopbar'])) {
-  border-radius: 9px !important;
+  border-radius: 10px !important;
 }
 
 [data-largo] > input,
 [data-largo] > textarea,
 [data-largo] [class*='-control'] {
   border-width: 1px !important;
-  border-radius: 9px !important;
+  border-radius: 10px !important;
 }
 
 [data-largo] > textarea {
@@ -1067,12 +1067,12 @@ header[class*='-AppHeader'],
 }
 
 [class*='-InputContainer'] {
-  border-radius: 9px;
+  border-radius: 10px;
 }
 
 [class*='-SearchInput'] {
   border: 1px solid var(--p-bordo) !important;
-  border-radius: 9px !important;
+  border-radius: 10px !important;
   background-color: var(--p-carta) !important;
 }
 

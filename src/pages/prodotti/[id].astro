@@ -580,9 +580,9 @@ const datiStrutturati = {
 
   .galleria__principale {
     aspect-ratio: 1;
-    border-radius: 24px;
+    border-radius: var(--raggio-grande);
     background: var(--bianco);
-    border: 1px solid var(--grigio-200);
+    border: 1px solid var(--bordo);
     overflow: hidden;
   }
 
@@ -618,8 +618,8 @@ const datiStrutturati = {
     width: 80px;
     height: 80px;
     padding: 6px;
-    border-radius: 12px;
-    border: 2px solid var(--grigio-200);
+    border-radius: var(--raggio-campo);
+    border: 2px solid var(--bordo);
     background: var(--bianco);
     cursor: pointer;
   }
@@ -761,8 +761,8 @@ const datiStrutturati = {
     gap: 0.1rem;
     min-width: 9.5rem;
     padding: 0.65rem 0.9rem;
-    border: 2px solid var(--grigio-300);
-    border-radius: 12px;
+    border: 2px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
     background: #fff;
     cursor: pointer;
     transition: border-color 0.15s, box-shadow 0.15s;
@@ -797,7 +797,7 @@ const datiStrutturati = {
   .quantita {
     display: inline-flex;
     align-items: center;
-    border: 1px solid var(--grigio-300);
+    border: 1px solid var(--bordo-campo);
     border-radius: 999px;
     background: var(--bianco);
   }
@@ -862,8 +862,8 @@ const datiStrutturati = {
     gap: 14px;
     padding: 16px 20px;
     margin-bottom: 24px;
-    border-radius: 16px;
-    border: 1px dashed var(--grigio-300);
+    border-radius: var(--raggio-medio);
+    border: 1px dashed var(--bordo-campo);
     color: var(--blu-800);
     text-decoration: none;
   }
@@ -889,7 +889,7 @@ const datiStrutturati = {
     list-style: none;
     padding: 20px 0;
     margin: 0 0 20px;
-    border-block: 1px solid var(--grigio-200);
+    border-block: 1px solid var(--bordo);
     font-size: 0.93rem;
     font-weight: 600;
     color: var(--grigio-700);
@@ -925,7 +925,7 @@ const datiStrutturati = {
     font-size: 0.97rem;
     border-radius: var(--raggio);
     overflow: hidden;
-    border: 1px solid var(--grigio-200);
+    border: 1px solid var(--bordo);
   }
 
   .specifiche th,
@@ -933,7 +933,7 @@ const datiStrutturati = {
     padding: 14px 18px;
     text-align: left;
     vertical-align: top;
-    border-bottom: 1px solid var(--grigio-200);
+    border-bottom: 1px solid var(--bordo);
   }
 
   .specifiche tr:last-child th,
@@ -1038,7 +1038,7 @@ const datiStrutturati = {
     gap: 8px;
     align-items: center;
     padding: 10px 16px;
-    border: 1px solid var(--grigio-300);
+    border: 1px solid var(--bordo-campo);
     border-radius: 999px;
     font-weight: 600;
     cursor: pointer;
@@ -1055,8 +1055,8 @@ const datiStrutturati = {
     gap: 12px;
     margin: 0;
     padding: 14px;
-    border: 1px solid var(--grigio-200);
-    border-radius: 14px;
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio-medio);
     background: var(--blu-50);
   }
 
@@ -1118,8 +1118,8 @@ const datiStrutturati = {
   .demo__griglia textarea {
     width: 100%;
     padding: 11px 13px;
-    border: 1px solid var(--grigio-300);
-    border-radius: 12px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
     background: var(--bianco);
     font: inherit;
   }

@@ -1164,7 +1164,7 @@ import { sito } from '../../lib/sito';
     padding: 9px;
     width: 42px;
     height: 42px;
-    border-radius: 12px;
+    border-radius: var(--raggio-campo);
     background: var(--accento-chiaro);
     color: var(--blu-900);
   }
@@ -1180,7 +1180,7 @@ import { sito } from '../../lib/sito';
 
   .ingresso__scheda {
     padding: clamp(20px, 4vw, 32px);
-    border-radius: 24px;
+    border-radius: var(--raggio-grande);
     background: var(--bianco);
     box-shadow: var(--ombra-forte);
   }
@@ -1256,8 +1256,8 @@ import { sito } from '../../lib/sito';
     width: 100%;
     padding: 12px 14px;
     font: inherit;
-    border: 1px solid var(--grigio-300);
-    border-radius: 12px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
     background: var(--bianco);
   }
 
@@ -1272,8 +1272,8 @@ import { sito } from '../../lib/sito';
     gap: 14px;
     margin: 0;
     padding: 18px;
-    border: 1px solid var(--grigio-200);
-    border-radius: 16px;
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio-medio);
   }
 
   .modulo legend {
@@ -1302,7 +1302,7 @@ import { sito } from '../../lib/sito';
 
   .urgente {
     padding: 12px 14px;
-    border-radius: 12px;
+    border-radius: var(--raggio-campo);
     background: #fef3f2;
   }
 
@@ -1377,7 +1377,7 @@ import { sito } from '../../lib/sito';
     align-items: center;
     gap: 6px;
     padding: 9px 16px;
-    border: 1px solid var(--grigio-200);
+    border: 1px solid var(--bordo);
     border-radius: 999px;
     font-weight: 600;
     font-size: 0.93rem;
@@ -1398,7 +1398,7 @@ import { sito } from '../../lib/sito';
     align-items: center;
     margin-bottom: 20px;
     padding: 14px 18px;
-    border-radius: 14px;
+    border-radius: var(--raggio-medio);
     background: var(--accento-chiaro);
   }
 
@@ -1412,7 +1412,7 @@ import { sito } from '../../lib/sito';
 
   .pannello {
     padding: clamp(18px, 4vw, 32px);
-    border-radius: 24px;
+    border-radius: var(--raggio-grande);
     background: var(--bianco);
     box-shadow: var(--ombra);
   }
@@ -1433,7 +1433,7 @@ import { sito } from '../../lib/sito';
 
   .pannello :global(.vuoto) {
     padding: 28px;
-    border-radius: 16px;
+    border-radius: var(--raggio-medio);
     background: var(--blu-50);
     text-align: center;
     color: var(--grigio-700);
@@ -1497,7 +1497,7 @@ import { sito } from '../../lib/sito';
   .pannello :global(.ordine),
   .pannello :global(.richiesta) {
     padding: 18px 0;
-    border-bottom: 1px solid var(--grigio-200);
+    border-bottom: 1px solid var(--bordo);
   }
 
   .pannello :global(.ordine:last-child),
@@ -1541,7 +1541,7 @@ import { sito } from '../../lib/sito';
 
   .pannello :global(.ordine__totale) {
     font-weight: 800;
-    border-top: 1px dashed var(--grigio-200);
+    border-top: 1px dashed var(--bordo);
   }
 
   .pannello :global(.ordine__tracking) {
@@ -1567,8 +1567,8 @@ import { sito } from '../../lib/sito';
     gap: 14px;
     align-items: center;
     padding: 12px;
-    border: 1px solid var(--grigio-200);
-    border-radius: 16px;
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio-medio);
   }
 
   .pannello :global(.riordino__voce--evidenza) {
@@ -1586,7 +1586,7 @@ import { sito } from '../../lib/sito';
     display: block;
     width: 56px;
     height: 56px;
-    border-radius: 12px;
+    border-radius: var(--raggio-campo);
     background: var(--grigio-100);
     overflow: hidden;
     flex-shrink: 0;
@@ -1632,8 +1632,8 @@ import { sito } from '../../lib/sito';
     padding: 10px;
     font: inherit;
     text-align: center;
-    border: 1px solid var(--grigio-300);
-    border-radius: 10px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-sm);
   }
 
   /* dispositivi */
@@ -1641,8 +1641,8 @@ import { sito } from '../../lib/sito';
     display: grid;
     gap: 12px;
     padding: 16px;
-    border: 1px solid var(--grigio-200);
-    border-radius: 16px;
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio-medio);
   }
 
   .pannello :global(.dispositivo__testa) {
@@ -1673,7 +1673,7 @@ import { sito } from '../../lib/sito';
   .aggiungi {
     margin-top: 18px;
     padding: 16px 18px;
-    border-radius: 16px;
+    border-radius: var(--raggio-medio);
     background: var(--blu-50);
   }
 
@@ -1690,8 +1690,8 @@ import { sito } from '../../lib/sito';
   /* documenti */
   .pannello :global(.documenti > li) {
     padding: 14px 16px;
-    border: 1px solid var(--grigio-200);
-    border-radius: 16px;
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio-medio);
   }
 
   .pannello :global(.documenti ul) {
@@ -1707,7 +1707,7 @@ import { sito } from '../../lib/sito';
     display: inline-flex;
     flex-direction: column;
     padding: 8px 14px;
-    border-radius: 12px;
+    border-radius: var(--raggio-campo);
     background: var(--grigio-100);
     font-size: 0.92rem;
     font-weight: 600;
@@ -1735,7 +1735,7 @@ import { sito } from '../../lib/sito';
   .pannello :global(.messaggi li) {
     max-width: 85%;
     padding: 10px 14px;
-    border-radius: 14px;
+    border-radius: var(--raggio-medio);
     background: var(--grigio-100);
   }
 
@@ -1774,8 +1774,8 @@ import { sito } from '../../lib/sito';
     padding: 12px 14px;
     font: inherit;
     color: var(--grigio-900);
-    border: 1px solid var(--grigio-300);
-    border-radius: 12px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
     background: var(--bianco);
     resize: vertical;
   }
@@ -1806,8 +1806,8 @@ import { sito } from '../../lib/sito';
     gap: 14px;
     align-items: center;
     padding: 14px 16px;
-    border: 1px solid var(--grigio-200);
-    border-radius: 16px;
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio-medio);
   }
 
   .pannello :global(.preventivi li > div:first-child) {
@@ -1936,9 +1936,9 @@ import { sito } from '../../lib/sito';
   .due-fattori__immagine {
     width: 200px;
     padding: 8px;
-    border-radius: 12px;
+    border-radius: var(--raggio-campo);
     background: var(--bianco);
-    border: 1px solid var(--grigio-200);
+    border: 1px solid var(--bordo);
   }
 
   .due-fattori__immagine :global(svg) {
@@ -1953,7 +1953,7 @@ import { sito } from '../../lib/sito';
 
   .due-fattori__codici {
     padding: 16px 20px;
-    border-radius: 14px;
+    border-radius: var(--raggio-medio);
     background: var(--accento-chiaro);
   }
 

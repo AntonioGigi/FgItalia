@@ -22,8 +22,15 @@
   --whatsapp: #1fa855;
 
   --font: 'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* angoli: queste misure e basta. Se un riquadro sta dentro un altro, raggio interno = esterno - distanza */
+  --raggio-grande: 24px;
   --raggio: 18px;
+  --raggio-medio: 14px;
+  --raggio-campo: 12px;
   --raggio-sm: 10px;
+  /* bordi trasparenti: prendono il tono dello sfondo su cui stanno */
+  --bordo: rgb(13 63 97 / 0.13);
+  --bordo-campo: rgb(36 82 116 / 0.28);
   --ombra: 0 1px 2px rgb(8 22 63 / 0.06), 0 8px 24px rgb(8 22 63 / 0.08);
   --ombra-forte: 0 2px 4px rgb(8 22 63 / 0.08), 0 20px 48px rgb(8 22 63 / 0.16);
   --larghezza: 1200px;
@@ -191,6 +198,7 @@ p {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
+  stroke-width: 2.4;
 }
 
 .pulsante--primario {
@@ -215,7 +223,7 @@ p {
 }
 
 .pulsante--contorno {
-  border-color: var(--grigio-300);
+  border-color: var(--bordo-campo);
   color: var(--blu-900);
   background: var(--bianco);
 }

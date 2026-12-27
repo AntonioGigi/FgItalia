@@ -393,7 +393,7 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
     align-items: end;
     gap: 12px;
     padding: 24px;
-    border-radius: 20px;
+    border-radius: var(--raggio-grande);
     background: var(--bianco);
     box-shadow: var(--ombra-forte);
   }
@@ -410,8 +410,8 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
     width: 100%;
     padding: 13px 16px;
     font: inherit;
-    border: 1px solid var(--grigio-300);
-    border-radius: 12px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
   }
 
   .cerca__errore {
@@ -431,7 +431,7 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
   .recesso {
     padding: 20px 24px;
     margin-bottom: 24px;
-    border: 1px solid var(--grigio-200);
+    border: 1px solid var(--bordo);
     border-radius: var(--raggio);
     scroll-margin-top: 110px;
   }
@@ -481,8 +481,8 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
     width: 100%;
     padding: 13px 16px;
     font: inherit;
-    border: 1px solid var(--grigio-300);
-    border-radius: 12px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
   }
 
   .recesso__azioni {
@@ -513,8 +513,8 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
   .recensisci :global(.recensisci__fatta) {
     margin-top: 10px;
     padding: 14px 18px;
-    border: 1px solid var(--grigio-200);
-    border-radius: 14px;
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio-medio);
     background: var(--bianco);
   }
 
@@ -551,8 +551,8 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
     width: 100%;
     padding: 13px 16px;
     font: inherit;
-    border: 1px solid var(--grigio-300);
-    border-radius: 12px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
   }
 
   .recensisci :global(.recensisci__voto) {
@@ -608,7 +608,7 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
 
   .dettaglio {
     padding: clamp(20px, 4vw, 40px);
-    border-radius: 24px;
+    border-radius: var(--raggio-grande);
     background: var(--bianco);
     box-shadow: var(--ombra-forte);
   }
@@ -720,7 +720,7 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
     gap: 8px 20px;
     padding: 16px 20px;
     margin-bottom: 28px;
-    border-radius: 14px;
+    border-radius: var(--raggio-medio);
     background: var(--blu-50);
   }
 
@@ -737,7 +737,7 @@ const whatsapp = linkWhatsApp('Buongiorno, ho una domanda sul mio ordine.');
   .prodotti :global(th),
   .prodotti :global(td) {
     padding: 10px 0;
-    border-bottom: 1px solid var(--grigio-200);
+    border-bottom: 1px solid var(--bordo);
     text-align: left;
     font-weight: 400;
   }
