@@ -3,15 +3,13 @@ import Base from '../layouts/Base.astro';
 import TestataPagina from '../components/TestataPagina.astro';
 import Icona from '../components/Icona.astro';
 import { categorieOrdinate } from '../lib/catalogo';
-import { sito, indirizzoCompleto, linkMappa, soloCifre, linkWhatsApp, urlInstagram, urlFacebook } from '../lib/sito';
+import { sito, indirizzoCompleto, linkMappa, soloCifre, linkWhatsApp, profiliSocial } from '../lib/sito';
 
 // Google Maps incorporata: si carica solo quando il visitatore la chiede (manda dati a Google, vedi pagina privacy)
 const mappaIncorporata = `https://maps.google.com/maps?q=${encodeURIComponent(`${sito.ragione_sociale}, ${indirizzoCompleto}`)}&z=16&output=embed`;
 
 const categorie = await categorieOrdinate();
 const whatsapp = linkWhatsApp('Buongiorno, vi contatto dal sito web.');
-const instagram = urlInstagram();
-const facebook = urlFacebook();
 ---
 
 <Base titolo="Contatti e preventivi" descrizione={`Contatta ${sito.ragione_sociale} ad ${sito.citta}: richiedi un preventivo o informazioni sui prodotti.`}>
@@ -87,19 +85,14 @@ const facebook = urlFacebook();
       </div>
 
       {
-        (instagram || facebook) && (
+        profiliSocial.length > 0 && (
           <div class="recapiti__social">
             <strong>Seguici</strong>
-            {instagram && (
-              <a href={instagram} target="_blank" rel="noopener" aria-label="Instagram">
-                <Icona nome="instagram" />
+            {profiliSocial.map((s) => (
+              <a href={s.url} target="_blank" rel="noopener" aria-label={s.nome}>
+                <Icona nome={s.icona} />
               </a>
-            )}
-            {facebook && (
-              <a href={facebook} target="_blank" rel="noopener" aria-label="Facebook">
-                <Icona nome="facebook" />
-              </a>
-            )}
+            ))}
           </div>
         )
       }
@@ -227,7 +220,7 @@ const facebook = urlFacebook();
     height: 48px;
     align-items: center;
     justify-content: center;
-    border-radius: 14px;
+    border-radius: var(--raggio-medio);
     background: var(--blu-100);
     color: var(--blu-700);
   }
@@ -332,14 +325,14 @@ const facebook = urlFacebook();
     height: 44px;
     align-items: center;
     justify-content: center;
-    border-radius: 12px;
+    border-radius: var(--raggio-campo);
     background: var(--blu-800);
     color: var(--bianco);
   }
 
   .modulo {
     padding: clamp(24px, 4vw, 44px);
-    border-radius: 24px;
+    border-radius: var(--raggio-grande);
     background: var(--bianco);
     box-shadow: var(--ombra-forte);
     scroll-margin-top: 100px;
@@ -377,8 +370,8 @@ const facebook = urlFacebook();
     font: inherit;
     font-size: 1rem;
     color: var(--grigio-900);
-    border: 1px solid var(--grigio-300);
-    border-radius: 12px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
     background: var(--bianco);
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }

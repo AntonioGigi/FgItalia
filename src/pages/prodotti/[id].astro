@@ -2,12 +2,15 @@
 import { getEntry, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Icona from '../../components/Icona.astro';
+import AggiuntoCarrello from '../../components/AggiuntoCarrello.astro';
 import Condividi from '../../components/Condividi.astro';
 import CardProdotto from '../../components/CardProdotto.astro';
+import Recensioni from '../../components/Recensioni.astro';
 import SimulatoreBack4 from '../../components/SimulatoreBack4.astro';
 import { prodottiPubblicati, type Prodotto } from '../../lib/catalogo';
 import { sito, soloCifre, linkWhatsApp, prezzo, statiDisponibilita, formatoData } from '../../lib/sito';
 import { scontoPer, scontoSu } from '../../lib/promozioni';
+import { euro, prezzoIvatoCent } from '../../lib/negozio';
 import { idVariante } from '../../lib/varianti';
 import { consigliatiPer } from '../../lib/consigliati';
 
@@ -33,7 +36,8 @@ const varianti = prodotto.data.varianti
   });
 const scelta = varianti[0];
 const sconto = scelta ? scelta.sconto : scontoBase;
-const prezzoTesto = prezzo(scelta ? scelta.finale : (sconto?.prezzo ?? prodotto.data.prezzo));
+const prezzoFinale = scelta ? scelta.finale : (sconto?.prezzo ?? prodotto.data.prezzo);
+const prezzoTesto = prezzo(prezzoFinale);
 const idAcquisto = scelta?.id ?? prodotto.id;
 const { disponibilita } = prodotto.data;
 const esaurito = disponibilita === 'esaurito';
@@ -124,6 +128,7 @@ const datiStrutturati = {
           </div>
           <h1>{titolo}</h1>
           {(scelta?.codice ?? codice) && <p class="scheda__codice">Codice: <span data-codice-mostrato>{scelta?.codice ?? codice}</span></p>}
+          <a class="sintesi-recensioni" href="#recensioni" data-sintesi-recensioni hidden></a>
           <p class="scheda__breve">{descrizione_breve}</p>
 
           <p class:list={['scheda__stato', `scheda__stato--${disponibilita}`]}>
@@ -155,6 +160,7 @@ const datiStrutturati = {
                         value={v.id}
                         checked={i === 0}
                         data-prezzo={prezzo(v.finale)}
+                        data-ivato={euro(prezzoIvatoCent(v.finale))}
                         data-listino={v.sconto ? prezzo(v.listino) : ''}
                         data-codice={v.codice ?? ''}
                       />
@@ -173,6 +179,7 @@ const datiStrutturati = {
                   {sconto && <s data-listino-mostrato>{prezzo(sconto.listino)}</s>}
                   <strong class:list={{ 'scheda__prezzo--offerta': sconto }} data-prezzo-mostrato>{prezzoTesto}</strong>
                   <span>+ IVA</span>
+                  <small class="scheda__ivato"><span data-prezzo-ivato>{euro(prezzoIvatoCent(prezzoFinale!))}</span> IVA inclusa</small>
                 </>
               ) : (
                 <strong class="scheda__prezzo--richiesta">Prezzo su richiesta</strong>
@@ -195,9 +202,6 @@ const datiStrutturati = {
                 <button class="pulsante pulsante--primario acquisto__aggiungi" type="submit">
                   <Icona nome="carrello" /> Aggiungi al carrello
                 </button>
-                <p class="acquisto__avviso" role="status" data-avviso hidden>
-                  <Icona nome="spunta" dimensione={18} /> Aggiunto al carrello · <a href="/carrello/">Vai al carrello</a>
-                </p>
                 <p class="acquisto__pagamenti">
                   <Icona nome="lucchetto" dimensione={16} /> Pagamento sicuro con carta, PayPal, Apple Pay e Google Pay
                 </p>
@@ -351,6 +355,8 @@ const datiStrutturati = {
     )
   }
 
+  {acquistabileOnline && <AggiuntoCarrello titolo={titolo} immagine={prodotto.data.immagini[0]} />}
+
   <div class="barra-mobile" data-barra-mobile hidden>
     <div class="barra-mobile__info">
       <strong>{titolo}</strong>
@@ -409,6 +415,8 @@ const datiStrutturati = {
     )
   }
 
+  <Recensioni prodotto={prodotto.id} />
+
   {
     correlati.length > 0 && (
       <section class="sezione sezione--chiara">
@@ -426,19 +434,37 @@ const datiStrutturati = {
 </Base>
 
 <script>
-  import { aggiungi } from '../../lib/carrello';
+  import { aggiungi, pezziNelCarrello } from '../../lib/carrello';
+
+  // ——— conferma dopo "Aggiungi al carrello" ———
+  const conferma = document.querySelector<HTMLDialogElement>('[data-aggiunto]');
+  conferma?.querySelector('[data-aggiunto-chiudi]')?.addEventListener('click', () => conferma.close());
+  conferma?.addEventListener('click', (e) => e.target === conferma && conferma.close());
+  function confermaAggiunta(quantita: number) {
+    if (!conferma) return;
+    const versione = document.querySelector('[data-varianti] input:checked ~ .variante__nome')?.textContent;
+    const totale = pezziNelCarrello();
+    conferma.querySelector('[data-aggiunto-dettaglio]')!.textContent = [
+      versione,
+      `Quantità: ${quantita}`,
+      totale > quantita && `${totale} articoli nel carrello`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    if (!conferma.open) conferma.showModal();
+  }
 
   document.querySelectorAll<HTMLFormElement>('[data-acquisto]').forEach((modulo) => {
     const campo = modulo.querySelector<HTMLInputElement>('input[name="quantita"]')!;
-    const avviso = modulo.querySelector<HTMLElement>('[data-avviso]');
     const leggi = () => Math.min(99, Math.max(1, Math.floor(Number(campo.value)) || 1));
     modulo.querySelector('[data-meno]')?.addEventListener('click', () => (campo.value = String(Math.max(1, leggi() - 1))));
     modulo.querySelector('[data-piu]')?.addEventListener('click', () => (campo.value = String(Math.min(99, leggi() + 1))));
     modulo.addEventListener('submit', (e) => {
       e.preventDefault();
-      aggiungi(modulo.dataset.acquisto!, leggi());
+      const quantita = leggi();
+      aggiungi(modulo.dataset.acquisto!, quantita);
       campo.value = '1';
-      if (avviso) avviso.hidden = false;
+      confermaAggiunta(quantita);
     });
   });
 
@@ -446,8 +472,9 @@ const datiStrutturati = {
   document.querySelectorAll<HTMLInputElement>('[data-varianti] input[name="variante"]').forEach((scelta) =>
     scelta.addEventListener('change', () => {
       if (!scelta.checked) return;
-      const { prezzo = '', listino = '', codice = '' } = scelta.dataset;
+      const { prezzo = '', ivato = '', listino = '', codice = '' } = scelta.dataset;
       document.querySelectorAll<HTMLElement>('[data-prezzo-mostrato]').forEach((e) => (e.textContent = prezzo));
+      document.querySelectorAll<HTMLElement>('[data-prezzo-ivato]').forEach((e) => (e.textContent = ivato));
       document.querySelectorAll<HTMLElement>('[data-listino-mostrato]').forEach((e) => (e.textContent = listino));
       document.querySelectorAll<HTMLElement>('[data-prezzo-barra]').forEach((e) => (e.textContent = `${prezzo} + IVA`));
       if (codice) document.querySelectorAll<HTMLElement>('[data-codice-mostrato]').forEach((e) => (e.textContent = codice));
@@ -511,14 +538,8 @@ const datiStrutturati = {
     }).observe(azioni);
     barra.querySelector<HTMLElement>('[data-aggiungi-rapido]')?.addEventListener('click', (e) => {
       const bottone = e.currentTarget as HTMLButtonElement;
-      const originale = bottone.innerHTML;
       aggiungi(bottone.dataset.aggiungiRapido!, 1);
-      bottone.textContent = '✓ Aggiunto';
-      bottone.disabled = true;
-      setTimeout(() => {
-        bottone.innerHTML = originale;
-        bottone.disabled = false;
-      }, 1800);
+      confermaAggiunta(1);
     });
   }
 
@@ -576,9 +597,9 @@ const datiStrutturati = {
 
   .galleria__principale {
     aspect-ratio: 1;
-    border-radius: 24px;
+    border-radius: var(--raggio-grande);
     background: var(--bianco);
-    border: 1px solid var(--grigio-200);
+    border: 1px solid var(--bordo);
     overflow: hidden;
   }
 
@@ -614,8 +635,8 @@ const datiStrutturati = {
     width: 80px;
     height: 80px;
     padding: 6px;
-    border-radius: 12px;
-    border: 2px solid var(--grigio-200);
+    border-radius: var(--raggio-campo);
+    border: 2px solid var(--bordo);
     background: var(--bianco);
     cursor: pointer;
   }
@@ -711,10 +732,17 @@ const datiStrutturati = {
     color: #b42318;
   }
 
+  .scheda__prezzo .scheda__ivato {
+    flex-basis: 100%;
+    font-size: 0.95rem;
+    color: var(--grigio-700);
+  }
+
   .scheda__prezzo {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: 8px;
+    gap: 2px 8px;
     margin-bottom: 24px;
   }
 
@@ -757,8 +785,8 @@ const datiStrutturati = {
     gap: 0.1rem;
     min-width: 9.5rem;
     padding: 0.65rem 0.9rem;
-    border: 2px solid var(--grigio-300);
-    border-radius: 12px;
+    border: 2px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
     background: #fff;
     cursor: pointer;
     transition: border-color 0.15s, box-shadow 0.15s;
@@ -793,7 +821,7 @@ const datiStrutturati = {
   .quantita {
     display: inline-flex;
     align-items: center;
-    border: 1px solid var(--grigio-300);
+    border: 1px solid var(--bordo-campo);
     border-radius: 999px;
     background: var(--bianco);
   }
@@ -829,7 +857,6 @@ const datiStrutturati = {
     flex: 1 1 220px;
   }
 
-  .acquisto__avviso,
   .acquisto__pagamenti {
     flex-basis: 100%;
     display: flex;
@@ -838,11 +865,6 @@ const datiStrutturati = {
     margin: 0;
     font-size: 0.9rem;
     color: var(--grigio-500);
-  }
-
-  .acquisto__avviso {
-    font-weight: 700;
-    color: #067647;
   }
 
   .scheda__azioni {
@@ -858,8 +880,8 @@ const datiStrutturati = {
     gap: 14px;
     padding: 16px 20px;
     margin-bottom: 24px;
-    border-radius: 16px;
-    border: 1px dashed var(--grigio-300);
+    border-radius: var(--raggio-medio);
+    border: 1px dashed var(--bordo-campo);
     color: var(--blu-800);
     text-decoration: none;
   }
@@ -885,7 +907,7 @@ const datiStrutturati = {
     list-style: none;
     padding: 20px 0;
     margin: 0 0 20px;
-    border-block: 1px solid var(--grigio-200);
+    border-block: 1px solid var(--bordo);
     font-size: 0.93rem;
     font-weight: 600;
     color: var(--grigio-700);
@@ -921,7 +943,7 @@ const datiStrutturati = {
     font-size: 0.97rem;
     border-radius: var(--raggio);
     overflow: hidden;
-    border: 1px solid var(--grigio-200);
+    border: 1px solid var(--bordo);
   }
 
   .specifiche th,
@@ -929,7 +951,7 @@ const datiStrutturati = {
     padding: 14px 18px;
     text-align: left;
     vertical-align: top;
-    border-bottom: 1px solid var(--grigio-200);
+    border-bottom: 1px solid var(--bordo);
   }
 
   .specifiche tr:last-child th,
@@ -1034,7 +1056,7 @@ const datiStrutturati = {
     gap: 8px;
     align-items: center;
     padding: 10px 16px;
-    border: 1px solid var(--grigio-300);
+    border: 1px solid var(--bordo-campo);
     border-radius: 999px;
     font-weight: 600;
     cursor: pointer;
@@ -1051,8 +1073,8 @@ const datiStrutturati = {
     gap: 12px;
     margin: 0;
     padding: 14px;
-    border: 1px solid var(--grigio-200);
-    border-radius: 14px;
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio-medio);
     background: var(--blu-50);
   }
 
@@ -1114,8 +1136,8 @@ const datiStrutturati = {
   .demo__griglia textarea {
     width: 100%;
     padding: 11px 13px;
-    border: 1px solid var(--grigio-300);
-    border-radius: 12px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
     background: var(--bianco);
     font: inherit;
   }

@@ -16,12 +16,14 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
   titolo="Catalogo prodotti"
   descrizione="Catalogo di apparecchiature elettromedicali, articoli medicali e materiale di consumo: monitoraggio, diagnostica, fisioterapia e riabilitazione."
 >
-  <TestataPagina
-    sopratitolo="Catalogo"
-    titolo="I nostri prodotti"
-    testo="Cerca per nome o filtra per categoria e marchio. Non trovi quello che ti serve? Contattaci: trattiamo molti altri articoli oltre a quelli pubblicati."
-    briciole={[{ href: '/prodotti/', testo: 'Prodotti' }]}
-  />
+  <div class="testata-catalogo">
+    <TestataPagina
+      sopratitolo="Catalogo"
+      titolo="I nostri prodotti"
+      testo="Tocca una categoria o scrivi cosa cerchi."
+      briciole={[{ href: '/prodotti/', testo: 'Prodotti' }]}
+    />
+  </div>
 
   <section class="contenitore catalogo">
     <form class="filtri" role="search" id="filtri-catalogo" data-filtri>
@@ -41,28 +43,25 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
         />
         <ul class="suggerimenti" id="suggerimenti" role="listbox" aria-label="Suggerimenti" data-suggerimenti hidden></ul>
       </label>
-      <div class="filtri__selezioni">
-        <label>
-          <span class="solo-lettori">Categoria</span>
-          <select name="categoria">
-            <option value="">Tutte le categorie</option>
-            {categorie.map((c) => <option value={c.id}>{c.data.titolo}</option>)}
-          </select>
+      <fieldset class="categorie">
+        <legend class="solo-lettori">Categoria</legend>
+        <label class="categoria">
+          <input type="radio" name="categoria" value="" checked />
+          <span class="categoria__foto categoria__foto--tutti">{prodotti.length}</span>
+          <span class="categoria__nome">Tutti</span>
         </label>
         {
-          marchi.length > 0 && (
-            <label>
-              <span class="solo-lettori">Marchio</span>
-              <select name="marca">
-                <option value="">Tutti i marchi</option>
-                {marchi.map((m) => (
-                  <option value={m.id}>{m.data.nome}</option>
-                ))}
-              </select>
+          categorie.map((c) => (
+            <label class="categoria">
+              <input type="radio" name="categoria" value={c.id} />
+              <span class="categoria__foto">
+                {c.data.immagine ? <img src={c.data.immagine} alt="" width="640" height="480" /> : <Icona nome={c.data.icona} dimensione={32} />}
+              </span>
+              <span class="categoria__nome">{c.data.titolo}</span>
             </label>
-          )
+          ))
         }
-      </div>
+      </fieldset>
     </form>
 
     <div class="catalogo__barra">
@@ -72,6 +71,19 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
       <div class="catalogo__opzioni" data-opzioni>
         <label class="interruttore"><input type="checkbox" name="disponibili" form="filtri-catalogo" /> Solo disponibili</label>
         <label class="interruttore"><input type="checkbox" name="offerta" form="filtri-catalogo" /> In offerta</label>
+        {
+          marchi.length > 0 && (
+            <label class="ordina">
+              <span>Marchio</span>
+              <select name="marca" form="filtri-catalogo">
+                <option value="">Tutti i marchi</option>
+                {marchi.map((m) => (
+                  <option value={m.id}>{m.data.nome}</option>
+                ))}
+              </select>
+            </label>
+          )
+        }
         <label class="ordina">
           <span>Ordina per</span>
           <select name="ordine" form="filtri-catalogo">
@@ -91,8 +103,12 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
     <div class="catalogo__vuoto" data-vuoto hidden={prodotti.length > 0}>
       <Icona nome="cerca" dimensione={40} />
       <h2>Nessun prodotto trovato</h2>
-      <p>Prova a cambiare i filtri, oppure chiedici direttamente: il nostro catalogo è molto più ampio di quello pubblicato.</p>
-      <a class="pulsante pulsante--scuro" href="/contatti/#preventivo">Chiedi una disponibilità</a>
+      <p>Prova con una parola sola, oppure chiedici direttamente: il nostro catalogo è molto più ampio di quello pubblicato.</p>
+      <div class="catalogo__vuoto-azioni">
+        <button class="pulsante pulsante--primario" type="button" data-azzera>Mostra tutti i prodotti</button>
+        <a class="pulsante pulsante--contorno" href="/trova/">Aiutami a scegliere</a>
+        <a class="pulsante pulsante--contorno" href="/contatti/#preventivo">Chiedi a noi</a>
+      </div>
     </div>
   </section>
 
@@ -100,6 +116,8 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
 </Base>
 
 <script>
+  import { cercaTesti, normale } from '../../lib/cerca';
+
   const form = document.querySelector<HTMLFormElement>('[data-filtri]')!;
   const griglia = document.querySelector<HTMLElement>('[data-griglia]')!;
   const schede = Array.from(document.querySelectorAll<HTMLElement>('[data-griglia] [data-prodotto]'));
@@ -109,16 +127,28 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
   const cerca = form.querySelector<HTMLInputElement>('[data-cerca]')!;
   const suggerimenti = form.querySelector<HTMLElement>('[data-suggerimenti]')!;
 
-  /** minuscole e senza accenti: "crèma" trova "crema" */
-  const normale = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  for (const s of schede) s.dataset.cerca = normale(s.dataset.testo ?? '');
-  const corrisponde = (scheda: HTMLElement, testo: string) => !testo || testo.split(/\s+/).every((p) => scheda.dataset.cerca!.includes(p));
+  const testi = schede.map((s) => normale(s.dataset.testo ?? ''));
+  /** schede trovate, anche con errori di battitura o parole simili (src/lib/cerca.ts) */
+  function cercaSchede(testo: string) {
+    const { trovati, simili } = cercaTesti(testi, testo);
+    return { trovate: new Set(schede.filter((_, i) => trovati[i])), simili };
+  }
   const prezzo = (s: HTMLElement) => (s.dataset.prezzo ? Number(s.dataset.prezzo) : Infinity);
+
+  const selettoreMarca = form.elements.namedItem('marca') as HTMLSelectElement | null;
 
   function filtra() {
     const dati = new FormData(form);
-    const testo = normale(String(dati.get('q') ?? '').trim());
+    const testo = String(dati.get('q') ?? '').trim();
+    const ricerca = testo ? cercaSchede(testo) : undefined;
     const categoria = String(dati.get('categoria') ?? '');
+    // si possono scegliere solo i marchi presenti nella categoria
+    for (const o of selettoreMarca?.options ?? [])
+      o.hidden = o.disabled = !!o.value && !schede.some((s) => s.dataset.marca === o.value && (!categoria || s.dataset.categoria === categoria));
+    if (selettoreMarca?.selectedOptions[0]?.disabled) {
+      selettoreMarca.value = '';
+      dati.delete('marca');
+    }
     const marca = String(dati.get('marca') ?? '');
     const disponibili = dati.get('disponibili') === 'on';
     const offerta = dati.get('offerta') === 'on';
@@ -131,7 +161,7 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
         (!marca || scheda.dataset.marca === marca) &&
         (!disponibili || scheda.dataset.disponibilita === 'disponibile') &&
         (!offerta || scheda.dataset.offerta === 'si') &&
-        corrisponde(scheda, testo);
+        (!ricerca || ricerca.trovate.has(scheda));
       scheda.hidden = !ok;
       if (ok) visibili++;
     }
@@ -144,7 +174,8 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
     });
     griglia.append(...ordinate);
 
-    if (conteggio) conteggio.textContent = `${visibili} ${visibili === 1 ? 'prodotto' : 'prodotti'}`;
+    const quanti = `${visibili} ${visibili === 1 ? 'prodotto' : 'prodotti'}`;
+    if (conteggio) conteggio.textContent = ricerca?.simili && visibili ? `Nessun prodotto con “${testo}”: ecco i più simili (${visibili})` : quanti;
     if (vuoto) vuoto.hidden = visibili > 0;
 
     const parametri = new URLSearchParams();
@@ -156,8 +187,8 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
   // ——— suggerimenti mentre si scrive ———
   let attivo = -1;
   function mostraSuggerimenti() {
-    const testo = normale(cerca.value.trim());
-    const trovati = testo.length < 2 ? [] : schede.filter((s) => corrisponde(s, testo)).slice(0, 6);
+    const testo = cerca.value.trim();
+    const trovati = testo.length < 2 ? [] : [...cercaSchede(testo).trovate].slice(0, 6);
     attivo = -1;
     suggerimenti.replaceChildren(
       ...trovati.map((s, i) => {
@@ -206,13 +237,21 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
     if (!(e.target as Element).closest('.filtri__cerca')) suggerimenti.hidden = true;
   });
 
+  document.querySelector('[data-azzera]')?.addEventListener('click', () => {
+    form.reset();
+    filtra();
+    form.scrollIntoView({ block: 'center' });
+  });
+
   // Ripristina i filtri dall'indirizzo (es. link condivisi)
   const iniziali = new URLSearchParams(location.search);
   for (const [chiave, valore] of iniziali) {
     const campo = form.elements.namedItem(chiave);
     if (campo instanceof HTMLInputElement && campo.type === 'checkbox') campo.checked = valore === 'on';
-    else if (campo instanceof HTMLInputElement || campo instanceof HTMLSelectElement) campo.value = valore;
+    else if (campo instanceof HTMLInputElement || campo instanceof HTMLSelectElement || campo instanceof RadioNodeList) campo.value = valore;
   }
+
+  form.querySelector('input[name="categoria"]:checked')?.closest('label')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 
   form.addEventListener('input', filtra);
   // ordinamento e interruttori stanno fuori dal riquadro dei filtri (attributo form=…): gli eventi non risalgono al form
@@ -233,7 +272,7 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
     padding: 12px;
     margin-top: -28px;
     position: relative;
-    border-radius: 20px;
+    border-radius: var(--raggio-grande);
     background: var(--bianco);
     box-shadow: var(--ombra-forte);
   }
@@ -244,13 +283,12 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
     align-items: center;
     gap: 10px;
     padding: 0 16px;
-    border-radius: 14px;
+    border-radius: var(--raggio-medio);
     background: var(--grigio-100);
     color: var(--grigio-500);
   }
 
-  .filtri input,
-  .filtri select {
+  .filtri__cerca input {
     font: inherit;
     font-size: 1rem;
     color: var(--grigio-900);
@@ -258,7 +296,7 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
     background: transparent;
   }
 
-  .filtri input {
+  .filtri__cerca input {
     flex: 1;
     min-width: 0;
     height: 52px;
@@ -270,27 +308,98 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
     outline-offset: 2px;
   }
 
-  .filtri__selezioni {
+  /* categorie con la foto: sul telefono si scorrono con il dito */
+  .categorie {
+    display: grid;
+    flex: 1 1 100%;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .categoria {
+    position: relative;
     display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    flex: 1 1 auto;
-  }
-
-  .filtri__selezioni label {
-    flex: 1 1 200px;
-  }
-
-  .filtri select {
-    width: 100%;
-    height: 52px;
-    padding: 0 40px 0 16px;
-    border-radius: 14px;
-    background: var(--grigio-100)
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%236b7b87' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
-      no-repeat right 14px center;
-    appearance: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 8px 10px;
+    border: 2px solid var(--bordo);
+    border-radius: var(--raggio-medio);
+    text-align: center;
     cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .categoria:hover {
+    border-color: var(--bordo-campo);
+  }
+
+  .categoria:has(:checked) {
+    border-color: var(--accento);
+    background: var(--accento-chiaro);
+  }
+
+  .categoria:has(:focus-visible) {
+    outline: 3px solid var(--accento);
+    outline-offset: 2px;
+  }
+
+  .categoria input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  .categoria__foto {
+    display: flex;
+    aspect-ratio: 4 / 3;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: var(--raggio-sm);
+    background: var(--blu-50);
+    color: var(--blu-700);
+  }
+
+  .categoria__foto--tutti {
+    font-size: 1.6rem;
+    font-weight: 800;
+  }
+
+  .categoria__foto img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .categoria__nome {
+    margin-block: auto;
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--blu-900);
+  }
+
+  @media (max-width: 900px) {
+    .categorie {
+      display: flex;
+      margin-inline: -12px;
+      padding-inline: 12px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .categoria {
+      flex: 0 0 112px;
+    }
+
+    .categoria__nome {
+      font-size: 0.82rem;
+    }
   }
 
   .catalogo__conteggio {
@@ -309,6 +418,13 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
 
   .catalogo__vuoto[hidden] {
     display: none;
+  }
+
+  .catalogo__vuoto-azioni {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
   }
 
   .catalogo__vuoto svg {
@@ -334,7 +450,7 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
     margin: 0;
     padding: 6px;
     list-style: none;
-    border-radius: 16px;
+    border-radius: var(--raggio-medio);
     background: var(--bianco);
     box-shadow: var(--ombra-forte);
   }
@@ -348,7 +464,7 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
     gap: 12px;
     align-items: center;
     padding: 8px 10px;
-    border-radius: 10px;
+    border-radius: var(--raggio-sm);
     color: var(--grigio-900);
     font-weight: 600;
     text-decoration: none;
@@ -363,7 +479,7 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
     width: 44px;
     height: 44px;
     object-fit: contain;
-    border-radius: 8px;
+    border-radius: var(--raggio-sm);
     background: var(--grigio-100);
   }
 
@@ -414,13 +530,53 @@ const marchi = (await marchiOrdinati()).filter((m) => marchiUsati.has(m.id));
 
   .ordina select {
     padding: 8px 32px 8px 12px;
-    border: 1px solid var(--grigio-300);
-    border-radius: 10px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-sm);
     background: var(--bianco)
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7b87' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
       no-repeat right 10px center;
     font: inherit;
     appearance: none;
     cursor: pointer;
+  }
+
+  /* telefono: testata bassa e filtri compatti, così i prodotti si vedono subito */
+  @media (max-width: 640px) {
+    .testata-catalogo :global(.testata-pagina) {
+      padding-block: 20px 44px;
+    }
+
+    .testata-catalogo :global(.briciole),
+    .testata-catalogo :global(.sopratitolo) {
+      display: none;
+    }
+
+    .testata-catalogo :global(h1) {
+      margin-bottom: 4px;
+      font-size: 1.7rem;
+    }
+
+    .catalogo__barra {
+      margin-top: 18px;
+    }
+
+    .catalogo__opzioni {
+      display: grid;
+      width: 100%;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 12px;
+    }
+
+    .ordina span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .ordina select {
+      width: 100%;
+    }
   }
 </style>

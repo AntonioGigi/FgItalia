@@ -90,7 +90,7 @@ const { default: gestione } = await import('../server/funzioni/gestione-ordini.m
 const { default: iscrizione } = await import('../server/funzioni/iscrizione.mts');
 const { default: dopoPubblicazione } = await import('../server/funzioni/annunci.mts');
 const { creaGettone, gettoneValido } = await import('../server/lib/accesso');
-const { nuovoNumeroOrdine, numeroValido } = await import('../server/lib/ordini');
+const { nuovoNumeroOrdine, numeroValido, recedibile } = await import('../server/lib/ordini');
 
 const post = (url: string, corpo: unknown, intestazioni: Record<string, string> = {}) =>
   new Request(url, { method: 'POST', body: JSON.stringify(corpo), headers: intestazioni });
@@ -226,6 +226,54 @@ describe('webhook Stripe → ordine → stato per il cliente → pannello', () =
     expect(dopo.stato).toBe('spedito');
     expect(dopo.consegna).toEqual({});
     expect(dopo.storico.map((s: { stato: string }) => s.stato)).toEqual(['ricevuto', 'spedito', 'spedito']);
+  });
+
+  it('recesso del consumatore: registrato una volta sola, con ricevuta al cliente e avviso a FGItalia', async () => {
+    const firma = { 'stripe-signature': 'firma-buona' };
+    const privato = { ...sessione, customer_details: { ...sessione.customer_details, tax_ids: [] } };
+    eventoWebhook = { type: 'checkout.session.completed', data: { object: privato } };
+    await webhook(post('https://x/api/stripe-webhook', {}, firma));
+    expect(emailInviate[1].corpo.htmlContent).toContain('recedi dal contratto qui');
+    emailInviate.length = 0;
+
+    const indirizzo = `https://x/api/ordine?n=${numero}&t=tok-segreto`;
+    expect((await (await statoOrdine(new Request(indirizzo))).json()).recedibile).toBe(true);
+    const dati = { nome: 'Mario Rossi', righe: [0], nota: '<b>ciao</b>' };
+    expect((await statoOrdine(post(`https://x/api/ordine?n=${numero}&t=sbagliato`, dati))).status).toBe(404);
+    expect((await statoOrdine(post(indirizzo, { ...dati, nome: ' ' }))).status).toBe(400);
+    expect((await statoOrdine(post(indirizzo, { ...dati, righe: [9] }))).status).toBe(400);
+    expect(emailInviate).toHaveLength(0);
+
+    const vista = await (await statoOrdine(post(indirizzo, dati))).json();
+    expect(vista).toMatchObject({ recedibile: false, recesso: { ricevuta: true, nome: 'Mario Rossi', prodotti: [{ quantita: 2 }] } });
+    expect(emailInviate.map((e) => e.corpo.to[0].email).sort()).toEqual(['Mario@Example.com', 'papa@example.com']);
+    const ricevuta = emailInviate.find((e) => e.corpo.to[0].email === 'Mario@Example.com')!.corpo.htmlContent;
+    expect(ricevuta).toContain('Recesso inviato il');
+    expect(ricevuta).not.toContain('<b>ciao</b>');
+
+    // doppio invio: nessuna email in più
+    expect((await statoOrdine(post(indirizzo, dati))).status).toBe(200);
+    expect(emailInviate).toHaveLength(2);
+  });
+
+  it('recesso online non disponibile per chi compra con partita IVA', async () => {
+    eventoWebhook = { type: 'checkout.session.completed', data: { object: sessione } };
+    await webhook(post('https://x/api/stripe-webhook', {}, { 'stripe-signature': 'firma-buona' }));
+    expect(emailInviate[1].corpo.htmlContent).not.toContain('recedi dal contratto qui');
+    const r = await statoOrdine(post(`https://x/api/ordine?n=${numero}&t=tok-segreto`, { nome: 'Mario', righe: [0] }));
+    expect(r.status).toBe(409);
+  });
+
+  it('il recesso scade dopo la consegna, non prima', () => {
+    const giorno = 86_400_000;
+    const ora = Date.parse('2026-12-01T10:00:00Z');
+    const ordine = (stato: string, storico: { stato: string; data: string }[]) =>
+      ({ pagato: true, stato, fatturazione: {}, storico }) as unknown as Parameters<typeof recedibile>[0];
+    const consegnato = ordine('consegnato', [{ stato: 'consegnato', data: new Date(ora).toISOString() }]);
+    expect(recedibile(consegnato, ora + 14 * giorno)).toBe(true);
+    expect(recedibile(consegnato, ora + 19 * giorno)).toBe(false);
+    expect(recedibile(ordine('spedito', []), ora + 90 * giorno)).toBe(true);
+    expect(recedibile(ordine('annullato', []), ora)).toBe(false);
   });
 
   it('pagamenti differiti: prima in attesa, poi ricevuto', async () => {

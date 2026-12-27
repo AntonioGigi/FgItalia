@@ -2,23 +2,27 @@ import type { Config, Context } from '../lib/tipi';
 import { errore, json, urlSito } from '../lib/ambiente';
 import { leggiCatalogo, leggiSchede } from '../lib/catalogo';
 import {
+  GIORNI_CONFERMA,
   clienteDaEmail,
+  clienteDaLinkConferma,
   clienteDaLinkReimposta,
   clienteDaRichiesta,
   clienteInAttesa,
   cifraPassword,
-  collegaOrdiniPrecedenti,
+  confermaEmail,
   cookieAttesa,
   cookieAttesaFinita,
   cookieNuovoGoogleFinito,
   cookieSessione,
   cookieUscita,
   creaAttesa,
+  creaLinkConferma,
   creaLinkReimposta,
   creaSessione,
   dataValida,
   eliminaCliente,
   emailValida,
+  emailVerificata,
   idCliente,
   indiceOrdini,
   leggiNuovoGoogle,
@@ -29,6 +33,7 @@ import {
   passwordAccettabile,
   passwordDebole,
   salvaCliente,
+  scartaDatiNonVerificati,
   sincronizzaDispositivi,
   verificaPassword,
   vistaAccount,
@@ -47,7 +52,7 @@ import {
 } from '../lib/email';
 import { nuoviCodiciRecupero, prepara, verifica } from '../lib/dueFattori';
 import { azzera, bloccato, conta, ipRichiesta, MINUTI, ORE, superaLimite } from '../lib/limiti';
-import type { Indirizzo } from '../lib/ordini';
+import { recedibile, type Indirizzo } from '../lib/ordini';
 import {
   TIPI_ASSISTENZA,
   archivioPreventivi,
@@ -73,6 +78,17 @@ async function notifica(invio: () => Promise<void>): Promise<boolean> {
     console.error('Email non inviata', e);
     return false;
   }
+}
+
+/** Manda (o rimanda) l'email di benvenuto con il link di conferma; dice se è partita */
+async function mandaConferma(c: Cliente): Promise<boolean> {
+  const link = `${urlSito()}/account/conferma/?t=${encodeURIComponent(creaLinkConferma(c))}`;
+  const inviata = await notifica(() => inviaEmail({ email: c.email, nome: c.nome }, emailBenvenuto(c, link)));
+  if (inviata) {
+    c.confermaInviata = new Date().toISOString();
+    await salvaCliente(c);
+  }
+  return inviata;
 }
 
 const conCookie = (risposta: Response, cookie: string) => {
@@ -139,9 +155,10 @@ async function profilo(c: Cliente, req: Request) {
       consegna: o.consegna,
       fattura: !!o.fattura,
       link: linkStato(o),
+      recedibile: recedibile(o),
     })),
     preventivi: preventivi
-      .filter((p): p is Preventivo => !!p)
+      .filter((p): p is Preventivo => !!p && (p.autore !== 'fgitalia' || emailVerificata(c)))
       .map((p) => ({ numero: p.numero, creato: p.creato, validoFino: p.validoFino, totaleCent: p.totaleCent, righe: p.righe, daFgitalia: p.autore === 'fgitalia' }))
       .reverse(),
     assistenza: assistenza.filter((r): r is RichiestaAssistenza => !!r).reverse(),
@@ -215,10 +232,11 @@ async function gestisci(req: Request, ip: string): Promise<Response> {
         avvisiManutenzione: true,
         assistenza: [],
         preventivi: [],
+        confermaEntro: new Date(Date.now() + GIORNI_CONFERMA * 24 * ORE).toISOString(),
       };
       await salvaCliente(cliente);
-      await collegaOrdiniPrecedenti(cliente);
-      await notifica(() => inviaEmail({ email, nome }, emailBenvenuto(cliente)));
+      // si entra e si compra subito; ordini precedenti e fatture compaiono dopo la conferma dell'email
+      await mandaConferma(cliente);
       return conCookie(json({ nome }), cookieSessione(creaSessione(cliente)));
     }
 
@@ -280,8 +298,7 @@ async function gestisci(req: Request, ip: string): Promise<Response> {
         assistenza: [],
         preventivi: [],
       };
-      await salvaCliente(cliente);
-      await collegaOrdiniPrecedenti(cliente);
+      await confermaEmail(cliente); // l'indirizzo l'ha già verificato Google
       await notifica(() => inviaEmail({ email: cliente.email, nome: cliente.nome }, emailBenvenuto(cliente)));
       return conCookie(conCookie(json({ nome: cliente.nome }), cookieSessione(creaSessione(cliente))), cookieNuovoGoogleFinito());
     }
@@ -312,11 +329,37 @@ async function gestisci(req: Request, ip: string): Promise<Response> {
       if (!passwordAccettabile(corpo.password)) return errore('La password deve avere almeno 8 caratteri.');
       const debole = passwordDebole(corpo.password, cliente.email);
       if (debole) return errore(debole);
+      scartaDatiNonVerificati(cliente);
       cliente.passwordHash = await cifraPassword(corpo.password);
       cliente.versione += 1;
-      await salvaCliente(cliente);
+      await confermaEmail(cliente); // il link è arrivato a quell'indirizzo: è suo
       return conCookie(json({ nome: cliente.nome }), cookieSessione(creaSessione(cliente)));
     }
+  }
+
+  if (corpo.azione === 'conferma-email') {
+    if (await bloccato(`conferma-ip:${ip}`, 20)) return troppiTentativi(60);
+    const cliente = await clienteDaLinkConferma(corpo.gettone);
+    if (!cliente) {
+      await conta(`conferma-ip:${ip}`, ORE);
+      return errore('Il link è scaduto o non è valido: accedi e chiedine uno nuovo.');
+    }
+    // aprire il link non basta: chi conferma deve essere chi ha creato l'account, altrimenti un cliente
+    // potrebbe confermare senza volerlo l'account aperto da un altro con la sua email
+    const collegato = (await clienteDaRichiesta(req))?.id === cliente.id;
+    if (!collegato) {
+      if (corpo.password === undefined) return json({ servePassword: true });
+      if (await bloccato(`accedi-email:${cliente.email}`, 8)) return troppiTentativi(15);
+      if (!(await verificaPassword(corpo.password, cliente.passwordHash))) {
+        await conta(`accedi-email:${cliente.email}`, 15 * MINUTI);
+        await pausa(800);
+        return errore('Password non corretta: è quella scelta quando hai creato l’account.', 403);
+      }
+    }
+    if (!emailVerificata(cliente)) await confermaEmail(cliente);
+    const risposta = json({ confermata: true, nome: cliente.nome });
+    // con la verifica in due passaggi per entrare serve comunque il codice
+    return collegato || cliente.dueFattori?.attivo ? risposta : conCookie(risposta, cookieSessione(creaSessione(cliente)));
   }
 
   // ——— da qui serve l'accesso ———
@@ -326,6 +369,13 @@ async function gestisci(req: Request, ip: string): Promise<Response> {
   switch (corpo.azione) {
     case 'profilo':
       return json(await profilo(cliente, req));
+
+    case 'invia-conferma': {
+      if (emailVerificata(cliente)) return json({ giaConfermata: true });
+      if (await superaLimite(`invia-conferma:${cliente.id}`, 3, ORE)) return errore('Ti abbiamo già scritto più volte: controlla anche lo spam e riprova fra un’ora.', 429);
+      if (!(await mandaConferma(cliente))) return errore('Non è stato possibile inviare l’email: riprova fra poco o scrivici.', 502);
+      return json({ inviata: true });
+    }
 
     case 'salva-dati': {
       const nome = testo(corpo.nome, 120);
@@ -382,6 +432,7 @@ async function gestisci(req: Request, ip: string): Promise<Response> {
 
     case 'due-fattori-prepara': {
       if (cliente.dueFattori?.attivo) return errore('La verifica in due passaggi è già attiva.');
+      if (!emailVerificata(cliente)) return errore('Prima conferma la tua email con il link che ti abbiamo mandato.', 403);
       const preparazione = await prepara(cliente.email);
       cliente.dueFattori = preparazione.dati;
       await salvaCliente(cliente);

@@ -19,6 +19,12 @@ const conTesto = await Promise.all(prossimi.map(async (corso) => ({ corso, Conte
     briciole={[{ href: '/corsi/', testo: 'Corsi' }]}
   />
 
+  <section class="contenitore foto-corsi" aria-label="I nostri corsi">
+    <img src="/uploads/foto/corso-aula.webp" alt="Un docente spiega la tecarterapia ai partecipanti di un corso FGItalia" width="1200" height="800" decoding="async" />
+    <img src="/uploads/foto/corso-pratica.webp" alt="Prova pratica di un’apparecchiatura durante un corso" width="1400" height="919" decoding="async" />
+    <img src="/uploads/foto/corso-lezione.webp" alt="Lezione sulla guarigione dei tessuti con lettino e apparecchiature" width="1400" height="752" decoding="async" />
+  </section>
+
   <section class="contenitore corsi">
     <div>
       <h2>Prossimi corsi</h2>
@@ -120,6 +126,36 @@ const conTesto = await Promise.all(prossimi.map(async (corso) => ({ corso, Conte
 </Base>
 
 <style>
+  .foto-corsi {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    padding-block: 8px 40px;
+  }
+
+  .foto-corsi img {
+    width: 100%;
+    height: 250px;
+    object-fit: cover;
+    border-radius: var(--raggio);
+  }
+
+  @media (max-width: 760px) {
+    .foto-corsi {
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .foto-corsi img {
+      height: 130px;
+    }
+
+    .foto-corsi img:first-child {
+      grid-column: 1 / -1;
+      height: 210px;
+    }
+  }
+
   .corsi {
     display: grid;
     grid-template-columns: 1.5fr 1fr;
@@ -165,7 +201,7 @@ const conTesto = await Promise.all(prossimi.map(async (corso) => ({ corso, Conte
     gap: 24px;
     padding: 28px;
     border-radius: var(--raggio);
-    border: 1px solid var(--grigio-200);
+    border: 1px solid var(--bordo);
   }
 
   .corso__data {
@@ -175,7 +211,7 @@ const conTesto = await Promise.all(prossimi.map(async (corso) => ({ corso, Conte
     justify-content: center;
     width: 76px;
     height: 84px;
-    border-radius: 16px;
+    border-radius: var(--raggio-medio);
     background: var(--blu-800);
     color: var(--bianco);
     text-transform: uppercase;
@@ -218,7 +254,7 @@ const conTesto = await Promise.all(prossimi.map(async (corso) => ({ corso, Conte
     list-style: none;
     margin: 0;
     padding: 0;
-    border-top: 1px solid var(--grigio-200);
+    border-top: 1px solid var(--bordo);
   }
 
   .passati li {
@@ -226,7 +262,7 @@ const conTesto = await Promise.all(prossimi.map(async (corso) => ({ corso, Conte
     flex-wrap: wrap;
     gap: 4px 20px;
     padding: 14px 0;
-    border-bottom: 1px solid var(--grigio-200);
+    border-bottom: 1px solid var(--bordo);
   }
 
   .passati time {
@@ -240,7 +276,7 @@ const conTesto = await Promise.all(prossimi.map(async (corso) => ({ corso, Conte
     display: grid;
     gap: 16px;
     padding: clamp(24px, 4vw, 36px);
-    border-radius: 24px;
+    border-radius: var(--raggio-grande);
     background: var(--bianco);
     box-shadow: var(--ombra-forte);
     scroll-margin-top: 100px;
@@ -264,8 +300,8 @@ const conTesto = await Promise.all(prossimi.map(async (corso) => ({ corso, Conte
     padding: 13px 16px;
     font: inherit;
     font-size: 1rem;
-    border: 1px solid var(--grigio-300);
-    border-radius: 12px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
     background: var(--bianco);
   }
 

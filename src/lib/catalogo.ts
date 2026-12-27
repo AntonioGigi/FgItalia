@@ -1,4 +1,4 @@
-import { getCollection, type CollectionEntry } from 'astro:content';
+import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
 
 export type Prodotto = CollectionEntry<'prodotti'>;
 
@@ -12,6 +12,14 @@ export async function prodottiPubblicati(): Promise<Prodotto[]> {
       (a.data.sottocategoria ?? '').localeCompare(b.data.sottocategoria ?? '', 'it') ||
       a.data.titolo.localeCompare(b.data.titolo, 'it', { numeric: true }),
   );
+}
+
+/** Parole su cui lavora la ricerca (catalogo e finestra "Cerca") */
+export async function testoRicerca(p: Prodotto): Promise<string> {
+  const marca = p.data.marca && (await getEntry(p.data.marca));
+  const categoria = await getEntry(p.data.categoria);
+  const { titolo, codice, sottocategoria, descrizione_breve } = p.data;
+  return `${titolo} ${marca?.data.nome ?? ''} ${codice ?? ''} ${sottocategoria ?? ''} ${categoria?.data.titolo ?? ''} ${descrizione_breve}`.toLowerCase();
 }
 
 export async function categorieOrdinate() {

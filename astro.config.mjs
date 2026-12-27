@@ -4,7 +4,9 @@ export default defineConfig({
   site: 'https://www.fgitalia.it',
   trailingSlash: 'ignore',
   build: { format: 'directory' },
-  experimental: {
+  // spazi fra gli elementi come li scrive l'HTML: con la regola nuova di Astro 7 sparirebbero alcuni spazi nei testi
+  compressHTML: true,
+  security: {
     // Content Security Policy: il browser esegue solo gli script del sito (impronta SHA-256),
     // così un eventuale codice iniettato non può leggere dati o sessioni dei clienti
     csp: {
@@ -21,5 +23,9 @@ export default defineConfig({
         'upgrade-insecure-requests',
       ],
     },
+  },
+  vite: {
+    // tiene nei fogli di stile i prefissi che servono ai telefoni e browser di qualche anno fa
+    build: { cssTarget: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'] },
   },
 });

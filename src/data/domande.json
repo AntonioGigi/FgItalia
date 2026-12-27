@@ -1,0 +1,74 @@
+{
+  "domande": [
+    {
+      "argomento": "Ordini e pagamenti",
+      "domanda": "Come faccio a ordinare?",
+      "risposta": "Apri il prodotto, premi «Aggiungi al carrello» e poi «Vai al carrello»: da lì paghi in pochi passaggi. Se un prodotto non si può comprare online, scrivici su WhatsApp dalla sua pagina o [chiedi un preventivo](/contatti/#preventivo)."
+    },
+    {
+      "argomento": "Ordini e pagamenti",
+      "domanda": "Devo creare un account per comprare?",
+      "risposta": "No, puoi comprare anche senza. Con un [account](/account/) però ritrovi ordini e fatture, riordini i consumabili in un attimo e chiedi assistenza."
+    },
+    {
+      "argomento": "Ordini e pagamenti",
+      "domanda": "Come posso pagare?",
+      "risposta": "Con carta di credito o debito, PayPal, Apple Pay e Google Pay. Il pagamento avviene sulla pagina sicura di Stripe: i dati della carta non passano mai dal nostro sito."
+    },
+    {
+      "argomento": "Ordini e pagamenti",
+      "domanda": "Perché nel carrello il prezzo è più alto?",
+      "risposta": "Nel catalogo i prezzi sono senza IVA, come si usa fra professionisti. Nel carrello vedi il totale con l’IVA, cioè quello che paghi davvero."
+    },
+    {
+      "argomento": "Ordini e pagamenti",
+      "domanda": "Come ricevo la fattura?",
+      "risposta": "Nella pagina di pagamento inserisci partita IVA e codice SDI o PEC, oppure il codice fiscale. Se te ne dimentichi, scrivici entro 4 giorni dall’ordine."
+    },
+    {
+      "argomento": "Ordini e pagamenti",
+      "domanda": "Cosa vuol dire «Prezzo su richiesta»?",
+      "risposta": "Che il prezzo dipende dalla configurazione o dagli accessori. [Scrivici](/contatti/#preventivo): il preventivo è gratuito e senza impegno."
+    },
+    {
+      "argomento": "Spedizioni",
+      "domanda": "Quanto costa la spedizione?",
+      "risposta": "Il costo compare nel carrello, prima di pagare. Tutti i dettagli sono nelle [condizioni di vendita](/condizioni-di-vendita/)."
+    },
+    {
+      "argomento": "Spedizioni",
+      "domanda": "Dov’è il mio ordine?",
+      "risposta": "Apri [Segui il tuo ordine](/ordine/) e inserisci il numero d’ordine e l’email usata per l’acquisto. Quando il pacco parte ricevi anche un’email con il codice per seguirlo."
+    },
+    {
+      "argomento": "Spedizioni",
+      "domanda": "Il pacco è arrivato danneggiato: cosa faccio?",
+      "risposta": "Scatta una foto e scrivici entro 3 giorni dalla consegna, così apriamo subito il reclamo con il corriere."
+    },
+    {
+      "argomento": "Resi e garanzia",
+      "domanda": "Posso restituire un prodotto?",
+      "risposta": "Se hai comprato come privato, senza partita IVA, puoi cambiare idea entro 14 giorni da quando ricevi la merce. Come fare e quali prodotti sono esclusi è spiegato nelle [condizioni di vendita](/condizioni-di-vendita/)."
+    },
+    {
+      "argomento": "Resi e garanzia",
+      "domanda": "Quanto dura la garanzia?",
+      "risposta": "Per i privati vale la garanzia legale di 2 anni dalla consegna. Per chi compra con partita IVA vale la garanzia prevista dal Codice Civile."
+    },
+    {
+      "argomento": "Apparecchiature e assistenza",
+      "domanda": "Non so quale apparecchiatura scegliere: mi aiutate?",
+      "risposta": "Sì. Rispondi a due domande in [Trova il dispositivo giusto](/trova/), oppure chiamaci o scrivici su WhatsApp: ti consigliamo in base al tuo lavoro."
+    },
+    {
+      "argomento": "Apparecchiature e assistenza",
+      "domanda": "Posso provare un’apparecchiatura prima di comprarla?",
+      "risposta": "Sì: nella pagina dell’apparecchiatura premi «Prenota una dimostrazione» e ti ricontattiamo per metterci d’accordo."
+    },
+    {
+      "argomento": "Apparecchiature e assistenza",
+      "domanda": "Il mio dispositivo ha un problema: a chi mi rivolgo?",
+      "risposta": "Accedi all’[area clienti](/account/#assistenza) e apri una richiesta in «Assistenza». Se lo studio è fermo segnalalo nel modulo: la tua richiesta passa davanti alle altre."
+    }
+  ]
+}

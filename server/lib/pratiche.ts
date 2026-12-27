@@ -1,5 +1,6 @@
 import { getStore } from './archivio';
 import { ALIQUOTA_IVA, calcolaTotali, centesimi, type Catalogo, type RigaCarrello } from '../../src/lib/negozio';
+import type { Finanziamento } from '../../src/lib/finanziamenti';
 import type { Cliente, DatiFatturazione } from './clienti';
 
 /** Preventivi scaricati dai clienti e richieste di assistenza tecnica */
@@ -33,6 +34,8 @@ export interface Preventivo {
   ivaCent: number;
   totaleCent: number;
   note?: string;
+  /** leasing, noleggio e prestito proposti: il piano si ricalcola da qui e dai totali */
+  finanziamenti?: Finanziamento[];
   /** "fgitalia" per i preventivi fatti a mano dal pannello, assente per quelli scaricati dal carrello */
   autore?: 'fgitalia';
   modificato?: string;
@@ -48,6 +51,27 @@ export interface Preventivo {
   referente?: { nome: string; email: string; telefono?: string };
   /** cronologia: chi ha fatto cosa */
   storico?: { data: string; chi: string; azione: string }[];
+  /** false = non mandare al cliente il promemoria prima della scadenza */
+  promemoria?: boolean;
+  /** scadenza per cui è già passato il promemoria, per non ripeterlo (se la scadenza cambia, riparte) */
+  ricordato?: string;
+  /** quando è stato segnato come accettato dal cliente */
+  accettato?: string;
+}
+
+/** Il cliente ce l'ha: scaricato dal carrello, oppure inviato dal pannello proprio a quell'indirizzo */
+export const speditoAlCliente = (p: Preventivo) =>
+  !!p.cliente.email && (p.autore !== 'fgitalia' || !!p.storico?.some((s) => s.azione === `Inviato a ${p.cliente.email}`));
+
+const GIORNO = 86_400_000;
+/** Da 5 giorni prima della scadenza; per i preventivi brevi nell'ultimo terzo della validità */
+export function daRicordare(p: Preventivo, oggi: string): boolean {
+  if (p.accettato || p.stato === 'annullato' || p.stato === 'da_approvare' || p.ricordato === p.validoFino || p.validoFino < oggi) return false;
+  const giorni = (da: string) => Math.round((Date.parse(p.validoFino) - Date.parse(da.slice(0, 10))) / GIORNO);
+  // appena creato o rimandato con le modifiche: l'ha già sotto gli occhi
+  const ultimo = [p.creato, p.modificato, ...(p.storico ?? []).map((s) => s.data)].filter((d): d is string => !!d).sort().at(-1)!;
+  if (ultimo.slice(0, 10) >= oggi) return false;
+  return giorni(oggi) <= Math.min(5, Math.max(1, Math.floor(giorni(p.creato) / 3)));
 }
 
 export const archivioPreventivi = () => getStore({ name: 'preventivi', consistency: 'strong' });
@@ -105,6 +129,7 @@ export interface DatiPreventivoManuale {
   spedizione?: number;
   validitaGiorni?: number;
   note?: string;
+  finanziamenti?: Finanziamento[];
 }
 
 /**
@@ -146,6 +171,7 @@ export function creaPreventivoManuale(numero: string, d: DatiPreventivoManuale, 
     ivaCent,
     totaleCent: imponibileCent + ivaCent,
     ...(d.note?.trim() && { note: d.note.trim() }),
+    ...(d.finanziamenti?.length && { finanziamenti: d.finanziamenti }),
     autore: 'fgitalia',
     ...(creato && { modificato: adesso.toISOString() }),
   };

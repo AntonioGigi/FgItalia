@@ -18,6 +18,10 @@ import * as iscrizione from './funzioni/iscrizione.mts';
 import * as messaggio from './funzioni/messaggio.mts';
 import * as ordine from './funzioni/ordine.mts';
 import * as promemoriaManutenzione from './funzioni/promemoria-manutenzione.mts';
+import * as promemoriaPreventivi from './funzioni/promemoria-preventivi.mts';
+import * as puliziaAccount from './funzioni/pulizia-account.mts';
+import * as puliziaMessaggi from './funzioni/pulizia-messaggi.mts';
+import * as recensioni from './funzioni/recensioni.mts';
 import * as riepilogoCollaboratori from './funzioni/riepilogo-collaboratori.mts';
 import * as stripeWebhook from './funzioni/stripe-webhook.mts';
 
@@ -38,6 +42,10 @@ const funzioni: Funzione[] = [
   messaggio,
   ordine,
   promemoriaManutenzione,
+  promemoriaPreventivi,
+  puliziaAccount,
+  puliziaMessaggi,
+  recensioni,
   riepilogoCollaboratori,
   stripeWebhook,
 ] as Funzione[];

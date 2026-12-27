@@ -77,7 +77,7 @@ import { sito } from '../../lib/sito';
           </label>
           <label class="spunta">
             <input type="checkbox" name="professionista" required />
-            <span>Dichiaro di essere un operatore del settore: professionista sanitario o della riabilitazione, struttura o rivenditore di dispositivi medici (D.Lgs. 24 febbraio 1997, n. 46).</span>
+            <span>Dichiaro di essere un operatore del settore: professionista sanitario o della riabilitazione, struttura o rivenditore di dispositivi medici (Regolamento (UE) 2017/745 e D.Lgs. 5 agosto 2022, n. 137).</span>
           </label>
           <label class="spunta">
             <input type="checkbox" name="privacy" required />
@@ -111,7 +111,7 @@ import { sito } from '../../lib/sito';
           <label><span>Password <small>(almeno 8 caratteri)</small></span><input name="password" type="password" required minlength="8" autocomplete="new-password" /></label>
           <label class="spunta">
             <input type="checkbox" name="professionista" required />
-            <span>Dichiaro di essere un operatore del settore: professionista sanitario o della riabilitazione, struttura o rivenditore di dispositivi medici (D.Lgs. 24 febbraio 1997, n. 46).</span>
+            <span>Dichiaro di essere un operatore del settore: professionista sanitario o della riabilitazione, struttura o rivenditore di dispositivi medici (Regolamento (UE) 2017/745 e D.Lgs. 5 agosto 2022, n. 137).</span>
           </label>
           <label class="spunta">
             <input type="checkbox" name="privacy" required />
@@ -149,6 +149,15 @@ import { sito } from '../../lib/sito';
         <a href="#preventivi" data-sezione="preventivi"><Icona nome="euro" dimensione={18} /> Preventivi</a>
         <a href="#dati" data-sezione="dati"><Icona nome="utente" dimensione={18} /> I miei dati</a>
       </nav>
+
+      <div class="avviso-dati avviso-conferma" data-avviso-conferma hidden>
+        <Icona nome="avviso" />
+        <div>
+          <p><strong>Conferma la tua email.</strong> <span data-testo-conferma></span> Puoi già comprare; gli ordini fatti prima con questa email e le loro fatture compaiono dopo la conferma.</p>
+          <p class="avviso-conferma__esito" role="status" data-esito-conferma hidden></p>
+        </div>
+        <button class="pulsante pulsante--scuro piccolo" type="button" data-invia-conferma></button>
+      </div>
 
       <div class="avviso-dati" data-avviso-dati hidden>
         <Icona nome="avviso" />
@@ -355,6 +364,7 @@ import { sito } from '../../lib/sito';
   import { aggiungi, caricaCatalogo } from '../../lib/carrello';
   import { acquistabile, euro, prezzoIvatoCent, type Catalogo } from '../../lib/negozio';
   import { PROFESSIONI, api, escape, linkDocumento, segnaAccesso, segnaUscita } from '../../lib/account';
+  import { occhioPassword } from '../../lib/occhio-password';
   import { paginaProdotto } from '../../lib/varianti';
 
   // ——— tipi delle risposte di /api/account ———
@@ -374,6 +384,7 @@ import { sito } from '../../lib/sito';
     consegna?: { corriere?: string; tracking?: string; link?: string };
     fattura: boolean;
     link: string;
+    recedibile: boolean;
   }
   interface Dispositivo {
     id: string;
@@ -396,6 +407,8 @@ import { sito } from '../../lib/sito';
     dispositivi: Dispositivo[];
     avvisiManutenzione: boolean;
     haPassword: boolean;
+    emailConfermata: boolean;
+    confermaInviata: boolean;
     conGoogle: boolean;
     dueFattori: boolean;
     codiciRecupero: number;
@@ -473,6 +486,8 @@ import { sito } from '../../lib/sito';
   const data = (iso: string) => formatoData.format(new Date(iso.length === 10 ? `${iso}T12:00:00` : iso));
   const oggi = () => new Date().toISOString().slice(0, 10);
   const giorniDa = (iso: string) => Math.round((Date.now() - Date.parse(iso)) / GIORNO);
+
+  occhioPassword(radice);
 
   let profilo: Profilo;
   let schede: Record<string, Scheda> = {};
@@ -555,6 +570,7 @@ import { sito } from '../../lib/sito';
     const a = profilo.account;
     $('[data-saluto]').textContent = `Ciao, ${a.nome.split(' ')[0]}`;
     $('[data-professione]').textContent = `${a.professione} · ${a.email}`;
+    disegnaConferma();
     const f = a.fatturazione;
     $('[data-avviso-dati]').hidden = !!((f.partitaIva || f.codiceFiscale) && (f.codiceSdi || f.pec));
     riempiProfessioni(PROFESSIONI, a.professione);
@@ -567,13 +583,24 @@ import { sito } from '../../lib/sito';
     riempiDati();
   }
 
+  function disegnaConferma() {
+    const a = profilo.account;
+    $('[data-avviso-conferma]').hidden = a.emailConfermata;
+    $('[data-testo-conferma]').textContent = a.confermaInviata
+      ? `Apri il link che abbiamo mandato a ${a.email} (guarda anche nello spam): vale 24 ore.`
+      : `Ti mandiamo un link a ${a.email}: basta un clic.`;
+    $('[data-invia-conferma]').textContent = a.confermaInviata ? 'Invia di nuovo' : 'Mandami il link';
+  }
+
   const vuoto = (testo: string, azione = '') => `<div class="vuoto"><p>${testo}</p>${azione}</div>`;
 
   function disegnaOrdini() {
     const el = $('[data-ordini]');
     if (!profilo.ordini.length) {
       el.innerHTML = vuoto(
-        'Non hai ancora ordini con questa email. Gli acquisti fatti sul sito con la stessa email compaiono qui da soli.',
+        profilo.account.emailConfermata
+          ? 'Non hai ancora ordini con questa email. Gli acquisti fatti sul sito con la stessa email compaiono qui da soli.'
+          : 'Conferma la tua email per vedere gli ordini già fatti con questo indirizzo.',
         '<a class="pulsante pulsante--primario" href="/prodotti/">Vai al catalogo</a>',
       );
       return;
@@ -605,6 +632,7 @@ import { sito } from '../../lib/sito';
                   : ''
             }
             <a class="pulsante pulsante--contorno piccolo" href="${linkDocumento('riepilogo', o.numero)}" target="_blank">Riepilogo PDF</a>
+            ${o.recedibile ? `<a class="pulsante pulsante--contorno piccolo" href="${escape(o.link)}#recesso">Recedi dal contratto</a>` : ''}
             ${riordinabili.length ? `<button class="pulsante pulsante--primario piccolo" type="button" data-riordina-ordine="${escape(o.numero)}">Riordina</button>` : ''}
           </div>
         </article>`;
@@ -862,6 +890,25 @@ import { sito } from '../../lib/sito';
       return mostraModuloIngresso('accedi');
     }
 
+    const conferma = t.closest<HTMLButtonElement>('[data-invia-conferma]');
+    if (conferma) {
+      const esito = $('[data-esito-conferma]');
+      conferma.disabled = true;
+      try {
+        const { giaConfermata } = await api('invia-conferma');
+        if (giaConfermata) return await caricaArea();
+        profilo.account.confermaInviata = true;
+        disegnaConferma();
+        esito.textContent = '✓ Email inviata.';
+      } catch (err) {
+        esito.textContent = (err as Error).message;
+      } finally {
+        conferma.disabled = false;
+      }
+      esito.hidden = false;
+      return;
+    }
+
     const ordine = t.closest<HTMLElement>('[data-riordina-ordine]');
     if (ordine) {
       const o = profilo.ordini.find((x) => x.numero === ordine.dataset.riordinaOrdine);
@@ -1097,7 +1144,7 @@ import { sito } from '../../lib/sito';
       const scelta = parametri.get('modulo');
       if (parametri.get('completa') === 'google') mostraModuloIngresso('completa-google');
       else if (parametri.get('codice') === '1') mostraModuloIngresso('codice');
-      else mostraModuloIngresso(scelta === 'registra' ? 'registra' : 'accedi');
+      else mostraModuloIngresso(scelta === 'registra' || scelta === 'dimenticata' ? scelta : 'accedi');
 
       const erroreGoogle = parametri.get('errore')?.replace(/^google-/, '');
       if (erroreGoogle) {
@@ -1162,7 +1209,7 @@ import { sito } from '../../lib/sito';
     padding: 9px;
     width: 42px;
     height: 42px;
-    border-radius: 12px;
+    border-radius: var(--raggio-campo);
     background: var(--accento-chiaro);
     color: var(--blu-900);
   }
@@ -1178,7 +1225,7 @@ import { sito } from '../../lib/sito';
 
   .ingresso__scheda {
     padding: clamp(20px, 4vw, 32px);
-    border-radius: 24px;
+    border-radius: var(--raggio-grande);
     background: var(--bianco);
     box-shadow: var(--ombra-forte);
   }
@@ -1254,8 +1301,8 @@ import { sito } from '../../lib/sito';
     width: 100%;
     padding: 12px 14px;
     font: inherit;
-    border: 1px solid var(--grigio-300);
-    border-radius: 12px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
     background: var(--bianco);
   }
 
@@ -1270,8 +1317,8 @@ import { sito } from '../../lib/sito';
     gap: 14px;
     margin: 0;
     padding: 18px;
-    border: 1px solid var(--grigio-200);
-    border-radius: 16px;
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio-medio);
   }
 
   .modulo legend {
@@ -1300,7 +1347,7 @@ import { sito } from '../../lib/sito';
 
   .urgente {
     padding: 12px 14px;
-    border-radius: 12px;
+    border-radius: var(--raggio-campo);
     background: #fef3f2;
   }
 
@@ -1375,7 +1422,7 @@ import { sito } from '../../lib/sito';
     align-items: center;
     gap: 6px;
     padding: 9px 16px;
-    border: 1px solid var(--grigio-200);
+    border: 1px solid var(--bordo);
     border-radius: 999px;
     font-weight: 600;
     font-size: 0.93rem;
@@ -1396,7 +1443,7 @@ import { sito } from '../../lib/sito';
     align-items: center;
     margin-bottom: 20px;
     padding: 14px 18px;
-    border-radius: 14px;
+    border-radius: var(--raggio-medio);
     background: var(--accento-chiaro);
   }
 
@@ -1408,9 +1455,37 @@ import { sito } from '../../lib/sito';
     margin: 0;
   }
 
+  .avviso-conferma > div {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .avviso-conferma__esito {
+    font-weight: 600;
+  }
+
+  .avviso-conferma button {
+    flex-shrink: 0;
+  }
+
+  @media (max-width: 640px) {
+    .avviso-conferma {
+      flex-wrap: wrap;
+    }
+
+    .avviso-conferma > div {
+      flex-basis: calc(100% - 40px);
+    }
+
+    .avviso-conferma button {
+      width: 100%;
+    }
+  }
+
   .pannello {
     padding: clamp(18px, 4vw, 32px);
-    border-radius: 24px;
+    border-radius: var(--raggio-grande);
     background: var(--bianco);
     box-shadow: var(--ombra);
   }
@@ -1431,7 +1506,7 @@ import { sito } from '../../lib/sito';
 
   .pannello :global(.vuoto) {
     padding: 28px;
-    border-radius: 16px;
+    border-radius: var(--raggio-medio);
     background: var(--blu-50);
     text-align: center;
     color: var(--grigio-700);
@@ -1495,7 +1570,7 @@ import { sito } from '../../lib/sito';
   .pannello :global(.ordine),
   .pannello :global(.richiesta) {
     padding: 18px 0;
-    border-bottom: 1px solid var(--grigio-200);
+    border-bottom: 1px solid var(--bordo);
   }
 
   .pannello :global(.ordine:last-child),
@@ -1539,7 +1614,7 @@ import { sito } from '../../lib/sito';
 
   .pannello :global(.ordine__totale) {
     font-weight: 800;
-    border-top: 1px dashed var(--grigio-200);
+    border-top: 1px dashed var(--bordo);
   }
 
   .pannello :global(.ordine__tracking) {
@@ -1565,8 +1640,8 @@ import { sito } from '../../lib/sito';
     gap: 14px;
     align-items: center;
     padding: 12px;
-    border: 1px solid var(--grigio-200);
-    border-radius: 16px;
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio-medio);
   }
 
   .pannello :global(.riordino__voce--evidenza) {
@@ -1584,7 +1659,7 @@ import { sito } from '../../lib/sito';
     display: block;
     width: 56px;
     height: 56px;
-    border-radius: 12px;
+    border-radius: var(--raggio-campo);
     background: var(--grigio-100);
     overflow: hidden;
     flex-shrink: 0;
@@ -1630,8 +1705,8 @@ import { sito } from '../../lib/sito';
     padding: 10px;
     font: inherit;
     text-align: center;
-    border: 1px solid var(--grigio-300);
-    border-radius: 10px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-sm);
   }
 
   /* dispositivi */
@@ -1639,8 +1714,8 @@ import { sito } from '../../lib/sito';
     display: grid;
     gap: 12px;
     padding: 16px;
-    border: 1px solid var(--grigio-200);
-    border-radius: 16px;
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio-medio);
   }
 
   .pannello :global(.dispositivo__testa) {
@@ -1671,7 +1746,7 @@ import { sito } from '../../lib/sito';
   .aggiungi {
     margin-top: 18px;
     padding: 16px 18px;
-    border-radius: 16px;
+    border-radius: var(--raggio-medio);
     background: var(--blu-50);
   }
 
@@ -1688,8 +1763,8 @@ import { sito } from '../../lib/sito';
   /* documenti */
   .pannello :global(.documenti > li) {
     padding: 14px 16px;
-    border: 1px solid var(--grigio-200);
-    border-radius: 16px;
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio-medio);
   }
 
   .pannello :global(.documenti ul) {
@@ -1705,7 +1780,7 @@ import { sito } from '../../lib/sito';
     display: inline-flex;
     flex-direction: column;
     padding: 8px 14px;
-    border-radius: 12px;
+    border-radius: var(--raggio-campo);
     background: var(--grigio-100);
     font-size: 0.92rem;
     font-weight: 600;
@@ -1733,7 +1808,7 @@ import { sito } from '../../lib/sito';
   .pannello :global(.messaggi li) {
     max-width: 85%;
     padding: 10px 14px;
-    border-radius: 14px;
+    border-radius: var(--raggio-medio);
     background: var(--grigio-100);
   }
 
@@ -1772,8 +1847,8 @@ import { sito } from '../../lib/sito';
     padding: 12px 14px;
     font: inherit;
     color: var(--grigio-900);
-    border: 1px solid var(--grigio-300);
-    border-radius: 12px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
     background: var(--bianco);
     resize: vertical;
   }
@@ -1804,8 +1879,8 @@ import { sito } from '../../lib/sito';
     gap: 14px;
     align-items: center;
     padding: 14px 16px;
-    border: 1px solid var(--grigio-200);
-    border-radius: 16px;
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio-medio);
   }
 
   .pannello :global(.preventivi li > div:first-child) {
@@ -1934,9 +2009,9 @@ import { sito } from '../../lib/sito';
   .due-fattori__immagine {
     width: 200px;
     padding: 8px;
-    border-radius: 12px;
+    border-radius: var(--raggio-campo);
     background: var(--bianco);
-    border: 1px solid var(--grigio-200);
+    border: 1px solid var(--bordo);
   }
 
   .due-fattori__immagine :global(svg) {
@@ -1951,7 +2026,7 @@ import { sito } from '../../lib/sito';
 
   .due-fattori__codici {
     padding: 16px 20px;
-    border-radius: 14px;
+    border-radius: var(--raggio-medio);
     background: var(--accento-chiaro);
   }
 

@@ -1,8 +1,10 @@
+import { calcolaFinanziamento, TIPI_FINANZIAMENTO } from '../../src/lib/finanziamenti';
 import { euro } from '../../src/lib/negozio';
 import { sito } from '../../src/lib/sito';
 import { variabile, variabileFacoltativa, urlSito } from './ambiente';
-import { STATI, type Ordine } from './ordini';
+import { GIORNI_RECESSO, STATI, type Ordine } from './ordini';
 import { prossimaManutenzione, type Cliente, type Dispositivo } from './clienti';
+import type { Recensione } from './recensioni';
 import { STATI_ASSISTENZA, TIPI_ASSISTENZA, type Preventivo, type RichiestaAssistenza } from './pratiche';
 
 /**
@@ -145,6 +147,7 @@ export function emailConfermaCliente(o: Ordine) {
       `<p>${pagato}</p><p style="margin:0 0 8px"><strong>Numero ordine:</strong> ${escape(o.numero)}</p>${riepilogo(o)}
 <p style="margin-top:20px"><strong>Spedizione a:</strong><br>${indirizzo(o.spedizione)}</p>
 ${pulsante('Segui il tuo ordine', linkStato(o))}
+${o.fatturazione.partitaIva ? '' : `<p style="font-size:13px;color:#6b7b87">Se hai acquistato come consumatore puoi recedere entro ${GIORNI_RECESSO} giorni dalla consegna, dalla pagina del tuo ordine: <a href="${escape(linkStato(o))}#recesso">recedi dal contratto qui</a>. Condizioni e modulo: <a href="${urlSito()}/condizioni-di-vendita/#recesso">condizioni di vendita</a>.</p>`}
 <p style="font-size:13px;color:#6b7b87">Per qualsiasi domanda rispondi a questa email${sito.whatsapp ? ` o scrivici su WhatsApp al ${escape(sito.whatsapp)}` : ''}.</p>`,
     ),
   };
@@ -172,6 +175,45 @@ ${pulsante('Apri il pannello ordini', `${urlSito()}/gestione-ordini/#${encodeURI
   };
 }
 
+const dataOraRoma = (iso: string) =>
+  new Intl.DateTimeFormat('it-IT', { dateStyle: 'long', timeStyle: 'medium', timeZone: 'Europe/Rome' }).format(new Date(iso));
+
+function dichiarazioneRecesso(o: Ordine): string {
+  const r = o.recesso!;
+  return `<div style="padding:12px 16px;background:#f4f7fa;border-radius:10px">
+<p style="margin:0 0 8px"><strong>${escape(r.nome)}</strong> comunica il recesso dal contratto di vendita dei seguenti beni:</p>
+<ul style="margin:0 0 8px;padding-left:20px">${r.prodotti.map((p) => `<li>${p.quantita} × ${escape(p.titolo)}</li>`).join('')}</ul>
+<p style="margin:0"><strong>Ordine:</strong> ${escape(o.numero)} del ${dataOraRoma(o.creato)}<br>
+<strong>Recesso inviato il:</strong> ${dataOraRoma(r.data)}<br><strong>Email:</strong> ${escape(o.cliente.email)}${r.nota ? `<br><strong>Nota:</strong> ${escape(r.nota)}` : ''}</p></div>`;
+}
+
+/** Ricevuta del recesso per il cliente: contenuto della dichiarazione, data e ora */
+export function emailRecessoCliente(o: Ordine) {
+  return {
+    oggetto: `Ricevuta del recesso – ordine ${o.numero}`,
+    html: pagina(
+      'Abbiamo ricevuto il tuo recesso',
+      `<p>Questa email è la ricevuta della tua comunicazione: conservala.</p>${dichiarazioneRecesso(o)}
+<p style="margin-top:20px"><strong>Cosa succede ora</strong></p>
+<p>Se hai già ricevuto la merce, rispediscila entro ${GIORNI_RECESSO} giorni da oggi a: ${escape(sito.ragione_sociale)}, ${escape(sito.indirizzo)}, ${escape(sito.cap)} ${escape(sito.citta)} (${escape(sito.provincia)}). Le spese di restituzione sono a tuo carico.</p>
+<p>Ti rimborsiamo entro ${GIORNI_RECESSO} giorni da oggi con lo stesso metodo di pagamento; possiamo attendere di ricevere la merce o la prova che l’hai spedita.</p>
+${pulsante('Vedi il tuo ordine', linkStato(o))}`,
+    ),
+  };
+}
+
+export function emailRecessoNegozio(o: Ordine) {
+  return {
+    oggetto: `↩️ Recesso dall’ordine ${o.numero} – ${o.recesso!.nome}`,
+    html: pagina(
+      `Recesso dall’ordine ${o.numero}`,
+      `${dichiarazioneRecesso(o)}
+<p style="margin-top:20px">Il rimborso va fatto entro ${GIORNI_RECESSO} giorni dal recesso, compresa la spedizione standard se il recesso è totale; puoi attendere la merce o la prova della spedizione. Se l’ordine non è ancora partito, non spedirlo.</p>
+${pulsante('Apri il pannello ordini', `${urlSito()}/gestione-ordini/#${encodeURIComponent(o.numero)}`)}`,
+    ),
+  };
+}
+
 export function emailAggiornamentoStato(o: Ordine, nota?: string) {
   const testi: Partial<Record<Ordine['stato'], string>> = {
     in_lavorazione: 'Stiamo preparando il tuo ordine.',
@@ -188,7 +230,9 @@ export function emailAggiornamentoStato(o: Ordine, nota?: string) {
     oggetto: `Ordine ${o.numero}: ${STATI[o.stato].toLowerCase()}`,
     html: pagina(
       `Ordine ${o.numero}: ${STATI[o.stato]}`,
-      `<p>${testi[o.stato] ?? `Lo stato del tuo ordine è ora: ${STATI[o.stato]}.`}</p>${nota ? `<p style="padding:12px 16px;background:#f4f7fa;border-radius:10px">${escape(nota)}</p>` : ''}${tracking}${pulsante('Vedi il tuo ordine', linkStato(o))}`,
+      `<p>${testi[o.stato] ?? `Lo stato del tuo ordine è ora: ${STATI[o.stato]}.`}</p>${nota ? `<p style="padding:12px 16px;background:#f4f7fa;border-radius:10px">${escape(nota)}</p>` : ''}${tracking}${pulsante('Vedi il tuo ordine', linkStato(o))}${
+        o.stato === 'consegnato' && o.pagato ? `<p>Come ti trovi con i prodotti? La tua opinione aiuta gli altri professionisti: <a href="${escape(linkStato(o))}#recensioni" style="color:#0f2138;font-weight:bold">lascia una recensione</a>.</p>` : ''
+      }`,
     ),
   };
 }
@@ -247,12 +291,20 @@ const dataBreve = (iso: string) =>
 const nomeProprio = (nome: string) => escape(nome.trim().split(' ')[0] || nome);
 const linkAccount = (sezione = '') => `${urlSito()}/account/${sezione ? `#${sezione}` : ''}`;
 
-export function emailBenvenuto(c: Cliente) {
+/** Con il link serve anche a confermare l'indirizzo; chi entra con Google non ne ha bisogno */
+export function emailBenvenuto(c: Cliente, linkConferma?: string) {
   return {
-    oggetto: `Benvenuto nell’area clienti ${sito.nome_breve}`,
+    oggetto: linkConferma ? `Benvenuto in ${sito.nome_breve}: conferma la tua email` : `Benvenuto nell’area clienti ${sito.nome_breve}`,
     html: pagina(
       `Benvenuto, ${nomeProprio(c.nome)}!`,
-      `<p>Il tuo account è attivo. Nell’area clienti trovi:</p>
+      `${
+        linkConferma
+          ? `<p>Il tuo account è pronto. Manca solo un clic per confermare che questo indirizzo è tuo:</p>
+${pulsante('Conferma la mia email', linkConferma)}
+<p style="font-size:13px;color:#6b7b87">Il link vale 24 ore. Finché non confermi puoi comprare normalmente, ma gli ordini già fatti con questa email e le loro fatture restano nascosti, per proteggerli. <strong>Non hai creato tu questo account?</strong> Ignora questa email: chi l’ha aperto non può vedere i tuoi ordini.</p>
+<p>Nell’area clienti trovi:</p>`
+          : '<p>Il tuo account è attivo. Nell’area clienti trovi:</p>'
+      }
 <ul style="padding-left:18px;line-height:1.7">
 <li>lo storico degli ordini, con lo stato della spedizione e le fatture in PDF;</li>
 <li>i manuali, le schede tecniche e i certificati CE dei dispositivi che hai acquistato;</li>
@@ -261,7 +313,7 @@ export function emailBenvenuto(c: Cliente) {
 <li>i promemoria per la manutenzione delle apparecchiature e l’assistenza tecnica prioritaria.</li>
 </ul>
 <p>Salva una volta i tuoi dati di fatturazione (partita IVA, codice SDI o PEC): li useremo per ogni ordine.</p>
-${pulsante('Vai al tuo account', linkAccount('dati'))}`,
+${linkConferma ? '' : pulsante('Vai al tuo account', linkAccount('dati'))}`,
     ),
   };
 }
@@ -345,6 +397,17 @@ ${p.note ? `<p><strong>Note del cliente:</strong> ${escape(p.note)}</p>` : ''}`,
   };
 }
 
+/** Le rate di leasing, noleggio o prestito proposte nel preventivo */
+function rateEmail(p: Preventivo) {
+  const righe = (p.finanziamenti ?? []).flatMap((f) => {
+    const c = calcolaFinanziamento(f, p);
+    if ('errore' in c) return [];
+    const { nome, ivaEsclusa } = TIPI_FINANZIAMENTO[f.tipo];
+    return [`<li><strong>${nome}, ${f.mesi} mesi:</strong> ${euro(c.rataCent)}${ivaEsclusa ? ' + IVA' : ''} al mese</li>`];
+  });
+  return righe.length ? `<p>Puoi pagare anche a rate (simulazione indicativa, i dettagli sono nel PDF):</p><ul>${righe.join('')}</ul>` : '';
+}
+
 export function emailPreventivoCliente(p: Preventivo, messaggio?: string) {
   const intestato = p.cliente.fatturazione.ragioneSociale || p.cliente.nome;
   return {
@@ -356,6 +419,7 @@ export function emailPreventivoCliente(p: Preventivo, messaggio?: string) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">
 ${p.righe.map((r) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e2e8ec">${r.quantita} × ${escape(r.titolo)}</td><td align="right" style="border-bottom:1px solid #e2e8ec;white-space:nowrap">${euro(r.totaleNettoCent)} + IVA</td></tr>`).join('')}
 <tr><td style="padding:8px 0;font-weight:bold">Totale IVA inclusa</td><td align="right" style="font-weight:bold">${euro(p.totaleCent)}</td></tr></table>
+${rateEmail(p)}
 <p>L’offerta è valida fino al ${dataBreve(p.validoFino)}. Per confermare basta rispondere a questa email${sito.telefono ? ` o chiamarci al ${escape(sito.telefono)}` : ''}.</p>
 ${p.cliente.id ? pulsante('Vedi i tuoi preventivi', linkAccount('preventivi')) : ''}`,
     ),
@@ -379,6 +443,59 @@ export function emailPromemoriaManutenzione(c: Cliente, dispositivi: Dispositivo
 <p>Le verifiche periodiche mantengono i dispositivi sicuri ed efficaci e sono richieste in caso di ispezione. Prenota l’intervento con un clic: ti richiamiamo noi.</p>
 ${pulsante('Prenota la manutenzione', linkAccount('dispositivi'))}
 <p style="font-size:12px;color:#6b7b87">Ricevi questo promemoria perché l’hai attivato nella tua area clienti. Puoi disattivarlo in qualsiasi momento da “I miei dati”.</p>`,
+    ),
+  };
+}
+
+/** Qualche giorno prima della scadenza, una volta sola */
+export function emailPromemoriaPreventivo(p: Preventivo) {
+  const intestato = p.cliente.fatturazione.ragioneSociale || p.cliente.nome;
+  const telefono = p.referente?.telefono || sito.telefono;
+  return {
+    oggetto: `Il tuo preventivo ${p.numero} scade il ${dataBreve(p.validoFino)}`,
+    html: pagina(
+      'Il tuo preventivo sta per scadere',
+      `<p>Gentile ${escape(intestato)},</p>
+<p>ti ricordiamo che i prezzi del preventivo <strong>${escape(p.numero)}</strong> sono validi fino al <strong>${dataBreve(p.validoFino)}</strong>. Lo trovi di nuovo in allegato.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">
+${p.righe.map((r) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e2e8ec">${r.quantita} × ${escape(r.titolo)}</td><td align="right" style="border-bottom:1px solid #e2e8ec;white-space:nowrap">${euro(r.totaleNettoCent)} + IVA</td></tr>`).join('')}
+<tr><td style="padding:8px 0;font-weight:bold">Totale IVA inclusa</td><td align="right" style="font-weight:bold">${euro(p.totaleCent)}</td></tr></table>
+<p>Per confermare, o se hai una domanda, rispondi a questa email${telefono ? ` o chiamaci al ${escape(telefono)}` : ''}.</p>
+<p style="font-size:12px;color:#6b7b87">Se ci hai già risposto non serve fare altro. È l’unico promemoria che mandiamo per questa scadenza.</p>`,
+    ),
+  };
+}
+
+/** Al negozio, la mattina in cui ci sono preventivi in scadenza */
+export function emailPreventiviInScadenza(voci: { p: Preventivo; esito: string }[]) {
+  return {
+    oggetto: `⏳ ${voci.length === 1 ? `Il preventivo ${voci[0].p.numero} sta` : `${voci.length} preventivi stanno`} per scadere`,
+    html: pagina(
+      'Preventivi in scadenza',
+      `<p>Una telefonata adesso può fare la differenza:</p>
+${voci
+  .map(
+    ({ p, esito }) => `<p style="padding:12px 16px;background:#f4f7fa;border-radius:10px"><strong>${escape(p.cliente.fatturazione.ragioneSociale || p.cliente.nome)}</strong> · ${euro(p.totaleCent)}<br>
+${escape(p.numero)}, scade il ${dataBreve(p.validoFino)}${p.creatoDa ? ` · fatto da ${escape(p.creatoDa.nome)}` : ''}<br>
+${[p.cliente.telefono && `Tel. ${escape(p.cliente.telefono)}`, escape(p.cliente.email)].filter(Boolean).join(' · ')}<br>
+<em>${escape(esito)}</em></p>`,
+  )
+  .join('')}
+<p>Se un cliente ha già detto di sì, aprilo nel pannello e premi “Segna come accettato”.</p>
+${pulsante('Apri i preventivi', linkPannello())}`,
+    ),
+  };
+}
+
+export function emailNuovaRecensione(r: Recensione) {
+  return {
+    oggetto: `⭐ Nuova recensione (${r.voto} su 5) – ${r.titolo}`,
+    html: pagina(
+      'Nuova recensione da controllare',
+      `<p><strong>${escape(r.nome)}</strong> ha dato <strong>${r.voto} su 5</strong> a ${escape(r.titolo)} (ordine ${escape(r.ordine)}):</p>
+<p style="padding:12px 16px;background:#f4f7fa;border-radius:10px">${escape(r.testo).replace(/\n/g, '<br>')}</p>
+<p>Comparirà sul sito quando la pubblichi dal pannello.</p>
+${pulsante('Apri le recensioni', linkPannello('recensioni'))}`,
     ),
   };
 }

@@ -317,3 +317,34 @@ describe('registro e riepilogo', () => {
     expect(email[0].html).toContain('Marco');
   });
 });
+
+describe('finanziamenti nei preventivi', () => {
+  const leasing = { tipo: 'leasing', tabella: 'leasing', mesi: 36, coefficiente: 3.1, importo: null, descrizione: '', anticipo: 10, riscatto: 1, speseIniziali: 0, speseRata: 0, pianoInPdf: true };
+
+  it('il titolare salva i coefficienti, il collaboratore li usa ma non li cambia', async () => {
+    const vuote = (await chiama({ azione: 'coefficienti-leggi' }, admin())).dati;
+    expect(vuote.map((t: { tipo: string }) => t.tipo)).toEqual(['leasing', 'noleggio', 'prestito']);
+    vuote[0].righe[0].coefficiente = 4.5;
+    expect((await chiama({ azione: 'coefficienti-salva', tabelle: vuote }, admin())).status).toBe(200);
+    const { gettone } = await nuovoCollaboratore();
+    const { dati } = await chiama({ azione: 'preventivo-strumenti' }, gettone);
+    expect(dati.tabelle[0].righe[0]).toEqual({ mesi: 24, finoA: null, coefficiente: 4.5 });
+    expect((await chiama({ azione: 'coefficienti-salva', tabelle: [] }, gettone)).status).toBe(403);
+    expect((await chiama({ azione: 'coefficienti-salva', tabelle: [{ nome: '' }] }, admin())).status).toBe(400);
+  });
+
+  it('restano nel preventivo, finiscono nell’email e nel PDF; quelli sbagliati si fermano', async () => {
+    const libero = { ...leasing, tipo: 'noleggio', tabella: '', importo: 2500, descrizione: 'Lettino fuori catalogo' };
+    const r = await chiama(preventivo(0, { finanziamenti: [leasing, libero], inviaEmail: true }), admin());
+    expect(r.status).toBe(200);
+    expect(r.dati.preventivo.finanziamenti).toHaveLength(2);
+    // 1.000 € - 10% di anticipo = 900 € × 3,1%
+    const posta = email.find((e) => e.a === 'studio@example.com')!.html.replace(/\u00a0/g, ' ');
+    expect(posta).toContain('27,90 € + IVA al mese');
+    expect(posta).toContain('69,75 €');
+    expect((await chiama({ azione: 'preventivo-pdf', numero: r.dati.preventivo.numero }, admin())).status).toBe(200);
+    const no = await chiama(preventivo(0, { finanziamenti: [{ ...leasing, coefficiente: 0.031 }] }), admin());
+    expect(no.status).toBe(400);
+    expect(no.dati.errore).toContain('Finanziamento 1 (Leasing)');
+  });
+});

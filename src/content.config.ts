@@ -1,9 +1,10 @@
-import { defineCollection, reference, z } from 'astro:content';
+import { defineCollection, reference } from 'astro:content';
+import { z } from 'astro/zod';
 import { glob } from 'astro/loaders';
 
 // Il pannello di gestione può salvare i campi facoltativi vuoti come "" o null:
 // li trattiamo come assenti, così un campo lasciato vuoto non blocca la pubblicazione.
-const vuotoComeAssente = <T extends z.ZodTypeAny>(schema: T) =>
+const vuotoComeAssente = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === '' || v === null ? undefined : v), schema.optional());
 
 const categorie = defineCollection({
@@ -12,6 +13,8 @@ const categorie = defineCollection({
     titolo: z.string(),
     descrizione: z.string(),
     icona: z.enum(['fisioterapia', 'consumabili', 'strumenti', 'palestra', 'monitor', 'diagnostica', 'riabilitazione', 'medicale', 'pilates']),
+    /** foto (4:3) mostrata in cima al catalogo e nella home */
+    immagine: vuotoComeAssente(z.string()),
     ordine: z.number().default(99),
   }),
 });

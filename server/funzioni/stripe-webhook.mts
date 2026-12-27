@@ -2,7 +2,7 @@ import type { Config } from '../lib/tipi';
 import type Stripe from 'stripe';
 import { errore, json, variabile } from '../lib/ambiente';
 import { emailAggiornamentoStato, emailConfermaCliente, emailNegozio, emailNuovoOrdineNegozio, inviaEmail } from '../lib/email';
-import { clienteDaEmail, collegaOrdine, idCliente, leggiCliente } from '../lib/clienti';
+import { clienteDaEmail, collegaOrdine, emailVerificata, idCliente, leggiCliente } from '../lib/clienti';
 import { leggiOrdine, numeroValido, salvaOrdine, type Indirizzo, type Ordine } from '../lib/ordini';
 import { stripe } from '../lib/stripe';
 
@@ -66,8 +66,11 @@ export default async (req: Request) => {
 /** Se il cliente ha un account, i dati di fatturazione mancanti si prendono dal suo profilo */
 async function completaDaAccount(o: Ordine) {
   try {
-    const cliente = (o.account && (await leggiCliente(o.account))) || (o.cliente.email && (await clienteDaEmail(o.cliente.email)));
+    const collegato = o.account ? await leggiCliente(o.account) : null;
+    const cliente = collegato ?? (o.cliente.email ? await clienteDaEmail(o.cliente.email) : null);
     if (!cliente) return;
+    // chi ha comprato senza accedere: i dati fiscali si prendono solo da un account con l'email confermata, che è davvero suo
+    if (!collegato && !emailVerificata(cliente)) return;
     o.account = cliente.id;
     const f = cliente.fatturazione;
     const ordine = o.fatturazione;
@@ -80,7 +83,7 @@ async function completaDaAccount(o: Ordine) {
   }
 }
 
-/** L'ordine compare nell'area clienti sia dell'account collegato sia di chi ha la stessa email */
+/** L'ordine compare nell'area clienti dell'account collegato e di chi ha la stessa email (dopo che l'ha confermata) */
 async function collegaAccount(o: Ordine) {
   try {
     const id = [o.account, o.cliente.email && idCliente(o.cliente.email)].filter((x): x is string => !!x);

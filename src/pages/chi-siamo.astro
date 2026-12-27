@@ -4,15 +4,16 @@ import TestataPagina from '../components/TestataPagina.astro';
 import InvitoContatto from '../components/InvitoContatto.astro';
 import Icona from '../components/Icona.astro';
 import { marchiOrdinati } from '../lib/catalogo';
+import pagina from '../data/chi-siamo.json';
 import { sito, anniAttivita } from '../lib/sito';
 
 const marchi = await marchiOrdinati();
 
-const valori = [
-  { icona: 'scudo', titolo: 'Qualità certificata', testo: 'Trattiamo dispositivi conformi alle normative e dotati delle certificazioni previste.' },
-  { icona: 'persone', titolo: 'Rapporto diretto', testo: 'Ogni cliente ha un referente che conosce le sue esigenze e lo segue nel tempo.' },
-  { icona: 'chiave', titolo: 'Competenza tecnica', testo: 'Ti aiutiamo a scegliere l’apparecchiatura più adatta, senza vendere ciò che non serve.' },
-] as const;
+// titoli, testi e foto si cambiano dal pannello: Impostazioni del sito → Chi siamo
+const paragrafi = (pagina.storia ?? '').split(/\n\s*\n/).filter((t) => t.trim());
+const foto = (pagina.foto ?? []).filter((f) => f.immagine);
+const [fotoCorsi, ...altreFotoCorsi] = (pagina.formazione_foto ?? []).filter((f) => f.immagine);
+const icone = ['scudo', 'persone', 'chiave'] as const;
 ---
 
 <Base
@@ -21,31 +22,15 @@ const valori = [
 >
   <TestataPagina
     sopratitolo="Chi siamo"
-    titolo={`Dal ${sito.anno_fondazione} al fianco dei professionisti della salute`}
+    titolo={pagina.titolo}
     briciole={[{ href: '/chi-siamo/', testo: 'Chi siamo' }]}
   />
 
   <section class="sezione storia">
     <div class="contenitore storia__griglia">
       <div class="prosa appare">
-        <p class="testo-intro">
-          Dal {sito.anno_fondazione} siamo grossisti specializzati nella fornitura di apparecchiature elettromedicali,
-          articoli medicali e materiale di consumo per studi, cliniche e ospedali.
-        </p>
-        <p>
-          La nostra missione non è solo vendere prodotti di qualità, ma offrire una consulenza specializzata che aiuti
-          ogni cliente a trovare la soluzione migliore per le proprie esigenze. Per questo investiamo nella formazione
-          continua del nostro personale, per dare consigli aggiornati e competenti su ogni articolo.
-        </p>
-        <p>
-          Collaboriamo con fornitori di fiducia e selezioniamo con cura ogni prodotto, perché risponda ai più alti
-          standard di qualità e sicurezza: dalle apparecchiature per tecarterapia, laserterapia ed elettroterapia agli
-          strumenti per la terapia manuale e ai materiali di consumo per l’attività di tutti i giorni.
-        </p>
-        <p>
-          Siamo fieri di affiancare i nostri clienti non solo come fornitori, ma come consulenti: costruiamo relazioni
-          di fiducia e cresciamo insieme a chi si affida a noi, in Sicilia e in tutta Italia.
-        </p>
+        <p class="testo-intro">{pagina.introduzione}</p>
+        {paragrafi.map((t) => <p>{t}</p>)}
       </div>
       <aside class="storia__box appare">
         <strong>{anniAttivita}+</strong>
@@ -57,10 +42,37 @@ const valori = [
     </div>
   </section>
 
-  <section class="contenitore galleria-foto" aria-label="Il nostro showroom">
-    <img class="appare" src="/uploads/foto/showroom.webp" alt="Lo showroom con le apparecchiature per la fisioterapia" loading="lazy" />
-    <img class="appare" src="/uploads/foto/apparecchiatura.webp" alt="Dettaglio di un’apparecchiatura per la fisioterapia" loading="lazy" />
-    <img class="appare" src="/uploads/foto/taping.webp" alt="Nastri per kinesio taping" loading="lazy" />
+  {
+    foto.length > 0 && (
+      <section class:list={['contenitore', 'galleria-foto', { 'galleria-foto--libera': foto.length !== 3 }]} aria-label="Il nostro showroom">
+        {foto.map((f) => (
+          <img class="appare" src={f.immagine} alt={f.descrizione ?? ''} loading="lazy" />
+        ))}
+      </section>
+    )
+  }
+
+  <section class="contenitore formazione">
+    {
+      fotoCorsi && (
+        <figure class="appare">
+          <img src={fotoCorsi.immagine} alt={fotoCorsi.descrizione ?? ''} loading="lazy" decoding="async" />
+        </figure>
+      )
+    }
+    <div class="appare">
+      <span class="sopratitolo">Formazione</span>
+      <h2>{pagina.formazione_titolo}</h2>
+      <p>{pagina.formazione_testo}</p>
+      <a class="pulsante pulsante--scuro" href="/corsi/">Scopri i corsi <Icona nome="freccia" /></a>
+    </div>
+    {
+      altreFotoCorsi.map((f) => (
+        <figure class="appare">
+          <img src={f.immagine} alt={f.descrizione ?? ''} loading="lazy" decoding="async" />
+        </figure>
+      ))
+    }
   </section>
 
   <section class="sezione sezione--chiara">
@@ -71,9 +83,9 @@ const valori = [
       </div>
       <ul class="valori">
         {
-          valori.map((v) => (
+          (pagina.valori ?? []).map((v, i) => (
             <li class="appare">
-              <span><Icona nome={v.icona} /></span>
+              <span><Icona nome={icone[i % icone.length]} /></span>
               <h3>{v.titolo}</h3>
               <p>{v.testo}</p>
             </li>
@@ -109,7 +121,7 @@ const valori = [
 
   .storia__box {
     padding: 32px;
-    border-radius: 24px;
+    border-radius: var(--raggio-grande);
     background: var(--blu-900);
     color: rgb(255 255 255 / 0.75);
   }
@@ -146,6 +158,10 @@ const valori = [
     margin-bottom: clamp(56px, 9vw, 112px);
   }
 
+  .galleria-foto--libera {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  }
+
   .galleria-foto img {
     width: 100%;
     height: 340px;
@@ -154,17 +170,50 @@ const valori = [
   }
 
   @media (max-width: 760px) {
-    .galleria-foto {
+    .galleria-foto:not(.galleria-foto--libera) {
       grid-template-columns: 1fr 1fr;
     }
 
-    .galleria-foto img:first-child {
+    .galleria-foto:not(.galleria-foto--libera) img:first-child {
       grid-row: span 2;
       height: 100%;
     }
 
     .galleria-foto img {
       height: 200px;
+    }
+  }
+
+  .formazione {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px clamp(24px, 4vw, 56px);
+    align-items: center;
+    margin-bottom: clamp(56px, 9vw, 112px);
+  }
+
+  .formazione figure {
+    margin: 0;
+  }
+
+  .formazione figure:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .formazione img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--raggio);
+  }
+
+  .formazione div {
+    order: 1;
+  }
+
+  @media (max-width: 760px) {
+    .formazione {
+      grid-template-columns: 1fr;
     }
   }
 
@@ -190,7 +239,7 @@ const valori = [
     height: 52px;
     align-items: center;
     justify-content: center;
-    border-radius: 14px;
+    border-radius: var(--raggio-medio);
     background: var(--accento-chiaro);
     color: var(--accento-testo);
     margin-bottom: 18px;
@@ -217,7 +266,7 @@ const valori = [
     min-height: 110px;
     padding: 20px;
     border-radius: var(--raggio);
-    border: 1px solid var(--grigio-200);
+    border: 1px solid var(--bordo);
     font-size: 1.3rem;
     font-weight: 800;
     color: var(--blu-800);

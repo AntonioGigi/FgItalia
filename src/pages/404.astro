@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import Icona from '../components/Icona.astro';
 ---
 
 <Base titolo="Pagina non trovata">
@@ -8,7 +9,8 @@ import Base from '../layouts/Base.astro';
     <h1>Pagina non trovata</h1>
     <p class="testo-intro">La pagina che cerchi potrebbe essere stata spostata dal nostro nuovo sito.</p>
     <div class="nf__azioni">
-      <a class="pulsante pulsante--primario" href="/prodotti/">Vai al catalogo</a>
+      <button class="pulsante pulsante--primario" type="button" data-apri-cerca><Icona nome="cerca" /> Cerca un prodotto</button>
+      <a class="pulsante pulsante--contorno" href="/prodotti/">Vai al catalogo</a>
       <a class="pulsante pulsante--contorno" href="/contatti/">Contattaci</a>
     </div>
   </section>

@@ -14,6 +14,9 @@ const scrypt = promisify(scryptCallback) as (password: string, sale: Buffer, lun
 
 export const DURATA_SESSIONE_MS = 30 * 24 * 60 * 60 * 1000;
 export const DURATA_REIMPOSTA_MS = 60 * 60 * 1000;
+export const DURATA_CONFERMA_MS = 24 * 60 * 60 * 1000;
+/** Un account nuovo mai confermato e mai usato si cancella dopo questi giorni (scritto anche nella pagina privacy) */
+export const GIORNI_CONFERMA = 30;
 export const COOKIE = 'fg_account';
 export const PASSWORD_MINIMA = 8;
 
@@ -59,6 +62,12 @@ export interface Cliente {
   passwordHash: string;
   /** identificativo Google (campo "sub") se ha collegato l'accesso con Google */
   google?: string;
+  /** quando ha dimostrato che l'indirizzo email è suo (link ricevuto per email o accesso con Google) */
+  emailConfermata?: string;
+  /** ultimo invio dell'email con il link di conferma */
+  confermaInviata?: string;
+  /** solo per gli account nati con l'obbligo di conferma: oltre questa data, se mai usati, si cancellano */
+  confermaEntro?: string;
   /** verifica in due passaggi: attiva, oppure in preparazione finché il cliente non conferma il primo codice */
   dueFattori?: DueFattori;
   /** cambia a ogni nuova password: le sessioni precedenti smettono di funzionare */
@@ -91,6 +100,31 @@ export async function leggiCliente(id: string): Promise<Cliente | null> {
 export const clienteDaEmail = (email: string) => leggiCliente(idCliente(email));
 export const salvaCliente = (c: Cliente) => archivioClienti().setJSON(c.id, c);
 export const eliminaCliente = (c: Cliente) => archivioClienti().delete(c.id);
+
+/**
+ * L'email è davvero di chi ha aperto l'account? Finché non lo sappiamo non si mostrano gli ordini, le fatture e i
+ * preventivi collegati solo dall'indirizzo: chiunque potrebbe registrarsi con l'email di un altro.
+ */
+export const emailVerificata = (c: Cliente) => !!(c.emailConfermata || c.google);
+
+/** Segna l'email come verificata e collega gli ordini già fatti con quell'indirizzo. Salva il cliente. */
+export async function confermaEmail(c: Cliente) {
+  c.emailConfermata ??= new Date().toISOString();
+  delete c.confermaEntro;
+  await salvaCliente(c);
+  await collegaOrdiniPrecedenti(c);
+}
+
+/**
+ * Il titolare dell'indirizzo entra (da Google o dal link per la password) in un account mai confermato, che potrebbe
+ * aver aperto qualcun altro: i dati fiscali e di consegna scritti prima non si tengono.
+ */
+export function scartaDatiNonVerificati(c: Cliente) {
+  if (emailVerificata(c) || !c.confermaEntro) return;
+  c.fatturazione = {};
+  c.spedizione = {};
+  delete c.stripe;
+}
 
 export async function elencoClienti(): Promise<Cliente[]> {
   const archivio = archivioClienti();
@@ -174,6 +208,20 @@ export async function clienteDaLinkReimposta(gettone: unknown, adesso = Date.now
   return cliente;
 }
 
+/** Link per confermare l'email: vale 24 ore e solo per questo account (non per uno riaperto con la stessa email) */
+export function creaLinkConferma(c: Cliente, adesso = Date.now()): string {
+  const dati = `${c.id}.${adesso + DURATA_CONFERMA_MS}`;
+  return `${dati}.${firma(`conferma.${dati}.${c.creato}`)}`;
+}
+
+export async function clienteDaLinkConferma(gettone: unknown, adesso = Date.now()): Promise<Cliente | null> {
+  if (typeof gettone !== 'string') return null;
+  const [id, scadenza, valore] = gettone.split('.');
+  if (!id || !scadenza || !valore || Number(scadenza) < adesso) return null;
+  const cliente = await leggiCliente(id);
+  return cliente && uguali(valore, firma(`conferma.${id}.${scadenza}.${cliente.creato}`)) ? cliente : null;
+}
+
 export function leggiCookie(req: Request, nome = COOKIE): string | undefined {
   for (const parte of (req.headers.get('cookie') ?? '').split(';')) {
     const [chiave, ...valore] = parte.trim().split('=');
@@ -205,7 +253,7 @@ export async function collegaOrdine(id: string, numero: string) {
   if (!numeri.includes(numero)) await indiceOrdini().setJSON(id, [...numeri, numero]);
 }
 
-/** Alla registrazione collega gli ordini già fatti con la stessa email */
+/** Collega gli ordini già fatti con la stessa email: solo dopo che l'email è stata confermata */
 export async function collegaOrdiniPrecedenti(c: Cliente) {
   const archivio = archivioOrdini();
   const { blobs } = await archivio.list();
@@ -219,10 +267,13 @@ export async function collegaOrdiniPrecedenti(c: Cliente) {
   if (uniti.length !== numeri.length) await indiceOrdini().setJSON(c.id, uniti);
 }
 
+/** Finché l'email non è confermata si vedono solo gli ordini fatti da questo account, non quelli con la stessa email */
+export const ordineVisibile = (c: Cliente, o: Ordine) => emailVerificata(c) || o.account === c.id;
+
 export async function ordiniCliente(c: Cliente): Promise<Ordine[]> {
   const archivio = archivioOrdini();
   const ordini = await Promise.all((await numeriOrdini(c.id)).map((n) => archivio.get(n, { type: 'json' }) as Promise<Ordine | null>));
-  return ordini.filter((o): o is Ordine => !!o).sort((a, b) => b.creato.localeCompare(a.creato));
+  return ordini.filter((o): o is Ordine => !!o && ordineVisibile(c, o)).sort((a, b) => b.creato.localeCompare(a.creato));
 }
 
 // ——— dispositivi e manutenzione ———
@@ -230,6 +281,8 @@ export async function ordiniCliente(c: Cliente): Promise<Ordine[]> {
 /** Informazioni pubblicate sul sito per l'area clienti (src/pages/api/area-clienti.json.ts) */
 export interface SchedaAreaClienti {
   titolo: string;
+  /** sottocategoria, es. "Tecarterapia" */
+  tipo?: string;
   codice?: string;
   immagine?: string;
   consumabile: boolean;
@@ -302,14 +355,18 @@ export const numeroPraticaValido = (prefisso: string, n: unknown): n is string =
 
 /** Quello che il browser riceve del cliente (mai l'impronta della password) */
 export function vistaAccount(c: Cliente) {
-  const { passwordHash, versione: _versione, stripe: _stripe, google, dueFattori, ...resto } = c;
+  const { passwordHash, versione: _versione, stripe: _stripe, google, dueFattori, confermaInviata, confermaEntro: _entro, ...resto } = c;
+  const verificata = emailVerificata(c);
   return {
     ...resto,
+    emailConfermata: verificata,
+    confermaInviata: !!confermaInviata,
     haPassword: !!passwordHash,
     conGoogle: !!google,
     dueFattori: !!dueFattori?.attivo,
     codiciRecupero: dueFattori?.attivo ? dueFattori.recupero.length : 0,
-    dispositivi: c.dispositivi.map((d) => ({ ...d, prossima: prossimaManutenzione(d) })),
+    // quelli presi da un ordine seguono la regola degli ordini
+    dispositivi: c.dispositivi.filter((d) => verificata || !d.ordine).map((d) => ({ ...d, prossima: prossimaManutenzione(d) })),
   };
 }
 

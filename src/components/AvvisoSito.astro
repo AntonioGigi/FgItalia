@@ -1,0 +1,66 @@
+---
+import Icona from './Icona.astro';
+import avviso from '../data/avviso.json';
+
+// Striscia in cima al sito scritta dal pannello: Impostazioni del sito → Avviso in alto
+const testo = avviso.avviso_attivo ? avviso.avviso_testo?.trim() : '';
+const link = /^(\/|https:\/\/)/.test(avviso.avviso_link ?? '') ? avviso.avviso_link : '';
+---
+
+{
+  testo && (
+    <div class:list={['avviso-sito', { 'avviso-sito--importante': avviso.avviso_tipo === 'importante' }]} data-avviso-sito data-dal={avviso.avviso_dal || undefined} data-al={avviso.avviso_al || undefined} hidden>
+      <Icona nome="avviso" dimensione={18} />
+      <p>
+        {testo} {link && <a href={link}>{avviso.avviso_link_testo?.trim() || 'Scopri di più'}</a>}
+      </p>
+    </div>
+  )
+}
+
+<script>
+  // il sito si ricostruisce solo a ogni modifica: le date si controllano qui, così l'avviso compare e sparisce da solo
+  const avviso = document.querySelector<HTMLElement>('[data-avviso-sito]');
+  if (avviso) {
+    const oggi = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(new Date());
+    const { dal, al } = avviso.dataset;
+    avviso.hidden = !!((dal && oggi < dal.slice(0, 10)) || (al && oggi > al.slice(0, 10)));
+  }
+</script>
+
+<style>
+  .avviso-sito {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 10px 16px;
+    background: var(--blu-900);
+    color: var(--bianco);
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .avviso-sito[hidden] {
+    display: none;
+  }
+
+  .avviso-sito :global(svg) {
+    flex-shrink: 0;
+  }
+
+  .avviso-sito p {
+    margin: 0;
+  }
+
+  .avviso-sito a {
+    color: inherit;
+    text-decoration: underline;
+    white-space: nowrap;
+  }
+
+  .avviso-sito--importante {
+    background: var(--accento);
+    color: var(--blu-900);
+  }
+</style>

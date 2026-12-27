@@ -1,11 +1,12 @@
 ---
 import '../styles/global.css';
 import Header from '../components/Header.astro';
+import AvvisoSito from '../components/AvvisoSito.astro';
 import BannerOfferte from '../components/BannerOfferte.astro';
 import Footer from '../components/Footer.astro';
 import Icona from '../components/Icona.astro';
 import AvvisoProfessionisti from '../components/AvvisoProfessionisti.astro';
-import { sito, linkWhatsApp, urlFacebook, urlInstagram } from '../lib/sito';
+import { sito, linkWhatsApp, profiliSocial } from '../lib/sito';
 
 interface Props {
   titolo?: string;
@@ -34,7 +35,7 @@ const canonico = new URL(Astro.url.pathname, Astro.site);
 const immagineAssoluta = new URL(immagine, Astro.site);
 const whatsapp = linkWhatsApp('Buongiorno, vi contatto dal sito web.');
 
-const sameAs = [urlInstagram(), urlFacebook()].filter(Boolean);
+const sameAs = profiliSocial.map((s) => s.url);
 const azienda = {
   '@context': 'https://schema.org',
   '@type': 'MedicalBusiness',
@@ -84,6 +85,7 @@ const azienda = {
   </head>
   <body>
     <a class="vai-al-contenuto" href="#contenuto">Vai al contenuto</a>
+    <AvvisoSito />
     <BannerOfferte />
     <Header />
     <main id="contenuto">
@@ -99,6 +101,18 @@ const azienda = {
         </a>
       )
     }
+
+    <script>
+      // alcune estensioni del browser scuriscono la pagina: se succede, il logo passa alla versione chiara (Logo.astro)
+      const radice = document.documentElement;
+      const controllaSfondo = () => {
+        const [r, g, b, a = 1] = (getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g) ?? []).map(Number);
+        radice.toggleAttribute('data-scuro', a > 0 && (r + g + b) / 3 < 90);
+      };
+      controllaSfondo();
+      new MutationObserver(controllaSfondo).observe(document.head, { childList: true });
+      new MutationObserver(controllaSfondo).observe(radice, { attributes: true, attributeFilter: ['class', 'style', 'data-darkreader-scheme'] });
+    </script>
 
     <script>
       const elementi = document.querySelectorAll('.appare');
@@ -155,6 +169,22 @@ const azienda = {
       }
     </script>
 
+    <script>
+      // mentre si scende il pulsante WhatsApp si rimpicciolisce, per non coprire testi e prezzi; risalendo torna grande
+      const pulsante = document.querySelector('.whatsapp-fisso');
+      let ultimo = scrollY;
+      if (pulsante)
+        addEventListener(
+          'scroll',
+          () => {
+            if (Math.abs(scrollY - ultimo) < 8) return;
+            pulsante.classList.toggle('whatsapp-fisso--piccolo', scrollY > ultimo && scrollY > 80);
+            ultimo = scrollY;
+          },
+          { passive: true },
+        );
+    </script>
+
     <style>
       .whatsapp-fisso {
         position: fixed;
@@ -170,7 +200,19 @@ const azienda = {
         background: var(--whatsapp);
         color: var(--bianco);
         box-shadow: 0 10px 30px rgb(31 168 85 / 0.45);
-        transition: transform 0.15s ease;
+        transform-origin: 100% 100%;
+        transition: transform 0.2s ease;
+      }
+
+      @media (max-width: 900px) {
+        .whatsapp-fisso {
+          right: 12px;
+          bottom: 12px;
+        }
+
+        .whatsapp-fisso--piccolo {
+          transform: scale(0.7);
+        }
       }
 
       .whatsapp-fisso:hover {

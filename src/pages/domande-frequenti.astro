@@ -1,0 +1,118 @@
+---
+import Base from '../layouts/Base.astro';
+import TestataPagina from '../components/TestataPagina.astro';
+import InvitoContatto from '../components/InvitoContatto.astro';
+import Icona from '../components/Icona.astro';
+import dati from '../data/domande.json';
+
+// le domande si scrivono dal pannello: Impostazioni del sito → Domande frequenti
+const domande = (dati.domande ?? []).filter((d) => d.domanda?.trim() && d.risposta?.trim());
+const argomenti = [...new Set(domande.map((d) => d.argomento))];
+
+const pulisci = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** Paragrafi separati da una riga vuota e link scritti come [testo](/pagina/) */
+const risposta = (t: string) =>
+  pulisci(t)
+    .replace(/\[([^\]]+)\]\((\/[^)\s]*|https:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>')
+    .split(/\n\s*\n/)
+    .map((p) => `<p>${p}</p>`)
+    .join('');
+
+const strutturati = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: domande.map((d) => ({ '@type': 'Question', name: d.domanda, acceptedAnswer: { '@type': 'Answer', text: risposta(d.risposta) } })),
+};
+---
+
+<Base titolo="Domande frequenti" descrizione="Come ordinare, pagare, ricevere la fattura, seguire la spedizione e avere assistenza: le risposte di FGItalia." datiStrutturati={strutturati}>
+  <TestataPagina
+    sopratitolo="Aiuto"
+    titolo="Domande frequenti"
+    testo="Tocca una domanda per leggere la risposta."
+    briciole={[{ href: '/domande-frequenti/', testo: 'Domande frequenti' }]}
+  />
+
+  <div class="contenitore domande">
+    {
+      argomenti.map((a) => (
+        <section>
+          <h2>{a}</h2>
+          {domande.filter((d) => d.argomento === a).map((d) => (
+            <details>
+              <summary>
+                {d.domanda} <Icona nome="piu" dimensione={20} />
+              </summary>
+              <div class="domande__risposta" set:html={risposta(d.risposta)} />
+            </details>
+          ))}
+        </section>
+      ))
+    }
+  </div>
+
+  <InvitoContatto titolo="Non hai trovato la risposta?" testo="Scrivici o chiamaci: ti risponde una persona." />
+</Base>
+
+<style>
+  .domande {
+    display: grid;
+    gap: 40px;
+    padding-block: 8px clamp(56px, 9vw, 112px);
+  }
+
+  .domande section {
+    max-width: 820px;
+  }
+
+  .domande h2 {
+    margin: 0 0 14px;
+    font-size: 1.35rem;
+  }
+
+  .domande details {
+    margin-bottom: 10px;
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio-medio);
+    background: var(--bianco);
+  }
+
+  .domande summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 20px;
+    font-weight: 700;
+    color: var(--blu-900);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .domande summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .domande summary :global(svg) {
+    flex-shrink: 0;
+    color: var(--accento-testo);
+    transition: transform 0.2s ease;
+  }
+
+  .domande details[open] summary :global(svg) {
+    transform: rotate(45deg);
+  }
+
+  .domande__risposta {
+    padding: 0 20px 18px;
+    color: var(--grigio-700);
+  }
+
+  .domande__risposta :global(p) {
+    margin: 0 0 10px;
+  }
+
+  .domande__risposta :global(p:last-child) {
+    margin: 0;
+  }
+</style>

@@ -41,6 +41,18 @@ export interface Ordine {
   account?: string;
   /** fattura in PDF caricata dal pannello ordini (il file è nell'archivio "fatture") */
   fattura?: { nome: string; caricata: string };
+  /** recesso inviato dal cliente con il pulsante nella pagina dell'ordine */
+  recesso?: Recesso;
+}
+
+export interface Recesso {
+  /** data e ora di invio (ISO) */
+  data: string;
+  nome: string;
+  prodotti: { titolo: string; quantita: number }[];
+  nota?: string;
+  /** false se l'email di ricevuta al cliente non è partita */
+  ricevuta?: boolean;
 }
 
 export const archivioOrdini = () => getStore({ name: 'ordini', consistency: 'strong' });
@@ -72,6 +84,26 @@ export async function elencoOrdini(): Promise<Ordine[]> {
   return ordini.filter((o): o is Ordine => !!o).sort((a, b) => b.creato.localeCompare(a.creato));
 }
 
+const GIORNO = 86_400_000;
+/** termine di legge per recedere, dalla consegna */
+export const GIORNI_RECESSO = 14;
+/**
+ * Il pulsante resta attivo qualche giorno in più: se il 14º giorno è festivo il termine si sposta, e la data
+ * "consegnato" la segna FGItalia a mano. Se il recesso è arrivato in tempo lo valuta FGItalia.
+ */
+const TOLLERANZA_RECESSO = 4;
+
+/**
+ * Il recesso online vale per gli acquisti dei consumatori: ordine pagato, non annullato, senza partita IVA,
+ * fino a 14 giorni dalla consegna (prima della consegna si può sempre).
+ */
+export function recedibile(o: Ordine, adesso = Date.now()): boolean {
+  if (!o.pagato || o.stato === 'annullato' || o.recesso || o.fatturazione.partitaIva) return false;
+  // conta l'ultima volta che è stato segnato consegnato (le correzioni dal pannello valgono a favore del cliente)
+  const consegna = o.stato === 'consegnato' ? o.storico.findLast((s) => s.stato === 'consegnato') : undefined;
+  return !consegna || adesso < Date.parse(consegna.data) + (GIORNI_RECESSO + TOLLERANZA_RECESSO) * GIORNO;
+}
+
 /** Quello che il cliente può vedere del proprio ordine */
 export function vistaCliente(o: Ordine) {
   return {
@@ -86,5 +118,7 @@ export function vistaCliente(o: Ordine) {
     storico: o.storico,
     spedizione: { citta: o.spedizione.citta, provincia: o.spedizione.provincia },
     fattura: !!o.fattura,
+    recedibile: recedibile(o),
+    recesso: o.recesso,
   };
 }

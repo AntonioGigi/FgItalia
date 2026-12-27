@@ -1,0 +1,265 @@
+---
+/**
+ * Finestra "Cerca" aperta dalla lente nel menu, su ogni pagina.
+ * L'elenco dei prodotti si scarica solo alla prima apertura; Invio porta al catalogo già filtrato.
+ */
+import Icona from './Icona.astro';
+import { categorieOrdinate } from '../lib/catalogo';
+
+const categorie = await categorieOrdinate();
+---
+
+<dialog class="cerca" aria-label="Cerca un prodotto" data-finestra-cerca>
+  <form class="cerca__riga" action="/prodotti/" method="get" role="search">
+    <Icona nome="cerca" dimensione={22} />
+    <input type="search" name="q" placeholder="Cosa cerchi?" aria-label="Cosa cerchi?" autocomplete="off" enterkeyhint="search" required data-cerca-testo />
+    <button class="cerca__chiudi" type="button" aria-label="Chiudi" data-cerca-chiudi><Icona nome="chiudi" /></button>
+  </form>
+  <div class="cerca__inizio" data-cerca-inizio>
+    <p>Oppure scegli una categoria</p>
+    <div class="cerca__categorie">
+      {categorie.map((c) => <a href={`/prodotti/?categoria=${c.id}`}>{c.data.titolo}</a>)}
+      <a href="/trova/">Aiutami a scegliere</a>
+    </div>
+  </div>
+  <p class="cerca__esito" role="status" data-cerca-esito></p>
+  <ul class="cerca__risultati" data-cerca-risultati></ul>
+  <a class="pulsante pulsante--primario cerca__tutti" href="/prodotti/" data-cerca-tutti hidden>Vedi tutti</a>
+</dialog>
+
+<script>
+  import { cercaTesti, normale } from '../lib/cerca';
+
+  interface Voce {
+    id: string;
+    titolo: string;
+    immagine: string;
+    testo: string;
+  }
+
+  const finestra = document.querySelector<HTMLDialogElement>('[data-finestra-cerca]')!;
+  const trova = <T extends HTMLElement>(nome: string) => finestra.querySelector<T>(`[data-cerca-${nome}]`)!;
+  const campo = trova<HTMLInputElement>('testo');
+  const inizio = trova('inizio');
+  const esito = trova('esito');
+  const risultati = trova('risultati');
+  const tutti = trova<HTMLAnchorElement>('tutti');
+
+  let voci: Voce[] | undefined;
+  let testi: string[] = [];
+  let richiesta: Promise<void> | undefined;
+  const carica = () =>
+    (richiesta ??= fetch('/api/cerca.json')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('cerca'))))
+      .then((elenco: Voce[]) => {
+        testi = elenco.map((v) => normale(v.testo));
+        voci = elenco;
+      })
+      .catch(() => {
+        richiesta = undefined; // si riprova alla prossima lettera; Invio funziona comunque
+      }));
+
+  function mostra() {
+    const testo = campo.value.trim();
+    const pochi = testo.length < 2;
+    inizio.hidden = !pochi;
+    if (pochi || !voci) {
+      risultati.replaceChildren();
+      esito.textContent = '';
+      tutti.hidden = true;
+      return;
+    }
+    const { trovati, simili } = cercaTesti(testi, testo);
+    const scelte = voci.filter((_, i) => trovati[i]);
+    esito.textContent = !scelte.length
+      ? `Nessun prodotto con “${testo}”. Prova con una parola sola.`
+      : simili
+        ? `Nessun prodotto con “${testo}”: ecco i più simili`
+        : `${scelte.length} ${scelte.length === 1 ? 'prodotto' : 'prodotti'}`;
+    inizio.hidden = scelte.length > 0;
+    risultati.replaceChildren(
+      ...scelte.slice(0, 6).map((v) => {
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+        a.href = `/prodotti/${v.id}/`;
+        const foto = document.createElement('span');
+        if (v.immagine) {
+          const img = document.createElement('img');
+          img.src = v.immagine;
+          img.alt = '';
+          foto.append(img);
+        }
+        a.append(foto, v.titolo);
+        li.append(a);
+        return li;
+      }),
+    );
+    tutti.hidden = scelte.length <= 6;
+    tutti.href = `/prodotti/?q=${encodeURIComponent(testo)}`;
+    tutti.textContent = `Vedi tutti (${scelte.length})`;
+  }
+
+  document.querySelectorAll('[data-apri-cerca]').forEach((b) =>
+    b.addEventListener('click', () => {
+      finestra.showModal();
+      campo.focus();
+      void carica().then(mostra);
+    }),
+  );
+  campo.addEventListener('input', () => {
+    mostra();
+    if (!voci) void carica().then(mostra);
+  });
+  trova('chiudi').addEventListener('click', () => finestra.close());
+  // clic fuori dal riquadro: chiude
+  finestra.addEventListener('click', (e) => e.target === finestra && finestra.close());
+</script>
+
+<style>
+  .cerca {
+    width: min(640px, calc(100% - 24px));
+    max-height: calc(100dvh - 24px);
+    margin: 12px auto auto;
+    padding: 0 16px 16px;
+    overflow-y: auto;
+    border: 0;
+    border-radius: var(--raggio);
+    background: var(--bianco);
+    color: var(--grigio-900);
+    box-shadow: var(--ombra-forte);
+  }
+
+  @media (min-width: 720px) {
+    .cerca {
+      margin-top: 88px;
+    }
+  }
+
+  .cerca::backdrop {
+    background: rgb(8 22 63 / 0.6);
+  }
+
+  .cerca__riga {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--bordo);
+    background: var(--bianco);
+    color: var(--grigio-500);
+  }
+
+  .cerca__riga input {
+    flex: 1;
+    min-width: 0;
+    height: 48px;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--grigio-900);
+    font: inherit;
+    font-size: 1.15rem;
+  }
+
+  /* c'è già la X che chiude */
+  .cerca__riga input::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .cerca__riga:focus-within {
+    border-bottom-color: var(--accento);
+    box-shadow: 0 1px 0 var(--accento);
+  }
+
+  .cerca__chiudi {
+    display: inline-flex;
+    width: 46px;
+    height: 46px;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: var(--raggio-campo);
+    background: var(--grigio-100);
+    color: var(--blu-900);
+    cursor: pointer;
+  }
+
+  .cerca__inizio p,
+  .cerca__esito {
+    margin: 16px 0 10px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--grigio-500);
+  }
+
+  .cerca__esito:empty {
+    display: none;
+  }
+
+  .cerca__categorie {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .cerca__categorie a {
+    padding: 10px 16px;
+    border-radius: 999px;
+    background: var(--blu-50);
+    color: var(--blu-900);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .cerca__categorie a:hover {
+    background: var(--blu-100);
+  }
+
+  .cerca__risultati {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cerca__risultati :global(a) {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    padding: 8px;
+    border-radius: var(--raggio-sm);
+    color: var(--grigio-900);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .cerca__risultati :global(a:hover) {
+    background: var(--blu-50);
+  }
+
+  .cerca__risultati :global(span) {
+    flex-shrink: 0;
+    width: 52px;
+    height: 52px;
+    overflow: hidden;
+    border-radius: var(--raggio-sm);
+    background: var(--grigio-100);
+  }
+
+  .cerca__risultati :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .cerca__tutti {
+    width: 100%;
+    margin-top: 12px;
+  }
+
+  .cerca__tutti[hidden] {
+    display: none;
+  }
+</style>

@@ -1,0 +1,152 @@
+---
+/**
+ * La foto si allarga a tutto schermo mentre si scorre. Senza script o con le animazioni ridotte
+ * resta una fascia ferma con la foto già aperta.
+ */
+import Icona from './Icona.astro';
+import { sito } from '../lib/sito';
+---
+
+<section class="showroom" data-showroom aria-labelledby="titolo-showroom">
+  <div class="showroom__scena">
+    <div class="showroom__foto">
+      <img src="/uploads/foto/apparecchiatura.webp" alt={`Un’apparecchiatura per tecarterapia nella sede ${sito.nome_breve}`} width="1400" height="933" loading="lazy" decoding="async" />
+    </div>
+    <div class="contenitore showroom__testo">
+      <span class="sopratitolo">Vieni a trovarci</span>
+      <h2 id="titolo-showroom">Le apparecchiature, viste da vicino</h2>
+      <p>Siamo ad {sito.citta}: passa in sede, fai le tue domande e scegli insieme a noi quello che serve al tuo studio.</p>
+      <a class="pulsante pulsante--primario" href="/contatti/">Come raggiungerci <Icona nome="freccia" /></a>
+    </div>
+  </div>
+</section>
+
+<script>
+  const sezione = document.querySelector<HTMLElement>('[data-showroom]');
+  if (sezione && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let atteso = false;
+    const aggiorna = () => {
+      atteso = false;
+      const { top, height } = sezione.getBoundingClientRect();
+      const corsa = height - innerHeight;
+      // l'ultimo 15% dello scorrimento tiene la foto ferma, già aperta
+      const p = corsa > 0 ? Math.min(1, Math.max(0, -top / (corsa * 0.85))) : 1;
+      sezione.style.setProperty('--p', String(p * p * (3 - 2 * p)));
+    };
+    const chiedi = () => {
+      if (!atteso) requestAnimationFrame(aggiorna);
+      atteso = true;
+    };
+    aggiorna();
+    new IntersectionObserver(([voce]) => {
+      if (voce.isIntersecting) {
+        addEventListener('scroll', chiedi, { passive: true });
+        chiedi();
+      } else removeEventListener('scroll', chiedi);
+    }, { rootMargin: '20% 0px' }).observe(sezione);
+    addEventListener('resize', chiedi);
+  }
+</script>
+
+<style>
+  .showroom {
+    --p: 1;
+    --chiuso: calc(1 - var(--p));
+    background: var(--blu-900);
+  }
+
+  .showroom__scena {
+    position: relative;
+    display: flex;
+    min-height: min(680px, 90svh);
+    align-items: center;
+    overflow: hidden;
+  }
+
+  .showroom__foto {
+    position: absolute;
+    inset: 0;
+    /* da riquadro sulla destra a tutto schermo */
+    clip-path: inset(calc(var(--chiuso) * 17%) calc(var(--chiuso) * 7%) calc(var(--chiuso) * 17%) calc(var(--chiuso) * 54%) round calc(var(--chiuso) * 28px));
+  }
+
+  .showroom__foto img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: translateX(calc(var(--chiuso) * 22%)) scale(calc(1 + var(--chiuso) * 0.06));
+  }
+
+  /* velo blu: tiene leggibile il testo quando la foto gli passa sotto */
+  .showroom__foto::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgb(15 33 56 / 0.92), rgb(15 33 56 / 0.72) 45%, rgb(15 33 56 / 0.1) 80%);
+    opacity: min(1, var(--p) * 4);
+  }
+
+  .showroom__testo {
+    position: relative;
+    color: rgb(255 255 255 / 0.88);
+  }
+
+  .showroom__testo > * {
+    max-width: 440px;
+  }
+
+  .showroom__testo .sopratitolo {
+    color: var(--accento);
+  }
+
+  .showroom__testo h2 {
+    color: var(--bianco);
+  }
+
+  .showroom__testo p {
+    margin-bottom: 28px;
+    font-size: 1.1rem;
+  }
+
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    .showroom {
+      --p: 0;
+      height: 210vh;
+      height: 210svh;
+    }
+
+    .showroom__scena {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      height: 100svh;
+      min-height: 0;
+    }
+  }
+
+  @media (max-width: 860px) {
+    .showroom__scena {
+      align-items: flex-end;
+      padding-bottom: 56px;
+    }
+
+    .showroom__foto {
+      clip-path: inset(calc(var(--chiuso) * 14%) calc(var(--chiuso) * 6%) calc(var(--chiuso) * 50%) calc(var(--chiuso) * 6%) round calc(var(--chiuso) * 24px));
+    }
+
+    .showroom__foto img {
+      transform: translateY(calc(var(--chiuso) * -18%)) scale(calc(1 + var(--chiuso) * 0.06));
+    }
+
+    .showroom__foto::after {
+      background: linear-gradient(0deg, rgb(15 33 56 / 0.95), rgb(15 33 56 / 0.8) 45%, rgb(15 33 56 / 0.1) 75%);
+    }
+  }
+
+  @media (max-width: 860px) and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    .showroom {
+      height: 135vh;
+      height: 135svh;
+    }
+  }
+</style>

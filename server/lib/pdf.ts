@@ -33,6 +33,17 @@ export interface DatiDocumento {
   iva?: { aliquota: string; imponibileCent: number; impostaCent: number };
   totali: { etichetta: string; cent: number; forte?: boolean }[];
   note?: string[];
+  /** leasing, noleggio e prestito: riquadri con la rata dopo i totali e, se richiesto, il piano in fondo */
+  finanziamenti?: SoluzionePdf[];
+}
+
+export interface SoluzionePdf {
+  titolo: string;
+  righe: string[];
+  etichettaRata: string;
+  rata: string;
+  sottoRata?: string;
+  piano?: { colonne: string[]; righe: string[][] };
 }
 
 type Colore = ReturnType<typeof rgb>;
@@ -276,6 +287,28 @@ export async function creaPdf(d: DatiDocumento, origine?: string): Promise<Uint8
   }
   y = Math.min(yt, y - 40) - 22;
 
+  if (d.finanziamenti?.length) {
+    const larghezza = DESTRA - MARGINE - 170;
+    d.finanziamenti.forEach((f, n) => {
+      const righe = f.righe.flatMap((r) => aCapo(r, normale, 8.5, larghezza));
+      const altezza = Math.max(46, 28 + righe.length * 11.5);
+      if (y - altezza - (n ? 0 : 16) < PIEDE + 6) nuovaPagina(false, false);
+      if (n === 0) {
+        etichetta('Soluzioni di pagamento', MARGINE, y);
+        y -= 12;
+      }
+      riquadro(MARGINE, y - altezza, DESTRA - MARGINE, altezza, 8, FONDO);
+      pagina.drawRectangle({ x: MARGINE, y: y - altezza + 9, width: 3, height: altezza - 18, color: ORO });
+      scrivi(f.titolo, MARGINE + 16, y - 18, { font: grassetto, dimensione: 10.5, colore: BLU });
+      righe.forEach((r, i) => scrivi(r, MARGINE + 16, y - 31 - i * 11.5, { dimensione: 8.5, colore: GRIGIO }));
+      etichetta(f.etichettaRata, DESTRA - 14, y - 16, { allinea: 'destra', dimensione: 6.5 });
+      scrivi(f.rata, DESTRA - 14, y - 32, { font: grassetto, dimensione: 14, colore: BLU_SCURO, allinea: 'destra' });
+      if (f.sottoRata) scrivi(f.sottoRata, DESTRA - 14, y - 42, { dimensione: 7.5, colore: GRIGIO, allinea: 'destra' });
+      y -= altezza + 8;
+    });
+    y -= 14;
+  }
+
   if (d.note?.length) {
     if (y < PIEDE + 40) nuovaPagina(false, false);
     etichetta('Note e condizioni', MARGINE, y);
@@ -288,6 +321,32 @@ export async function creaPdf(d: DatiDocumento, origine?: string): Promise<Uint8
       }
       y -= 4;
     }
+  }
+
+  // piani rata per rata, ognuno da una pagina nuova
+  for (const f of d.finanziamenti ?? []) {
+    if (!f.piano) continue;
+    const { colonne, righe } = f.piano;
+    const passo = (DESTRA - MARGINE - 60) / (colonne.length - 1);
+    const xColonna = (i: number) => (i === 0 ? MARGINE + 12 : MARGINE + 50 + passo * i);
+    const testa = () => {
+      scrivi(f.titolo, MARGINE, y, { font: grassetto, dimensione: 12, colore: BLU });
+      y -= 24;
+      riquadro(MARGINE, y - 7, DESTRA - MARGINE, 20, 5, BLU);
+      colonne.forEach((c, i) => etichetta(c, xColonna(i), y, { colore: BIANCO, dimensione: 6.5, spaziatura: 0.6, allinea: i ? 'destra' : 'sinistra' }));
+      y -= 19;
+    };
+    nuovaPagina(false, false);
+    testa();
+    righe.forEach((r, n) => {
+      if (y < PIEDE + 6) {
+        nuovaPagina(false, false);
+        testa();
+      }
+      if (n % 2 === 0) pagina.drawRectangle({ x: MARGINE, y: y - 3.5, width: DESTRA - MARGINE, height: 12, color: FONDO });
+      r.forEach((t, i) => scrivi(t, xColonna(i), y, { dimensione: 8, allinea: i ? 'destra' : 'sinistra', ...(i === 1 && { font: grassetto }) }));
+      y -= 12;
+    });
   }
 
   const pagine = pdf.getPages();

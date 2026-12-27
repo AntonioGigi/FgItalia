@@ -74,6 +74,7 @@ describe('worker Cloudflare', async () => {
         '/api/iscrizione',
         '/api/messaggio',
         '/api/ordine',
+        '/api/recensioni',
         '/api/stripe-webhook',
       ].sort(),
     );

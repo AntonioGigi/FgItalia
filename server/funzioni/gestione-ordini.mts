@@ -33,6 +33,7 @@ import {
   GIORNI_INATTIVITA,
   sospendi,
   leggiImpostazioni,
+  leggiTabelle,
   leggiRegistro,
   preparaInvito,
   preventivoVisibile,
@@ -41,11 +42,13 @@ import {
   registra,
   salvaCollaboratore,
   salvaImpostazioni,
+  salvaTabelle,
   type Collaboratore,
   type ImpostazioniCollaboratori,
   type Utente,
 } from '../lib/collaboratori';
 import { euro } from '../../src/lib/negozio';
+import { calcolaFinanziamento, pulisciFinanziamenti, pulisciTabelle, TIPI_FINANZIAMENTO } from '../../src/lib/finanziamenti';
 import { pdfLetteraPrivacy, pdfPreventivo } from '../lib/documenti';
 import {
   emailAggiornamentoRichiesta,
@@ -64,6 +67,7 @@ import {
 import { rispostaPdf } from '../lib/pdf';
 import { nuoviCodiciRecupero, prepara, verifica, type DueFattori } from '../lib/dueFattori';
 import { azzera, bloccato, conta, ipRichiesta, MINUTI, ORE, superaLimite } from '../lib/limiti';
+import { archivioRecensioni, elencoRecensioni, leggiRecensione, MOTIVI_RIFIUTO, type MotivoRifiuto } from '../lib/recensioni';
 import { archivioMessaggi, elencoMessaggi, idMessaggioValido, type Messaggio } from '../lib/messaggi';
 import { archivioFatture, elencoOrdini, leggiOrdine, salvaOrdine, STATI, type StatoOrdine } from '../lib/ordini';
 import {
@@ -130,6 +134,7 @@ function datiPreventivo(corpo: Record<string, unknown>) {
       spedizione: numero(corpo.spedizione) || 0,
       validitaGiorni: numero(corpo.validitaGiorni) || undefined,
       note: testo(corpo.note, 2000),
+      finanziamenti: pulisciFinanziamenti(corpo.finanziamenti),
     },
   };
 }
@@ -473,7 +478,7 @@ export default async (req: Request, context?: Context) => {
     // ——— copia di sicurezza di tutti i dati, da scaricare ———
 
     case 'copia-sicurezza': {
-      const [ordini, clienti, preventivi, assistenza, messaggi, collaboratori, registro] = await Promise.all([
+      const [ordini, clienti, preventivi, assistenza, messaggi, collaboratori, registro, coefficienti, recensioni] = await Promise.all([
         elencoOrdini(),
         elencoClienti(),
         elencoPreventivi(),
@@ -481,6 +486,8 @@ export default async (req: Request, context?: Context) => {
         elencoMessaggi(),
         elencoCollaboratori(),
         leggiRegistro(5000),
+        leggiTabelle(),
+        elencoRecensioni(),
       ]);
       await traccia('Copia di sicurezza scaricata');
       return json({
@@ -494,6 +501,8 @@ export default async (req: Request, context?: Context) => {
         preventivi,
         assistenza,
         messaggi,
+        coefficienti,
+        recensioni,
       });
     }
 
@@ -513,6 +522,40 @@ export default async (req: Request, context?: Context) => {
       return json(m);
     }
 
+    // ——— recensioni (solo titolare) ———
+
+    case 'recensioni-elenco':
+      return json(await elencoRecensioni());
+
+    case 'recensione-aggiorna': {
+      const r = await leggiRecensione(corpo.id);
+      if (!r) return errore('Recensione non trovata', 404);
+      if (corpo.stato === 'pubblicata') {
+        r.stato = 'pubblicata';
+        delete r.motivo;
+      } else if (corpo.stato === 'rifiutata') {
+        if (!Object.hasOwn(MOTIVI_RIFIUTO, String(corpo.motivo))) return errore('Scegli il motivo del rifiuto.');
+        r.stato = 'rifiutata';
+        r.motivo = corpo.motivo as MotivoRifiuto;
+      }
+      if (typeof corpo.risposta === 'string') {
+        const risposta = testo(corpo.risposta, 1000);
+        if (risposta) r.risposta = { testo: risposta, data: ora() };
+        else delete r.risposta;
+      }
+      await archivioRecensioni().setJSON(r.id, r);
+      await traccia(`Recensione di ${r.titolo}: ${corpo.stato ? r.stato : 'risposta aggiornata'}`, r.motivo && MOTIVI_RIFIUTO[r.motivo]);
+      return json(r);
+    }
+
+    case 'recensione-elimina': {
+      const r = await leggiRecensione(corpo.id);
+      if (!r) return errore('Recensione non trovata', 404);
+      await archivioRecensioni().delete(r.id);
+      await traccia(`Recensione di ${r.titolo} eliminata`, `${r.voto} su 5`);
+      return json({ eliminata: r.id });
+    }
+
     // ——— preventivi fatti dal pannello ———
 
     case 'preventivi-elenco':
@@ -530,6 +573,7 @@ export default async (req: Request, context?: Context) => {
             creatoDa: p.creatoDa?.nome,
             stato: p.stato,
             scontoRichiesto: p.approvazione?.scontoRichiesto,
+            accettato: p.accettato,
           })),
       );
 
@@ -540,14 +584,16 @@ export default async (req: Request, context?: Context) => {
 
     case 'preventivo-strumenti': {
       // prodotti del catalogo e clienti registrati, per compilare il preventivo più in fretta
-      const [catalogo, schede, clienti] = await Promise.all([
+      const [catalogo, schede, clienti, tabelle] = await Promise.all([
         leggiCatalogo(req).catch(() => null),
         leggiSchede(req).catch(() => ({}) as Awaited<ReturnType<typeof leggiSchede>>),
         elencoClienti().catch(() => []),
+        leggiTabelle(),
       ]);
       return json({
+        tabelle,
         prodotti: Object.entries(catalogo?.prodotti ?? {})
-          .map(([id, p]) => ({ id, titolo: p.titolo, prezzo: p.prezzo ?? null, codice: schede[id]?.codice ?? null }))
+          .map(([id, p]) => ({ id, titolo: p.titolo, prezzo: p.prezzo ?? null, codice: schede[id]?.codice ?? null, tipo: schede[id]?.tipo }))
           .sort((a, b) => a.titolo.localeCompare(b.titolo, 'it')),
         clienti: clienti
           .map((c) => ({ nome: c.nome, email: c.email, telefono: c.telefono, fatturazione: c.fatturazione }))
@@ -566,6 +612,13 @@ export default async (req: Request, context?: Context) => {
       if (prima?.stato === 'annullato' && utente.ruolo !== 'admin') return errore('Questo preventivo è stato annullato: creane uno nuovo.');
       const p = creaPreventivoManuale(prima?.numero ?? nuovoNumero('PV'), dati, new Date(), prima?.creato);
       if (!p) return errore('Aggiungi almeno un prodotto con descrizione, quantità e prezzo.');
+      for (const [i, f] of (p.finanziamenti ?? []).entries()) {
+        const esito = calcolaFinanziamento(f, p);
+        if ('errore' in esito) return errore(`Finanziamento ${i + 1} (${TIPI_FINANZIAMENTO[f.tipo].nome}): ${esito.errore}`);
+      }
+      if (corpo.promemoria === false) p.promemoria = false;
+      if (prima?.ricordato) p.ricordato = prima.ricordato;
+      if (prima?.accettato) p.accettato = prima.accettato;
       // autore, cronologia e approvazione restano anche dopo le modifiche
       const creatoDa = prima ? prima.creatoDa : utente.ruolo === 'collaboratore' ? { id: utente.id, nome: utente.nome } : undefined;
       if (creatoDa) p.creatoDa = creatoDa;
@@ -655,6 +708,19 @@ export default async (req: Request, context?: Context) => {
       p.storico = [...(p.storico ?? []), { data: ora(), chi: utente.nome, azione: 'Annullato' }];
       await archivioPreventivi().setJSON(p.numero, p);
       await traccia(`Preventivo ${p.numero} annullato`, p.cliente.fatturazione.ragioneSociale || p.cliente.nome);
+      return json(p);
+    }
+
+    case 'preventivo-accettato': {
+      const p = await leggiPreventivo(corpo.numero);
+      if (!p || !preventivoVisibile(utente, p)) return errore('Preventivo non trovato', 404);
+      if (p.stato === 'annullato' || p.stato === 'da_approvare') return errore('Questo preventivo non si può segnare come accettato.');
+      if (corpo.accettato === false) delete p.accettato;
+      else p.accettato = ora();
+      const azione = p.accettato ? 'Accettato dal cliente' : 'Tolto da accettati';
+      p.storico = [...(p.storico ?? []), { data: ora(), chi: utente.nome, azione }];
+      await archivioPreventivi().setJSON(p.numero, p);
+      await traccia(`Preventivo ${p.numero}: ${azione.toLowerCase()}`, `${p.cliente.fatturazione.ragioneSociale || p.cliente.nome} – ${euro(p.totaleCent)}`);
       return json(p);
     }
 
@@ -823,6 +889,19 @@ export default async (req: Request, context?: Context) => {
         ].join(', '),
       );
       return json(nuove);
+    }
+
+    // ——— coefficienti di leasing, noleggio e prestito ———
+
+    case 'coefficienti-leggi':
+      return json(await leggiTabelle());
+
+    case 'coefficienti-salva': {
+      const tabelle = pulisciTabelle(corpo.tabelle);
+      if (typeof tabelle === 'string') return errore(tabelle);
+      await salvaTabelle(tabelle);
+      await traccia('Coefficienti di finanziamento aggiornati', tabelle.map((t) => t.nome).join(', '));
+      return json(tabelle);
     }
 
     // ——— presa in carico di messaggi e assistenza ———

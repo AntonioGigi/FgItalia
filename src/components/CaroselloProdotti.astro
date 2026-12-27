@@ -1,0 +1,273 @@
+---
+/**
+ * Prodotti in carosello. Di base (animazioni ridotte, senza script) è una fila che si scorre; lo script la dispone
+ * in 3D: si scorre con il dito, con due dita sul trackpad, trascinando con il mouse, con le frecce o la tastiera.
+ */
+import CardProdotto from './CardProdotto.astro';
+import Icona from './Icona.astro';
+import type { Prodotto } from '../lib/catalogo';
+
+interface Props {
+  prodotti: Prodotto[];
+  etichetta: string;
+}
+const { prodotti, etichetta } = Astro.props;
+---
+
+<div class="carosello" data-carosello role="group" aria-roledescription="carosello" aria-label={etichetta}>
+  <ul class="carosello__pista" data-pista>
+    {
+      prodotti.map((p) => (
+        <li>
+          <CardProdotto prodotto={p} />
+        </li>
+      ))
+    }
+  </ul>
+  <div class="carosello__comandi" data-comandi hidden>
+    <button type="button" class="carosello__freccia carosello__freccia--indietro" data-passo="-1" aria-label="Prodotto precedente"><Icona nome="freccia" /></button>
+    <span data-conta aria-live="polite"></span>
+    <button type="button" class="carosello__freccia" data-passo="1" aria-label="Prodotto successivo"><Icona nome="freccia" /></button>
+  </div>
+</div>
+
+<script>
+  for (const carosello of document.querySelectorAll<HTMLElement>('[data-carosello]')) {
+    const pista = carosello.querySelector<HTMLElement>('[data-pista]')!;
+    const comandi = carosello.querySelector<HTMLElement>('[data-comandi]')!;
+    const conta = carosello.querySelector<HTMLElement>('[data-conta]')!;
+    const voci = [...pista.children] as HTMLElement[];
+    const n = voci.length;
+    const in3d = matchMedia('(prefers-reduced-motion: no-preference)');
+    if (n < 3) continue;
+
+    /** posizione attuale e di arrivo, in numero di schede: possono superare n, il giro non finisce mai */
+    let pos = 0;
+    let meta = 0;
+    let fotogramma = 0;
+    let ultimo = 0;
+    let trascina: { id: number; x: number; meta: number; mosso: boolean; ultimaX: number; ultimoT: number; velocita: number } | undefined;
+    let ignoraClic = false;
+    /** pixel da percorrere per passare alla scheda seguente */
+    const passo = () => voci[0].offsetWidth * 0.85;
+    const attivo = () => ((Math.round(meta) % n) + n) % n;
+    /** distanza dal centro sul giro più corto */
+    const distanza = (i: number, da: number) => ((((i - da + n / 2) % n) + n) % n) - n / 2;
+
+    function disegna() {
+      voci.forEach((li, i) => {
+        const d = distanza(i, pos);
+        const a = Math.abs(d);
+        const opacita = Math.min(1, Math.max(0, (Math.min(n / 2, 2.9) - a) * 2.5));
+        li.style.transform = `translateX(${d * 100 - Math.sign(d) * Math.max(0, a - 1) * 16}%) translateZ(${-a * 130}px) rotateY(${Math.max(-1.6, Math.min(1.6, d)) * -30}deg)`;
+        li.style.opacity = String(opacita);
+        li.style.visibility = opacita ? 'visible' : 'hidden';
+        li.style.zIndex = String(100 - Math.round(a * 10));
+      });
+      const testo = `${attivo() + 1} / ${n}`;
+      if (conta.textContent !== testo) conta.textContent = testo;
+    }
+    function anima(t: number) {
+      const dt = Math.min(50, t - (ultimo || t - 16));
+      ultimo = t;
+      pos += (meta - pos) * (1 - Math.exp(-dt / 110));
+      const fermo = Math.abs(meta - pos) < 0.002;
+      if (fermo) pos = meta;
+      disegna();
+      fotogramma = fermo ? 0 : requestAnimationFrame(anima);
+    }
+    const vai = (nuova: number) => {
+      meta = nuova;
+      ultimo = 0;
+      if (!fotogramma) fotogramma = requestAnimationFrame(anima);
+    };
+
+    function prepara() {
+      const attiva = in3d.matches;
+      carosello.classList.toggle('carosello--3d', attiva);
+      comandi.hidden = !attiva;
+      if (attiva) disegna();
+      else {
+        cancelAnimationFrame(fotogramma);
+        fotogramma = 0;
+        voci.forEach((li) => li.removeAttribute('style'));
+      }
+    }
+    in3d.addEventListener('change', prepara);
+    // le schede girano di un posto quando il carosello compare
+    pos = -1;
+    prepara();
+    new IntersectionObserver(
+      ([voce], osservatore) => {
+        if (!voce.isIntersecting) return;
+        osservatore.disconnect();
+        if (in3d.matches) vai(meta);
+      },
+      { threshold: 0.35 },
+    ).observe(carosello);
+
+    comandi.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-passo]');
+      if (b) vai(Math.round(meta) + Number(b.dataset.passo));
+    });
+    // con la tastiera la scheda selezionata viene davanti
+    pista.addEventListener('focusin', (e) => {
+      if (!in3d.matches || !(e.target as HTMLElement).matches(':focus-visible')) return;
+      pista.scrollLeft = 0;
+      const i = voci.findIndex((li) => li.contains(e.target as Node));
+      vai(Math.round(meta) + distanza(i, Math.round(meta)));
+    });
+
+    pista.addEventListener('dragstart', (e) => in3d.matches && e.preventDefault());
+    pista.addEventListener('pointerdown', (e) => {
+      ignoraClic = false;
+      if (in3d.matches && e.button === 0) trascina = { id: e.pointerId, x: e.clientX, meta: pos, mosso: false, ultimaX: e.clientX, ultimoT: e.timeStamp, velocita: 0 };
+    });
+    pista.addEventListener('pointermove', (e) => {
+      if (!trascina || trascina.id !== e.pointerId) return;
+      const dx = e.clientX - trascina.x;
+      if (!trascina.mosso && Math.abs(dx) < 6) return;
+      if (!trascina.mosso) {
+        trascina.mosso = true;
+        pista.setPointerCapture(e.pointerId);
+        pista.classList.add('in-mano');
+      }
+      const dt = e.timeStamp - trascina.ultimoT;
+      if (dt > 0) trascina.velocita = 0.6 * trascina.velocita + (0.4 * (e.clientX - trascina.ultimaX)) / dt;
+      trascina.ultimaX = e.clientX;
+      trascina.ultimoT = e.timeStamp;
+      vai(trascina.meta - dx / passo());
+    });
+    // due dita sul trackpad (o Maiusc + rotella): in orizzontale scorre le schede, in verticale la pagina come sempre
+    let finito = 0;
+    pista.addEventListener(
+      'wheel',
+      (e) => {
+        if (!in3d.matches || e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+        e.preventDefault(); // altrimenti il browser torna alla pagina precedente
+        vai(meta + (e.deltaMode ? e.deltaX * 30 : e.deltaX) / (passo() * 1.2));
+        clearTimeout(finito);
+        finito = window.setTimeout(() => vai(Math.round(meta)), 140);
+      },
+      { passive: false },
+    );
+
+    const lascia = () => {
+      if (trascina?.mosso) {
+        ignoraClic = true;
+        // un colpetto veloce passa alla scheda dopo anche se il dito si è mosso poco
+        const slancio = Math.max(-1, Math.min(1, (-trascina.velocita * 220) / passo()));
+        vai(Math.round(meta + slancio));
+      }
+      trascina = undefined;
+      pista.classList.remove('in-mano');
+    };
+    pista.addEventListener('pointerup', lascia);
+    pista.addEventListener('pointercancel', lascia);
+    pista.addEventListener(
+      'click',
+      (e) => {
+        if (!in3d.matches) return;
+        if (ignoraClic) {
+          ignoraClic = false;
+          e.preventDefault();
+          return;
+        }
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.detail === 0) return; // nuova scheda o tastiera: il link funziona come sempre
+        // il primo clic su una scheda di lato la porta davanti, il secondo la apre
+        const i = voci.findIndex((li) => li.contains(e.target as Node));
+        const d = i < 0 ? 0 : distanza(i, Math.round(meta));
+        if (!d) return;
+        e.preventDefault();
+        vai(Math.round(meta) + d);
+      },
+      true,
+    );
+  }
+</script>
+
+<style>
+  .carosello__pista {
+    display: flex;
+    gap: 16px;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 4px var(--gutter) 20px;
+    list-style: none;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+  }
+
+  .carosello__pista > li {
+    flex: 0 0 min(72%, 300px);
+    scroll-snap-align: start;
+  }
+
+  .carosello__pista :global(.card-prodotto) {
+    height: 100%;
+  }
+
+  .carosello--3d .carosello__pista {
+    display: grid;
+    justify-content: center;
+    margin: 0;
+    padding: 12px 0 28px;
+    overflow: visible;
+    perspective: 1400px;
+    cursor: grab;
+    user-select: none;
+    touch-action: pan-y pinch-zoom;
+  }
+
+  .carosello--3d .carosello__pista.in-mano {
+    cursor: grabbing;
+  }
+
+  .carosello--3d .in-mano :global(.card-prodotto) {
+    pointer-events: none;
+  }
+
+  .carosello--3d .carosello__pista > li {
+    grid-area: 1 / 1;
+    width: min(74vw, 320px);
+    will-change: transform;
+  }
+
+  .carosello__comandi {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--blu-900);
+  }
+
+  .carosello__comandi span {
+    min-width: 4ch;
+    text-align: center;
+  }
+
+  .carosello__freccia {
+    display: inline-flex;
+    width: 48px;
+    height: 48px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--bordo-campo);
+    border-radius: 50%;
+    background: var(--bianco);
+    color: var(--blu-900);
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .carosello__freccia:hover {
+    border-color: var(--accento);
+    background: var(--accento);
+  }
+
+  .carosello__freccia--indietro :global(svg) {
+    transform: rotate(180deg);
+  }
+</style>
