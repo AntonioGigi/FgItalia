@@ -1,0 +1,128 @@
+---
+import Base from '../../../layouts/Base.astro';
+import TestataPagina from '../../../components/TestataPagina.astro';
+---
+
+<Base titolo="Conferma l’email" descrizione="Conferma l’indirizzo email del tuo account FGItalia." senzaWhatsapp senzaAvvisoPro>
+  <TestataPagina sopratitolo="Area clienti" titolo="Conferma la tua email" />
+
+  <section class="contenitore conferma">
+    <form class="scheda" data-conferma>
+      <p data-attesa role="status">Un attimo, stiamo confermando il tuo indirizzo…</p>
+      <div class="scheda__password" data-chiedi-password hidden>
+        <p>Per sicurezza scrivi la password che hai scelto creando l’account.</p>
+        <label>
+          <span>Password</span>
+          <input name="password" type="password" required autocomplete="current-password" />
+        </label>
+        <button class="pulsante pulsante--primario" type="submit">Conferma ed entra</button>
+        <p class="nota">Non l’hai creato tu, o non ricordi la password? Con <a href="/account/?modulo=dimenticata">Password dimenticata</a> ne scegli una nuova e l’account diventa solo tuo.</p>
+      </div>
+      <div class="scheda__password" data-fatto hidden>
+        <p><strong>✓ Email confermata.</strong> Nell’area clienti ora trovi anche gli ordini e le fatture già collegati a questo indirizzo.</p>
+        <p><a class="pulsante pulsante--primario" href="/account/">Vai al tuo account</a></p>
+      </div>
+      <p class="messaggio" role="alert" data-messaggio hidden></p>
+      <p class="nota" data-aiuto hidden><a href="/account/">Accedi all’area clienti</a> per farti mandare un nuovo link.</p>
+    </form>
+  </section>
+</Base>
+
+<script>
+  import { api, segnaAccesso } from '../../../lib/account';
+  import { occhioPassword } from '../../../lib/occhio-password';
+
+  occhioPassword();
+  const modulo = document.querySelector<HTMLFormElement>('[data-conferma]')!;
+  const $ = (sel: string) => modulo.querySelector<HTMLElement>(sel)!;
+  const gettone = new URLSearchParams(location.search).get('t') ?? '';
+  // il link non deve restare nella cronologia né finire ad altri siti
+  history.replaceState(null, '', location.pathname);
+
+  async function conferma(password?: string) {
+    $('[data-messaggio]').hidden = true;
+    try {
+      const esito = await api<{ servePassword?: boolean; nome?: string }>('conferma-email', { gettone, password });
+      $('[data-chiedi-password]').hidden = !esito.servePassword;
+      $('[data-fatto]').hidden = !!esito.servePassword;
+      if (esito.nome) segnaAccesso(esito.nome);
+    } catch (e) {
+      $('[data-messaggio]').textContent = (e as Error).message;
+      $('[data-messaggio]').hidden = false;
+      $('[data-aiuto]').hidden = password !== undefined;
+    }
+    $('[data-attesa]').hidden = true;
+  }
+
+  modulo.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const bottone = modulo.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    bottone.disabled = true;
+    await conferma(String(new FormData(modulo).get('password') ?? ''));
+    bottone.disabled = false;
+  });
+
+  conferma();
+</script>
+
+<style>
+  .conferma {
+    padding-block: 8px clamp(56px, 9vw, 112px);
+  }
+
+  .scheda {
+    display: grid;
+    gap: 16px;
+    max-width: 440px;
+    padding: clamp(20px, 4vw, 32px);
+    border-radius: var(--raggio-grande);
+    background: var(--bianco);
+    box-shadow: var(--ombra-forte);
+  }
+
+  .scheda__password {
+    display: grid;
+    gap: 16px;
+  }
+
+  label > span:first-child {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--grigio-700);
+  }
+
+  small {
+    font-weight: 400;
+    color: var(--grigio-500);
+  }
+
+  input {
+    width: 100%;
+    padding: 12px 14px;
+    font: inherit;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
+  }
+
+  .scheda [hidden] {
+    display: none;
+  }
+
+  .scheda p {
+    margin: 0;
+  }
+
+  .messaggio {
+    margin: 0;
+    font-weight: 600;
+    color: #b42318;
+  }
+
+  .nota {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--grigio-500);
+  }
+</style>

@@ -43,6 +43,7 @@ const { default: account } = await import('../server/funzioni/account.mts');
 const { default: google } = await import('../server/funzioni/account-google.mts');
 const { default: gestione } = await import('../server/funzioni/gestione-ordini.mts');
 const { codice, daBase32, passoAttuale, passoDelCodice, base32, nuoviCodiciRecupero } = await import('../server/lib/dueFattori');
+const { clienteDaEmail, confermaEmail, creaSessione } = await import('../server/lib/clienti');
 const { controllaDatiGoogle } = await import('../server/lib/google');
 
 /** Cookie del "browser" di prova */
@@ -76,6 +77,12 @@ const registrazione = {
   professione: 'Fisioterapista',
   professionista: true,
 };
+
+/** Registrazione con l'email già confermata: serve per attivare la verifica in due passaggi */
+async function registraConfermato() {
+  await api(registrazione);
+  await confermaEmail((await clienteDaEmail(registrazione.email))!);
+}
 
 beforeEach(() => {
   archivi.clear();
@@ -115,7 +122,7 @@ describe('codici a 6 cifre (RFC 6238)', () => {
 
 describe('verifica in due passaggi dei clienti', () => {
   it('attivazione, accesso con codice, codice di recupero usabile una volta', async () => {
-    await api(registrazione);
+    await registraConfermato();
     const { chiave, qr } = await (await api({ azione: 'due-fattori-prepara' })).json();
     expect(qr).toContain('<svg');
     // nell'archivio il segreto non è leggibile
@@ -148,7 +155,7 @@ describe('verifica in due passaggi dei clienti', () => {
   });
 
   it('dopo 5 codici sbagliati blocca', async () => {
-    await api(registrazione);
+    await registraConfermato();
     const { chiave } = await (await api({ azione: 'due-fattori-prepara' })).json();
     await api({ azione: 'due-fattori-attiva', codice: codiceApp(chiave) });
     await api({ azione: 'esci' });
@@ -158,7 +165,7 @@ describe('verifica in due passaggi dei clienti', () => {
   });
 
   it('per disattivarla serve un codice valido', async () => {
-    await api(registrazione);
+    await registraConfermato();
     const { chiave } = await (await api({ azione: 'due-fattori-prepara' })).json();
     await api({ azione: 'due-fattori-attiva', codice: codiceApp(chiave) });
     expect((await api({ azione: 'due-fattori-disattiva', codice: '000000' })).status).toBe(403);
@@ -213,15 +220,29 @@ describe('accesso con Google', () => {
   });
 
   it('cliente già registrato con la stessa email: si collega ed entra', async () => {
-    await api(registrazione);
+    await registraConfermato();
     await api({ azione: 'esci' });
     const ritorno = await giroGoogle(datiGoogle('anna@example.com', 'google-anna'));
     expect(ritorno.headers.get('location')).toBe('https://www.fgitalia.it/account/');
     expect((await api({ azione: 'profilo' })).status).toBe(200);
   });
 
-  it('con la verifica in due passaggi Google non basta: serve il codice', async () => {
+  it('Google su un account mai confermato: password e sessioni di chi l’aveva aperto non valgono più', async () => {
     await api(registrazione);
+    const { chiave } = await (await api({ azione: 'due-fattori-prepara' })).json();
+    expect(chiave).toBeUndefined();
+    const vecchia = creaSessione((await clienteDaEmail('anna@example.com'))!);
+    cookie = new Map();
+    await giroGoogle(datiGoogle('anna@example.com', 'google-anna'));
+    const { account: a } = await (await api({ azione: 'profilo' })).json();
+    expect(a).toMatchObject({ emailConfermata: true, conGoogle: true, haPassword: false });
+    expect((await api({ azione: 'accedi', email: 'anna@example.com', password: registrazione.password })).status).toBe(401);
+    cookie = new Map([['fg_account', vecchia]]);
+    expect((await api({ azione: 'profilo' })).status).toBe(401);
+  });
+
+  it('con la verifica in due passaggi Google non basta: serve il codice', async () => {
+    await registraConfermato();
     const { chiave } = await (await api({ azione: 'due-fattori-prepara' })).json();
     await api({ azione: 'due-fattori-attiva', codice: codiceApp(chiave) });
     await api({ azione: 'esci' });

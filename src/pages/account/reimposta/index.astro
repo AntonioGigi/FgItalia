@@ -12,10 +12,6 @@ import TestataPagina from '../../../components/TestataPagina.astro';
         <span>Nuova password <small>(almeno 8 caratteri)</small></span>
         <input name="password" type="password" required minlength="8" autocomplete="new-password" />
       </label>
-      <label>
-        <span>Ripeti la password</span>
-        <input name="conferma" type="password" required minlength="8" autocomplete="new-password" />
-      </label>
       <button class="pulsante pulsante--primario" type="submit">Salva e accedi</button>
       <p class="messaggio" role="alert" data-messaggio hidden></p>
       <p class="nota">Il link non funziona più? <a href="/account/">Chiedine uno nuovo</a> con “Password dimenticata?”.</p>
@@ -25,6 +21,9 @@ import TestataPagina from '../../../components/TestataPagina.astro';
 
 <script>
   import { api, segnaAccesso } from '../../../lib/account';
+  import { occhioPassword } from '../../../lib/occhio-password';
+
+  occhioPassword();
 
   const modulo = document.querySelector<HTMLFormElement>('[data-reimposta]')!;
   const messaggio = modulo.querySelector<HTMLElement>('[data-messaggio]')!;
@@ -34,12 +33,7 @@ import TestataPagina from '../../../components/TestataPagina.astro';
     e.preventDefault();
     const d = new FormData(modulo);
     messaggio.hidden = true;
-    if (d.get('password') !== d.get('conferma')) {
-      messaggio.textContent = 'Le due password non coincidono.';
-      messaggio.hidden = false;
-      return;
-    }
-    const bottone = modulo.querySelector<HTMLButtonElement>('button')!;
+    const bottone = modulo.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     bottone.disabled = true;
     try {
       const { nome } = await api('reimposta', { gettone, password: d.get('password') });

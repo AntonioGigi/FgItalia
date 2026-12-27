@@ -104,6 +104,8 @@ Gli account dei clienti, i preventivi e le richieste di assistenza sono salvati 
 6. **Assistenza:** le richieste arrivano via email a `EMAIL_NOTIFICHE` (quelle con lo studio fermo hanno 🔴 nell'oggetto) e si gestiscono in `/gestione-ordini/`, scheda "Assistenza". Rispondendo all'email si scrive direttamente al cliente.
 7. **Preventivi:** ogni preventivo scaricato da un cliente arriva anche via email a FGItalia, utile per richiamarlo. Nel pannello puoi compilarlo a voce (*Detta il preventivo*, gratis con Chrome, Edge o Safari: controlli e confermi prima che i campi si riempiano). Qualche giorno prima della scadenza parte da solo un promemoria al cliente con il PDF, una volta sola e solo se gliel’hai inviato dal pannello o l’ha scaricato lui, e un riepilogo a FGItalia; si spegne sul singolo preventivo o segnandolo come *accettato*.
 
+8. **Conferma dell'email:** chi si registra può comprare subito e riceve un'email di benvenuto con un link (24 ore) per confermare l'indirizzo. Finché non conferma non vede gli ordini, le fatture e i preventivi collegati a quell'email, così nessuno può registrarsi con l'indirizzo di un altro per leggerli. Con Google o reimpostando la password la conferma è automatica. Gli account mai confermati e mai usati si cancellano da soli dopo 30 giorni.
+
 ## Accesso con Google (area clienti)
 
 1. Su [console.cloud.google.com](https://console.cloud.google.com) crea un progetto "FGItalia".

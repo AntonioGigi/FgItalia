@@ -379,3 +379,31 @@ p {
     gap: 12px;
   }
 }
+
+/* Campo password con l'occhio (src/lib/occhio-password.ts) */
+.campo-password {
+  position: relative;
+  display: block;
+}
+
+.campo-password input {
+  padding-right: 50px;
+}
+
+.campo-password button {
+  position: absolute;
+  inset: 0 2px 0 auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--raggio-campo);
+  background: none;
+  color: var(--grigio-500);
+  cursor: pointer;
+}
+
+.campo-password button:hover {
+  color: var(--blu-900);
+}

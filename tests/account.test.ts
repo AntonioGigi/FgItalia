@@ -86,8 +86,9 @@ const { default: documento } = await import('../server/funzioni/account-document
 const { default: checkout } = await import('../server/funzioni/checkout.mts');
 const { default: webhook } = await import('../server/funzioni/stripe-webhook.mts');
 const { default: gestione } = await import('../server/funzioni/gestione-ordini.mts');
+const { default: pulizia } = (await import('../server/funzioni/pulizia-account.mts')) as { default: () => Promise<Response> };
 const { default: promemoria } = await import('../server/funzioni/promemoria-manutenzione.mts');
-const { aggiungiMesi, creaSessione, leggiSessione, clienteDaEmail, salvaCliente } = await import('../server/lib/clienti');
+const { aggiungiMesi, creaLinkConferma, creaSessione, leggiSessione, clienteDaEmail, salvaCliente } = await import('../server/lib/clienti');
 const { pulito } = await import('../server/lib/pdf');
 
 const json = (corpo: unknown, intestazioni: Record<string, string> = {}) => ({
@@ -105,6 +106,19 @@ async function registra() {
   const r = await chiama({ azione: 'registra', ...nuovoCliente });
   expect(r.status).toBe(200);
   return cookieDa(r);
+}
+
+/** Il gettone del link di conferma nell'ultima email di benvenuto */
+const linkConferma = () => {
+  const ultima = emailInviate.filter((e) => /account\/conferma/.test(e.corpo.htmlContent ?? '')).at(-1)!;
+  return decodeURIComponent(ultima.corpo.htmlContent.match(/conferma\/\?t=([^"&]+)/)[1]);
+};
+
+/** Registrazione con l'email già confermata */
+async function registraEConferma() {
+  const cookie = await registra();
+  expect((await chiama({ azione: 'conferma-email', gettone: linkConferma() }, cookie)).status).toBe(200);
+  return cookie;
 }
 
 async function pannello() {
@@ -229,11 +243,127 @@ describe('password dimenticata', () => {
   });
 });
 
+describe('conferma dell’email', () => {
+  const profiloDi = async (cookie: string) => (await chiama({ azione: 'profilo' }, cookie)).json();
+  const scarica = (tipo: string, n: string, cookie: string) =>
+    documento(new Request(`https://www.fgitalia.it/api/account/documento?tipo=${tipo}&n=${n}`, { headers: { cookie } }));
+
+  it('chi si registra con l’email di un altro non ne vede ordini, preventivi e documenti', async () => {
+    await ordinePagato('FG-261020-AAAA');
+    const cookie = await registra();
+    const admin = await pannello();
+    const { preventivo } = await (
+      await admin({ azione: 'preventivo-salva', cliente: { nome: 'Giulia', email: 'giulia@studio.it' }, righe: [{ titolo: 'Voce', quantita: 1, prezzo: 50 }] })
+    ).json();
+    // anche un ordine arrivato dopo la registrazione, fatto senza accedere, resta nascosto
+    await ordinePagato('FG-261021-BBBB');
+
+    let p = await profiloDi(cookie);
+    expect(p.account).toMatchObject({ emailConfermata: false, confermaInviata: true });
+    expect(p.account).not.toHaveProperty('confermaEntro');
+    expect([p.ordini, p.preventivi, p.account.dispositivi]).toEqual([[], [], []]);
+    for (const n of ['FG-261020-AAAA', 'FG-261021-BBBB']) expect((await scarica('riepilogo', n, cookie)).status).toBe(404);
+    expect((await scarica('preventivo', preventivo.numero, cookie)).status).toBe(404);
+
+    // dopo la conferma compare tutto
+    expect((await chiama({ azione: 'conferma-email', gettone: linkConferma() }, cookie)).status).toBe(200);
+    p = await profiloDi(cookie);
+    expect(p.account.emailConfermata).toBe(true);
+    expect(p.ordini).toHaveLength(2);
+    expect(p.preventivi).toHaveLength(1);
+    expect((await scarica('riepilogo', 'FG-261020-AAAA', cookie)).status).toBe(200);
+  });
+
+  it('prima della conferma si vedono solo gli ordini fatti da collegati', async () => {
+    await ordinePagato('FG-261020-AAAA');
+    const cookie = await registra();
+    await ordinePagato('FG-261021-BBBB', { cliente: (await clienteDaEmail('giulia@studio.it'))!.id });
+    expect((await profiloDi(cookie)).ordini.map((o: { numero: string }) => o.numero)).toEqual(['FG-261021-BBBB']);
+  });
+
+  it('i dati fiscali di un account mai confermato non finiscono negli ordini fatti senza accedere', async () => {
+    const cookie = await registra();
+    await chiama({ azione: 'salva-dati', nome: 'Falso', fatturazione: { partitaIva: '01234567890', codiceSdi: 'M5UXCR1' }, spedizione: {} }, cookie);
+    await ordinePagato('FG-261020-AAAA');
+    const o = archivi.get('ordini')!.get('FG-261020-AAAA') as any;
+    expect(o.fatturazione.partitaIva).toBeUndefined();
+    expect(o.account).toBeUndefined();
+  });
+
+  it('aprire il link da un altro dispositivo richiede la password di chi ha creato l’account', async () => {
+    await registra();
+    const gettone = linkConferma();
+    expect(await (await chiama({ azione: 'conferma-email', gettone })).json()).toEqual({ servePassword: true });
+    expect((await clienteDaEmail('giulia@studio.it'))!.emailConfermata).toBeUndefined();
+    expect((await chiama({ azione: 'conferma-email', gettone, password: 'sbagliata' })).status).toBe(403);
+    const r = await chiama({ azione: 'conferma-email', gettone, password: 'password-sicura' });
+    expect((await r.json()).confermata).toBe(true);
+    expect((await profiloDi(cookieDa(r))).account.emailConfermata).toBe(true);
+  });
+
+  it('il link scade dopo 24 ore, non si può alterare e non vale per un account riaperto', async () => {
+    const cookie = await registra();
+    const cliente = (await clienteDaEmail('giulia@studio.it'))!;
+    const vecchio = creaLinkConferma(cliente, Date.now() - 25 * 3_600_000);
+    expect((await chiama({ azione: 'conferma-email', gettone: vecchio }, cookie)).status).toBe(400);
+    expect((await chiama({ azione: 'conferma-email', gettone: `${linkConferma().slice(0, -3)}abc` }, cookie)).status).toBe(400);
+    await salvaCliente({ ...cliente, creato: '2020-01-01T00:00:00.000Z' });
+    expect((await chiama({ azione: 'conferma-email', gettone: linkConferma() }, cookie)).status).toBe(400);
+  });
+
+  it('“invia di nuovo” manda un altro link, al massimo tre volte l’ora', async () => {
+    const cookie = await registra();
+    emailInviate.length = 0;
+    for (let i = 0; i < 3; i++) expect((await chiama({ azione: 'invia-conferma' }, cookie)).status).toBe(200);
+    expect((await chiama({ azione: 'invia-conferma' }, cookie)).status).toBe(429);
+    expect(emailInviate).toHaveLength(3);
+    await chiama({ azione: 'conferma-email', gettone: linkConferma() }, cookie);
+    expect(await (await chiama({ azione: 'invia-conferma' }, cookie)).json()).toEqual({ giaConfermata: true });
+  });
+
+  it('reimpostare la password vale come conferma e butta fuori chi aveva aperto l’account', async () => {
+    const altro = await registra();
+    await chiama({ azione: 'salva-dati', nome: 'Falso', fatturazione: { partitaIva: '01234567890', codiceSdi: 'M5UXCR1' }, spedizione: {} }, altro);
+    await ordinePagato('FG-261020-AAAA');
+    await chiama({ azione: 'password-dimenticata', email: 'giulia@studio.it' });
+    const gettone = decodeURIComponent(emailInviate.at(-1)!.corpo.htmlContent.match(/reimposta\/\?t=([^"&]+)/)[1]);
+    const r = await chiama({ azione: 'reimposta', gettone, password: 'password-nuova' });
+    expect((await chiama({ azione: 'profilo' }, altro)).status).toBe(401);
+    const p = await profiloDi(cookieDa(r));
+    expect(p.account.emailConfermata).toBe(true);
+    expect(p.account.fatturazione).toEqual({});
+    expect(p.ordini).toHaveLength(1);
+  });
+
+  it('dopo 30 giorni si cancellano solo gli account mai confermati e mai usati', async () => {
+    const crea = async (email: string) => {
+      const cookie = cookieDa(await chiama({ azione: 'registra', ...nuovoCliente, email }));
+      return { cookie, cliente: (await clienteDaEmail(email))! };
+    };
+    const scaduto = { confermaEntro: new Date(Date.now() - 1000).toISOString() };
+    const mai = await crea('mai@studio.it');
+    const recente = await crea('recente@studio.it');
+    const compra = await crea('compra@studio.it');
+    const storico = await crea('storico@studio.it');
+    const confermato = await crea('confermato@studio.it');
+    await ordinePagato('FG-261020-AAAA', { cliente: compra.cliente.id }, 'compra@studio.it');
+    await salvaCliente({ ...mai.cliente, ...scaduto });
+    await salvaCliente({ ...compra.cliente, ...scaduto });
+    const { confermaEntro: _, ...prima } = storico.cliente; // registrato prima che esistesse la conferma
+    await salvaCliente({ ...prima, creato: '2025-01-01T00:00:00.000Z' });
+    await salvaCliente({ ...confermato.cliente, ...scaduto, emailConfermata: new Date().toISOString() });
+
+    expect(await (await pulizia()).json()).toEqual({ cancellati: 1 });
+    expect(await clienteDaEmail('mai@studio.it')).toBeNull();
+    for (const { cliente } of [recente, compra, storico, confermato]) expect(await clienteDaEmail(cliente.email)).not.toBeNull();
+  });
+});
+
 describe('ordini, fatture, dispositivi e documenti', () => {
   it('collega gli ordini, sincronizza le apparecchiature e fa scaricare la fattura solo al titolare', async () => {
     // un ordine fatto prima di registrarsi compare lo stesso
     await ordinePagato('FG-261020-AAAA');
-    const cookie = await registra();
+    const cookie = await registraEConferma();
     let profilo = await (await chiama({ azione: 'profilo' }, cookie)).json();
     expect(profilo.ordini.map((o: { numero: string }) => o.numero)).toEqual(['FG-261020-AAAA']);
     expect(profilo.account.dispositivi).toHaveLength(1);
@@ -351,7 +481,7 @@ describe('preventivi', () => {
   });
 
   it('dal pannello si crea un preventivo con prodotti del sito, voci libere e sconti', async () => {
-    const cookie = await registra();
+    const cookie = await registraEConferma();
     const admin = await pannello();
     expect((await admin({ azione: 'preventivo-salva', cliente: { nome: '' }, righe: [] })).status).toBe(400);
 

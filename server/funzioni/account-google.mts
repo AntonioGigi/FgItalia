@@ -3,6 +3,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { variabile, variabileFacoltativa } from '../lib/ambiente';
 import {
   clienteDaEmail,
+  confermaEmail,
   cookieAttesa,
   cookieNuovoGoogle,
   cookieSessione,
@@ -10,9 +11,10 @@ import {
   creaNuovoGoogle,
   creaSessione,
   emailValida,
+  emailVerificata,
   leggiCookie,
   normalizzaEmail,
-  salvaCliente,
+  scartaDatiNonVerificati,
 } from '../lib/clienti';
 import { controllaDatiGoogle, type DatiGoogle } from '../lib/google';
 import { ipRichiesta, ORE, superaLimite } from '../lib/limiti';
@@ -112,8 +114,14 @@ export default async (req: Request, context?: Context) => {
   if (cliente.google && cliente.google !== dati.sub) return errore('altro-account');
   if (!cliente.google) {
     // email verificata da Google uguale a quella dell'account: si collegano
+    if (!emailVerificata(cliente)) {
+      // account mai confermato: potrebbe averlo aperto un altro, quindi la sua password e le sue sessioni non valgono più
+      scartaDatiNonVerificati(cliente);
+      cliente.passwordHash = '';
+      cliente.versione += 1;
+    }
     cliente.google = dati.sub;
-    await salvaCliente(cliente);
+    await confermaEmail(cliente);
   }
   if (cliente.dueFattori?.attivo) return vaiA(`${origine}/account/?codice=1`, cookieStato('', 0), cookieAttesa(creaAttesa(cliente)));
   return vaiA(`${origine}/account/`, cookieStato('', 0), cookieSessione(creaSessione(cliente)));

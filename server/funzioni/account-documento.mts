@@ -1,6 +1,6 @@
 import type { Config } from '../lib/tipi';
 import { errore } from '../lib/ambiente';
-import { clienteDaRichiesta, numeriOrdini, numeroPraticaValido } from '../lib/clienti';
+import { clienteDaRichiesta, emailVerificata, numeriOrdini, numeroPraticaValido, ordineVisibile } from '../lib/clienti';
 import { pdfPreventivo, pdfRiepilogo } from '../lib/documenti';
 import { archivioFatture, leggiOrdine } from '../lib/ordini';
 import { rispostaPdf } from '../lib/pdf';
@@ -21,12 +21,13 @@ export default async (req: Request) => {
   if (tipo === 'preventivo') {
     if (!numeroPraticaValido('PV', numero) || !cliente.preventivi.includes(numero)) return errore('Preventivo non trovato', 404);
     const p = (await archivioPreventivi().get(numero, { type: 'json' })) as Preventivo | null;
-    if (!p) return errore('Preventivo non trovato', 404);
+    if (!p || (p.autore === 'fgitalia' && !emailVerificata(cliente))) return errore('Preventivo non trovato', 404);
     return rispostaPdf(await pdfPreventivo(p, new URL(req.url).origin), `Preventivo-${numero}.pdf`, scarica);
   }
 
   if (tipo === 'fattura' || tipo === 'riepilogo') {
-    const ordine = (await numeriOrdini(cliente.id)).includes(numero) ? await leggiOrdine(numero) : null;
+    const trovato = (await numeriOrdini(cliente.id)).includes(numero) ? await leggiOrdine(numero) : null;
+    const ordine = trovato && ordineVisibile(cliente, trovato) ? trovato : null;
     if (!ordine) return errore('Ordine non trovato', 404);
     if (tipo === 'riepilogo') return rispostaPdf(await pdfRiepilogo(ordine, new URL(req.url).origin), `Ordine-${numero}.pdf`, scarica);
     const file = ordine.fattura ? ((await archivioFatture().get(numero, { type: 'arrayBuffer' })) as ArrayBuffer | null) : null;

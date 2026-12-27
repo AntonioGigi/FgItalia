@@ -150,6 +150,15 @@ import { sito } from '../../lib/sito';
         <a href="#dati" data-sezione="dati"><Icona nome="utente" dimensione={18} /> I miei dati</a>
       </nav>
 
+      <div class="avviso-dati avviso-conferma" data-avviso-conferma hidden>
+        <Icona nome="avviso" />
+        <div>
+          <p><strong>Conferma la tua email.</strong> <span data-testo-conferma></span> Puoi già comprare; gli ordini fatti prima con questa email e le loro fatture compaiono dopo la conferma.</p>
+          <p class="avviso-conferma__esito" role="status" data-esito-conferma hidden></p>
+        </div>
+        <button class="pulsante pulsante--scuro piccolo" type="button" data-invia-conferma></button>
+      </div>
+
       <div class="avviso-dati" data-avviso-dati hidden>
         <Icona nome="avviso" />
         <p>Completa i <a href="#dati">dati di fatturazione</a> (partita IVA o codice fiscale, codice SDI o PEC): li useremo per le tue fatture e per i preventivi.</p>
@@ -355,6 +364,7 @@ import { sito } from '../../lib/sito';
   import { aggiungi, caricaCatalogo } from '../../lib/carrello';
   import { acquistabile, euro, prezzoIvatoCent, type Catalogo } from '../../lib/negozio';
   import { PROFESSIONI, api, escape, linkDocumento, segnaAccesso, segnaUscita } from '../../lib/account';
+  import { occhioPassword } from '../../lib/occhio-password';
   import { paginaProdotto } from '../../lib/varianti';
 
   // ——— tipi delle risposte di /api/account ———
@@ -397,6 +407,8 @@ import { sito } from '../../lib/sito';
     dispositivi: Dispositivo[];
     avvisiManutenzione: boolean;
     haPassword: boolean;
+    emailConfermata: boolean;
+    confermaInviata: boolean;
     conGoogle: boolean;
     dueFattori: boolean;
     codiciRecupero: number;
@@ -474,6 +486,8 @@ import { sito } from '../../lib/sito';
   const data = (iso: string) => formatoData.format(new Date(iso.length === 10 ? `${iso}T12:00:00` : iso));
   const oggi = () => new Date().toISOString().slice(0, 10);
   const giorniDa = (iso: string) => Math.round((Date.now() - Date.parse(iso)) / GIORNO);
+
+  occhioPassword(radice);
 
   let profilo: Profilo;
   let schede: Record<string, Scheda> = {};
@@ -556,6 +570,7 @@ import { sito } from '../../lib/sito';
     const a = profilo.account;
     $('[data-saluto]').textContent = `Ciao, ${a.nome.split(' ')[0]}`;
     $('[data-professione]').textContent = `${a.professione} · ${a.email}`;
+    disegnaConferma();
     const f = a.fatturazione;
     $('[data-avviso-dati]').hidden = !!((f.partitaIva || f.codiceFiscale) && (f.codiceSdi || f.pec));
     riempiProfessioni(PROFESSIONI, a.professione);
@@ -568,13 +583,24 @@ import { sito } from '../../lib/sito';
     riempiDati();
   }
 
+  function disegnaConferma() {
+    const a = profilo.account;
+    $('[data-avviso-conferma]').hidden = a.emailConfermata;
+    $('[data-testo-conferma]').textContent = a.confermaInviata
+      ? `Apri il link che abbiamo mandato a ${a.email} (guarda anche nello spam): vale 24 ore.`
+      : `Ti mandiamo un link a ${a.email}: basta un clic.`;
+    $('[data-invia-conferma]').textContent = a.confermaInviata ? 'Invia di nuovo' : 'Mandami il link';
+  }
+
   const vuoto = (testo: string, azione = '') => `<div class="vuoto"><p>${testo}</p>${azione}</div>`;
 
   function disegnaOrdini() {
     const el = $('[data-ordini]');
     if (!profilo.ordini.length) {
       el.innerHTML = vuoto(
-        'Non hai ancora ordini con questa email. Gli acquisti fatti sul sito con la stessa email compaiono qui da soli.',
+        profilo.account.emailConfermata
+          ? 'Non hai ancora ordini con questa email. Gli acquisti fatti sul sito con la stessa email compaiono qui da soli.'
+          : 'Conferma la tua email per vedere gli ordini già fatti con questo indirizzo.',
         '<a class="pulsante pulsante--primario" href="/prodotti/">Vai al catalogo</a>',
       );
       return;
@@ -864,6 +890,25 @@ import { sito } from '../../lib/sito';
       return mostraModuloIngresso('accedi');
     }
 
+    const conferma = t.closest<HTMLButtonElement>('[data-invia-conferma]');
+    if (conferma) {
+      const esito = $('[data-esito-conferma]');
+      conferma.disabled = true;
+      try {
+        const { giaConfermata } = await api('invia-conferma');
+        if (giaConfermata) return await caricaArea();
+        profilo.account.confermaInviata = true;
+        disegnaConferma();
+        esito.textContent = '✓ Email inviata.';
+      } catch (err) {
+        esito.textContent = (err as Error).message;
+      } finally {
+        conferma.disabled = false;
+      }
+      esito.hidden = false;
+      return;
+    }
+
     const ordine = t.closest<HTMLElement>('[data-riordina-ordine]');
     if (ordine) {
       const o = profilo.ordini.find((x) => x.numero === ordine.dataset.riordinaOrdine);
@@ -1099,7 +1144,7 @@ import { sito } from '../../lib/sito';
       const scelta = parametri.get('modulo');
       if (parametri.get('completa') === 'google') mostraModuloIngresso('completa-google');
       else if (parametri.get('codice') === '1') mostraModuloIngresso('codice');
-      else mostraModuloIngresso(scelta === 'registra' ? 'registra' : 'accedi');
+      else mostraModuloIngresso(scelta === 'registra' || scelta === 'dimenticata' ? scelta : 'accedi');
 
       const erroreGoogle = parametri.get('errore')?.replace(/^google-/, '');
       if (erroreGoogle) {
@@ -1408,6 +1453,34 @@ import { sito } from '../../lib/sito';
 
   .avviso-dati p {
     margin: 0;
+  }
+
+  .avviso-conferma > div {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .avviso-conferma__esito {
+    font-weight: 600;
+  }
+
+  .avviso-conferma button {
+    flex-shrink: 0;
+  }
+
+  @media (max-width: 640px) {
+    .avviso-conferma {
+      flex-wrap: wrap;
+    }
+
+    .avviso-conferma > div {
+      flex-basis: calc(100% - 40px);
+    }
+
+    .avviso-conferma button {
+      width: 100%;
+    }
   }
 
   .pannello {

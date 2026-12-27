@@ -291,12 +291,20 @@ const dataBreve = (iso: string) =>
 const nomeProprio = (nome: string) => escape(nome.trim().split(' ')[0] || nome);
 const linkAccount = (sezione = '') => `${urlSito()}/account/${sezione ? `#${sezione}` : ''}`;
 
-export function emailBenvenuto(c: Cliente) {
+/** Con il link serve anche a confermare l'indirizzo; chi entra con Google non ne ha bisogno */
+export function emailBenvenuto(c: Cliente, linkConferma?: string) {
   return {
-    oggetto: `Benvenuto nell’area clienti ${sito.nome_breve}`,
+    oggetto: linkConferma ? `Benvenuto in ${sito.nome_breve}: conferma la tua email` : `Benvenuto nell’area clienti ${sito.nome_breve}`,
     html: pagina(
       `Benvenuto, ${nomeProprio(c.nome)}!`,
-      `<p>Il tuo account è attivo. Nell’area clienti trovi:</p>
+      `${
+        linkConferma
+          ? `<p>Il tuo account è pronto. Manca solo un clic per confermare che questo indirizzo è tuo:</p>
+${pulsante('Conferma la mia email', linkConferma)}
+<p style="font-size:13px;color:#6b7b87">Il link vale 24 ore. Finché non confermi puoi comprare normalmente, ma gli ordini già fatti con questa email e le loro fatture restano nascosti, per proteggerli. <strong>Non hai creato tu questo account?</strong> Ignora questa email: chi l’ha aperto non può vedere i tuoi ordini.</p>
+<p>Nell’area clienti trovi:</p>`
+          : '<p>Il tuo account è attivo. Nell’area clienti trovi:</p>'
+      }
 <ul style="padding-left:18px;line-height:1.7">
 <li>lo storico degli ordini, con lo stato della spedizione e le fatture in PDF;</li>
 <li>i manuali, le schede tecniche e i certificati CE dei dispositivi che hai acquistato;</li>
@@ -305,7 +313,7 @@ export function emailBenvenuto(c: Cliente) {
 <li>i promemoria per la manutenzione delle apparecchiature e l’assistenza tecnica prioritaria.</li>
 </ul>
 <p>Salva una volta i tuoi dati di fatturazione (partita IVA, codice SDI o PEC): li useremo per ogni ordine.</p>
-${pulsante('Vai al tuo account', linkAccount('dati'))}`,
+${linkConferma ? '' : pulsante('Vai al tuo account', linkAccount('dati'))}`,
     ),
   };
 }
