@@ -1,0 +1,63 @@
+---
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  articolo: CollectionEntry<'approfondimenti'>;
+}
+
+const { titolo, immagine, argomento, riassunto } = Astro.props.articolo.data;
+---
+
+<a class="card-articolo" href={`/approfondimenti/${Astro.props.articolo.id}/`}>
+  {immagine && <img src={immagine} alt="" loading="lazy" decoding="async" />}
+  <div>
+    {argomento && <span>{argomento}</span>}
+    <h3>{titolo}</h3>
+    <p>{riassunto}</p>
+  </div>
+</a>
+
+<style>
+  .card-articolo {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio);
+    background: var(--bianco);
+    color: inherit;
+    text-decoration: none;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .card-articolo:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--ombra-forte);
+    color: inherit;
+  }
+
+  img {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+  }
+
+  div {
+    padding: 20px 22px 24px;
+  }
+
+  span {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--accento-testo);
+  }
+
+  h3 {
+    margin: 4px 0 8px;
+  }
+
+  p {
+    margin: 0;
+    color: var(--grigio-700);
+  }
+</style>

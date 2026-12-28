@@ -160,6 +160,20 @@ const whatsapp = linkWhatsApp('Buongiorno, vi contatto dal sito web.');
   const prodotto = new URLSearchParams(location.search).get('prodotto');
   const campo = document.querySelector<HTMLInputElement>('[data-prodotto-richiesto]');
   if (prodotto && campo) campo.value = prodotto;
+  // da "Progetta il tuo studio": l'elenco di quello che ha messo nella stanza
+  if (new URLSearchParams(location.search).has('studio')) {
+    try {
+      const testo = sessionStorage.getItem('fgitalia-studio-richiesta');
+      const messaggio = document.querySelector<HTMLTextAreaElement>('textarea[name="messaggio"]');
+      if (testo && messaggio && !messaggio.value) {
+        messaggio.value = testo;
+        messaggio.rows = 12;
+      }
+      if (testo && campo && !campo.value) campo.value = 'Allestimento dello studio';
+    } catch {
+      /* navigazione privata */
+    }
+  }
 
   // la mappa di Google si carica al primo clic; poi il sito se lo ricorda e la mostra subito
   const mappa = document.querySelector<HTMLElement>('[data-mappa]');

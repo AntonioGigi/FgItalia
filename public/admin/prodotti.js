@@ -22,6 +22,11 @@
       ['Novità', { titolo: 12, data: 12, immagine: 12, riassunto: 12 }],
       ['Testo', { pubblicato: 12, body: 12 }],
     ],
+    approfondimenti: [
+      ['Articolo', { titolo: 12, data: 12, argomento: 12, immagine: 12, credito_foto: 12, riassunto: 12, autore: 12 }],
+      ['Testo', { body: 12 }],
+      ['Collegamenti', { prodotti: 12, fonti: 12, pubblicato: 12 }],
+    ],
     promozioni: [
       ['Promozione', { titolo: 12, sconto: 6, applica_a: 6, categorie: 12, prodotti: 12 }],
       ['Periodo', { dal: 12, al: 12 }],
@@ -202,5 +207,5 @@
   });
 
   CMS.registerPreviewTemplate('prodotti', Prodotto);
-  for (const raccolta of ['novita', 'promozioni', 'corsi', 'categorie', 'marchi']) CMS.registerPreviewTemplate(raccolta, Contenuto);
+  for (const raccolta of ['novita', 'approfondimenti', 'promozioni', 'corsi', 'categorie', 'marchi']) CMS.registerPreviewTemplate(raccolta, Contenuto);
 })();

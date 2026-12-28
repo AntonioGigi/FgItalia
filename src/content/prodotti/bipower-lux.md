@@ -10,7 +10,7 @@ immagini:
 specifiche:
   - nome: "Modelli"
     valore: "BIPOWER LUX: 14 W nominali · BIPOWER LUX SP: 9 W nominali"
-  - nome: "Lunghezze d’onda"
+  - nome: "Lunghezza d’onda"
     valore: "808 + 980 nm"
   - nome: "Emissione"
     valore: "Continua e pulsata"

@@ -10,6 +10,27 @@ immagini:
 scheda_pdf: "/uploads/schede/ITA-0522.D_Genesy-S2.pdf"
 in_evidenza: false
 pubblicato: true
+specifiche:
+  - nome: "Canali"
+    valore: "2 indipendenti (4 elettrodi)"
+  - nome: "Programmi"
+    valore: "60"
+  - nome: "Intensità massima"
+    valore: "100 mA per canale"
+  - nome: "Frequenza"
+    valore: "1–150 Hz"
+  - nome: "Larghezza impulso"
+    valore: "50–400 µs"
+  - nome: "Display"
+    valore: "2,5″"
+  - nome: "Alimentazione"
+    valore: "Batterie ricaricabili"
+  - nome: "Dimensioni"
+    valore: "80 × 130 × 25 mm"
+  - nome: "Peso"
+    valore: "220 g"
+  - nome: "Dotazione"
+    valore: "2 cavi per elettrodi, 8 elettrodi autoadesivi, caricabatterie, borsa, manuale"
 ---
 
 

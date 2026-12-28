@@ -8,7 +8,7 @@ immagini:
   - /uploads/prodotti/therma.webp
   - /uploads/prodotti/therma-2.webp
 specifiche:
-  - nome: "Potenza massima"
+  - nome: "Potenza"
     valore: "150 W / 250 VA"
   - nome: "Frequenza"
     valore: "550 kHz"

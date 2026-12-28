@@ -7,9 +7,9 @@ descrizione_breve: "Tecarterapia professionale multifrequenza da 350 W, capaciti
 immagini:
   - /uploads/prodotti/diacare-7000.webp
 specifiche:
-  - nome: "Potenza nominale"
+  - nome: "Potenza"
     valore: "350 W ±10%"
-  - nome: "Frequenze"
+  - nome: "Frequenza"
     valore: "300 / 400 / 448 / 470 / 700 / 1.000 / 1.200 kHz (±10%)"
   - nome: "Modalità"
     valore: "Capacitiva e resistiva"

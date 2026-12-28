@@ -9,7 +9,7 @@ immagini:
 specifiche:
   - nome: "Settori"
     valore: "8"
-  - nome: "Pressione massima in uscita"
+  - nome: "Pressione massima"
     valore: "250 mmHg"
   - nome: "Pressione per settore"
     valore: "30–90 mmHg"

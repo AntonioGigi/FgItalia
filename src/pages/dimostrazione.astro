@@ -1,0 +1,71 @@
+---
+import Base from '../layouts/Base.astro';
+import TestataPagina from '../components/TestataPagina.astro';
+import ModuloDimostrazione from '../components/ModuloDimostrazione.astro';
+import { perSottocategoria, prodottiPubblicati } from '../lib/catalogo';
+
+const apparecchiature = (await prodottiPubblicati()).filter((p) => p.data.categoria.id === 'apparecchiature');
+const gruppi = perSottocategoria(apparecchiature).map(
+  ([nome, voci]) => [nome, voci.map((p) => ({ id: p.id, nome: p.data.titolo }))] as [string, { id: string; nome: string }[]],
+);
+---
+
+<Base titolo="Prenota una dimostrazione" descrizione="Prova tecar, laser, elettroterapia e le altre apparecchiature nel tuo studio o nella nostra sede di Acireale.">
+  <TestataPagina
+    titolo="Provala prima di comprarla"
+    testo="Scegli l’apparecchiatura, il posto e il giorno. Ti richiamiamo noi per confermare."
+    briciole={[{ href: '/dimostrazione/', testo: 'Dimostrazione' }]}
+  />
+  <section class="contenitore prova">
+    <div class="prova__modulo">
+      <ModuloDimostrazione gruppi={gruppi} />
+    </div>
+    <figure>
+      <img src="/uploads/foto/trattamento-spalla.webp" alt="Un fisioterapista tratta la spalla di un paziente con la tecar" width="845" height="598" />
+      <figcaption>Foto: Winback</figcaption>
+    </figure>
+  </section>
+</Base>
+
+<style>
+  .prova {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: clamp(24px, 4vw, 56px);
+    align-items: start;
+    padding-block: 8px clamp(56px, 9vw, 112px);
+  }
+
+  .prova__modulo {
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio-grande);
+    box-shadow: var(--ombra);
+  }
+
+  figure {
+    position: sticky;
+    top: 110px;
+    margin: 0;
+  }
+
+  figure img {
+    width: 100%;
+    border-radius: var(--raggio);
+  }
+
+  figcaption {
+    margin-top: 8px;
+    font-size: 0.85rem;
+    color: var(--grigio-500);
+  }
+
+  @media (max-width: 860px) {
+    .prova {
+      grid-template-columns: 1fr;
+    }
+
+    figure {
+      display: none;
+    }
+  }
+</style>

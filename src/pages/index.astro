@@ -8,7 +8,8 @@ import SezioneShowroom from '../components/SezioneShowroom.astro';
 import SezioneSocial from '../components/SezioneSocial.astro';
 import InvitoContatto from '../components/InvitoContatto.astro';
 import IscrizioneAvvisi from '../components/IscrizioneAvvisi.astro';
-import { categorieOrdinate, corsiPubblicati, marchiOrdinati, prodottiPubblicati, novitaPubblicate } from '../lib/catalogo';
+import CardArticolo from '../components/CardArticolo.astro';
+import { approfondimentiPubblicati, categorieOrdinate, corsiPubblicati, marchiOrdinati, prodottiPubblicati, novitaPubblicate } from '../lib/catalogo';
 import { sito, anniAttivita, formatoData, linkWhatsApp } from '../lib/sito';
 import { promozioniAttive, scontoDa } from '../lib/promozioni';
 
@@ -23,6 +24,7 @@ const inOfferta = [...prodotti]
   .sort((a, b) => Number(b.data.in_evidenza) - Number(a.data.in_evidenza))
   .slice(0, 6);
 const novita = (await novitaPubblicate()).slice(0, 3);
+const articoli = (await approfondimentiPubblicati()).slice(0, 3);
 const contaPerCategoria = (id: string) => prodotti.filter((p) => p.data.categoria.id === id).length;
 const whatsapp = linkWhatsApp('Buongiorno, vorrei informazioni sui vostri prodotti.');
 const back4 = prodotti.find((p) => p.data.simulatore === 'back4');
@@ -73,7 +75,7 @@ const punti = [
 
       <div class="hero__visuale">
         <figure class="hero__foto">
-          <img src="/uploads/foto/showroom.webp" alt={`Lo showroom ${sito.nome_breve} ad ${sito.citta}`} width="700" height="1050" />
+          <img src="/uploads/foto/trattamento-schiena.webp" alt="Un fisioterapista tratta la schiena di un paziente con la tecar" width="845" height="598" fetchpriority="high" />
         </figure>
         <div class="hero__carta hero__carta--1">
           <Icona nome="scudo" />
@@ -144,8 +146,8 @@ const punti = [
         <h3>Trova il dispositivo giusto</h3>
         <p>Due domande e ti proponiamo le apparecchiature adatte a te.</p>
       </a>
-      <a class="bento__voce bento__voce--foto appare" href="/prodotti/?categoria=apparecchiature">
-        <img src="/uploads/foto/apparecchiatura.webp" alt="" width="1400" height="933" loading="lazy" decoding="async" />
+      <a class="bento__voce bento__voce--foto appare" href="/dimostrazione/">
+        <img src="/uploads/foto/trattamento-spalla.webp" alt="" width="845" height="598" loading="lazy" decoding="async" />
         <h3>Prenota una dimostrazione</h3>
         <p>Proviamo l’apparecchiatura nel tuo studio o nella nostra sede.</p>
       </a>
@@ -233,6 +235,40 @@ const punti = [
             </a>
           </div>
           <CaroselloProdotti prodotti={inEvidenza} etichetta="Prodotti consigliati" />
+        </div>
+      </section>
+    )
+  }
+
+  <section class="contenitore studio">
+    <a class="studio__carta appare" href="/progetta-studio/">
+      <div>
+        <h2>Guarda il tuo studio prima di arredarlo</h2>
+        <p>Carica la piantina o una foto della stanza, metti lettini, apparecchiature e reformer in misura reale e girali in 3D.</p>
+        <span class="pulsante pulsante--primario">Progetta il tuo studio <Icona nome="freccia" /></span>
+      </div>
+      <img src="/uploads/foto/progetta-studio.webp" alt="Esempio di studio di fisioterapia progettato in 3D" width="1200" height="800" loading="lazy" decoding="async" />
+    </a>
+  </section>
+
+  {
+    articoli.length > 0 && (
+      <section class="sezione">
+        <div class="contenitore">
+          <div class="riga-testa appare">
+            <div>
+              <h2>Approfondimenti</h2>
+              <p class="testo-intro">Un problema alla volta: cosa dicono gli studi, quali esercizi, quali apparecchiature.</p>
+            </div>
+            <a class="pulsante pulsante--contorno" href="/approfondimenti/">
+              Tutti gli articoli <Icona nome="freccia" />
+            </a>
+          </div>
+          <div class="griglia">
+            {articoli.map((a) => (
+              <CardArticolo articolo={a} />
+            ))}
+          </div>
         </div>
       </section>
     )
@@ -378,7 +414,7 @@ const punti = [
 
   .hero__foto {
     margin: 0;
-    aspect-ratio: 4 / 5;
+    aspect-ratio: 1.15;
     border-radius: var(--raggio-grande);
     overflow: hidden;
     border: 1px solid rgb(255 255 255 / 0.12);
@@ -438,6 +474,57 @@ const punti = [
   @keyframes fluttua {
     50% {
       transform: translateY(-8px);
+    }
+  }
+
+  .studio {
+    padding-block: clamp(40px, 6vw, 80px) 0;
+  }
+
+  .studio__carta {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    overflow: hidden;
+    border-radius: var(--raggio-grande);
+    background: var(--blu-900);
+    color: rgb(255 255 255 / 0.85);
+    text-decoration: none;
+  }
+
+  .studio__carta:hover {
+    color: var(--bianco);
+  }
+
+  .studio__carta > div {
+    align-self: center;
+    padding: clamp(28px, 4vw, 56px);
+  }
+
+  .studio__carta h2 {
+    color: var(--bianco);
+  }
+
+  .studio__carta p {
+    margin-bottom: 24px;
+    font-size: 1.05rem;
+  }
+
+  .studio__carta img {
+    width: 100%;
+    height: 100%;
+    min-height: 260px;
+    object-fit: cover;
+  }
+
+  @media (max-width: 860px) {
+    .studio__carta {
+      grid-template-columns: 1fr;
+    }
+
+    .studio__carta img {
+      order: -1;
+      min-height: 0;
+      aspect-ratio: 3 / 2;
     }
   }
 
@@ -552,6 +639,10 @@ const punti = [
 
   .riga-testa h2 {
     margin: 0;
+  }
+
+  .riga-testa h2 + p {
+    margin-top: 12px;
   }
 
   .perche {
@@ -695,6 +786,23 @@ const punti = [
 
     .hero__carta--2 {
       right: 0;
+    }
+
+    .hero__foto {
+      aspect-ratio: 4 / 3;
+    }
+
+    /* la foto è piccola: i riquadri stanno sui bordi e non coprono il trattamento */
+    .hero__carta {
+      padding: 8px 12px;
+    }
+
+    .hero__carta--2 strong {
+      font-size: 1.4rem;
+    }
+
+    .hero__visuale {
+      padding-bottom: 52px;
     }
 
     .hero__carta--1 {

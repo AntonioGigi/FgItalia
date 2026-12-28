@@ -1,0 +1,299 @@
+---
+import Base from '../layouts/Base.astro';
+import TestataPagina from '../components/TestataPagina.astro';
+import { perSottocategoria, prodottiPubblicati } from '../lib/catalogo';
+import { daConfrontare } from '../lib/confronto';
+
+const gruppi = perSottocategoria(daConfrontare(await prodottiPubblicati()));
+---
+
+<Base titolo="Confronta le apparecchiature" descrizione="Metti a confronto fino a tre apparecchiature: potenza, canali, programmi, dotazione e prezzo, una accanto all’altra.">
+  <TestataPagina
+    titolo="Confronta le apparecchiature"
+    testo="Scegli il tipo e metti fino a tre modelli uno accanto all’altro."
+    briciole={[{ href: '/confronta/', testo: 'Confronta' }]}
+  />
+  <section class="contenitore confronto" data-confronto>
+    <label class="confronto__tipo">
+      <span>Cosa vuoi confrontare?</span>
+      <select data-tipo>
+        <option value="">Seleziona…</option>
+        {gruppi.map(([nome, voci]) => <option value={nome}>{nome} ({voci.length})</option>)}
+      </select>
+    </label>
+    <fieldset class="confronto__scelte" data-scelte hidden>
+      <legend>Scegli fino a 3 modelli</legend>
+      <div data-modelli></div>
+    </fieldset>
+    <p class="confronto__stato" role="status" data-stato></p>
+    <div class="confronto__area" data-area hidden>
+      <label class="confronto__solo"><input type="checkbox" data-solo-diversi /> Mostra solo le differenze</label>
+      <div class="confronto__scorri" tabindex="0" role="region" aria-label="Tabella di confronto"><table data-tabella></table></div>
+      <p class="confronto__nota">Dati dichiarati dai produttori. Un trattino vuol dire che il dato non è indicato nella loro scheda, non che la funzione manca.</p>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { MASSIMO_CONFRONTO, righe, sceltaValida, type Scheda } from '../lib/confronto';
+
+  const area = document.querySelector<HTMLElement>('[data-area]')!;
+  const tabella = document.querySelector<HTMLTableElement>('[data-tabella]')!;
+  const tipo = document.querySelector<HTMLSelectElement>('[data-tipo]')!;
+  const scelte = document.querySelector<HTMLElement>('[data-scelte]')!;
+  const modelli = document.querySelector<HTMLElement>('[data-modelli]')!;
+  const stato = document.querySelector<HTMLElement>('[data-stato]')!;
+  const solo = document.querySelector<HTMLInputElement>('[data-solo-diversi]')!;
+  let schede: Scheda[] = [];
+  let scelti: string[] = [];
+
+  const el = <K extends keyof HTMLElementTagNameMap>(nome: K, proprieta: Partial<HTMLElementTagNameMap[K]> = {}, ...figli: (Node | string)[]) => {
+    const e: HTMLElement = Object.assign(document.createElement(nome), proprieta);
+    e.append(...figli);
+    return e as HTMLElementTagNameMap[K];
+  };
+
+  function disegna() {
+    history.replaceState(null, '', scelti.length ? `?p=${scelti.join(',')}` : location.pathname);
+    scelte.hidden = !tipo.value;
+    modelli.replaceChildren(
+      ...schede
+        .filter((s) => s.gruppo === tipo.value)
+        .map((s) => {
+          const casella = el('input', { type: 'checkbox', checked: scelti.includes(s.id), value: s.id });
+          casella.disabled = !casella.checked && scelti.length >= MASSIMO_CONFRONTO;
+          casella.addEventListener('change', () => {
+            scelti = casella.checked ? [...scelti, s.id] : scelti.filter((x) => x !== s.id);
+            disegna();
+            modelli.querySelector<HTMLInputElement>(`input[value="${CSS.escape(s.id)}"]`)?.focus();
+          });
+          return el('label', {}, casella, s.titolo);
+        }),
+    );
+    const viste = scelti.map((id) => schede.find((s) => s.id === id)!);
+    stato.textContent = !tipo.value ? '' : viste.length === 0 ? 'Scegli il primo modello.' : viste.length === 1 ? 'Aggiungi almeno un altro modello per vedere le differenze.' : '';
+    area.hidden = !viste.length;
+    if (!viste.length) return;
+    const testa = el('tr', {}, el('td', {}));
+    for (const s of viste) {
+      const foto = s.immagine ? [el('img', { src: s.immagine, alt: '' })] : [];
+      const cella = el('th', { scope: 'col' }, ...foto, el('a', { href: `/prodotti/${s.id}/` }, s.titolo));
+      if (s.marca) cella.append(el('small', {}, s.marca));
+      testa.append(cella);
+    }
+    const riga = (nome: string, valori: (string | Node)[], diversi = false) => {
+      const r = el('tr', { className: diversi && viste.length > 1 ? 'diversa' : '' }, el('th', { scope: 'row' }, nome));
+      valori.forEach((v) => r.append(el('td', {}, v || '–')));
+      return r;
+    };
+    const cambia = (v: string[]) => new Set(v).size > 1;
+    const corpo = el('tbody');
+    const prezzi = viste.map((s) => s.prezzo);
+    const stati = viste.map((s) => s.disponibilita);
+    if (!solo.checked || cambia(prezzi)) corpo.append(riga('Prezzo', prezzi, cambia(prezzi)));
+    if (!solo.checked || cambia(stati)) corpo.append(riga('Disponibilità', stati, cambia(stati)));
+    for (const r of righe(viste)) if (!solo.checked || r.diversi) corpo.append(riga(r.nome, r.valori, r.diversi));
+    if (viste.some((s) => s.pdf))
+      corpo.append(riga('Scheda tecnica', viste.map((s) => (s.pdf ? el('a', { href: s.pdf, target: '_blank', rel: 'noopener' }, 'Apri il PDF') : ''))));
+    corpo.append(
+      riga(
+        '',
+        viste.map((s) =>
+          s.prova
+            ? el('a', { className: 'pulsante pulsante--primario', href: `/dimostrazione/?p=${s.id}` }, 'Provala')
+            : el('a', { className: 'pulsante pulsante--primario', href: `/prodotti/${s.id}/` }, 'Vai alla scheda'),
+        ),
+      ),
+    );
+    tabella.replaceChildren(el('thead', {}, testa), corpo);
+  }
+
+  tipo.addEventListener('change', () => {
+    scelti = [];
+    disegna();
+  });
+  solo.addEventListener('change', disegna);
+
+  stato.textContent = 'Carico i modelli…';
+  fetch('/api/confronto.json')
+    .then((r) => (r.ok ? r.json() : Promise.reject()))
+    .then((dati: Scheda[]) => {
+      schede = dati;
+      scelti = sceltaValida((new URLSearchParams(location.search).get('p') ?? '').split(','), schede);
+      if (scelti.length) tipo.value = schede.find((s) => s.id === scelti[0])!.gruppo;
+      disegna();
+    })
+    .catch(() => (stato.textContent = 'Non riesco a caricare i modelli: controlla la connessione e ricarica la pagina.'));
+</script>
+
+<style>
+  .confronto {
+    padding-block: 8px clamp(56px, 9vw, 112px);
+  }
+
+  .confronto__tipo span,
+  .confronto__scelte legend {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 700;
+    color: var(--blu-900);
+  }
+
+  .confronto__tipo select {
+    width: min(100%, 420px);
+    padding: 13px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
+    background: var(--bianco);
+    font: inherit;
+  }
+
+  .confronto__scelte {
+    margin: 24px 0 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .confronto__scelte div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .confronto__scelte :global(label) {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    padding: 9px 16px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: 999px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .confronto__scelte :global(label:has(input:checked)) {
+    border-color: var(--blu-900);
+    background: var(--blu-900);
+    color: var(--bianco);
+  }
+
+  .confronto__scelte :global(label:has(input:disabled)) {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .confronto__scelte :global(input) {
+    accent-color: var(--accento);
+  }
+
+  .confronto__stato {
+    min-height: 1.6em;
+    margin: 20px 0 8px;
+    color: var(--grigio-700);
+  }
+
+  .confronto__solo {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+    font-weight: 600;
+  }
+
+  .confronto__scorri {
+    overflow-x: auto;
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio);
+  }
+
+  .confronto__scorri table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  .confronto__scorri :global(th),
+  .confronto__scorri :global(td) {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--bordo);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: break-word;
+  }
+
+  .confronto__scorri :global(tr:last-child > *) {
+    border-bottom: 0;
+  }
+
+  .confronto__scorri :global(thead th) {
+    font-size: 1.1rem;
+  }
+
+  .confronto__scorri :global(thead img) {
+    width: 100%;
+    height: 150px;
+    margin-bottom: 10px;
+    object-fit: contain;
+    mix-blend-mode: multiply;
+  }
+
+  .confronto__scorri :global(thead small) {
+    display: block;
+    font-weight: 500;
+    color: var(--grigio-500);
+  }
+
+  .confronto__scorri :global(tbody th) {
+    font-size: 0.92rem;
+    color: var(--grigio-700);
+    background: var(--blu-50);
+  }
+
+  .confronto__scorri :global(thead td) {
+    width: 190px;
+    background: var(--blu-50);
+  }
+
+  .confronto__scorri :global(.diversa td) {
+    font-weight: 600;
+    color: var(--blu-900);
+  }
+
+  .confronto__nota {
+    margin-top: 12px;
+    font-size: 0.88rem;
+    color: var(--grigio-500);
+  }
+
+  @media (max-width: 760px) {
+    .confronto__scorri table {
+      min-width: 560px;
+    }
+
+    .confronto__scorri :global(thead td) {
+      width: 118px;
+    }
+
+    .confronto__scorri :global(tbody th) {
+      position: sticky;
+      left: 0;
+      font-size: 0.85rem;
+    }
+
+    .confronto__scorri :global(th),
+    .confronto__scorri :global(td) {
+      padding: 12px 10px;
+      font-size: 0.92rem;
+    }
+
+    .confronto__scorri :global(thead img) {
+      height: 90px;
+    }
+
+    .confronto__scorri :global(.pulsante) {
+      padding: 10px 14px;
+      font-size: 0.9rem;
+    }
+  }
+</style>

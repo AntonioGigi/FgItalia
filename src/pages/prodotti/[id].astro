@@ -6,8 +6,11 @@ import AggiuntoCarrello from '../../components/AggiuntoCarrello.astro';
 import Condividi from '../../components/Condividi.astro';
 import CardProdotto from '../../components/CardProdotto.astro';
 import Recensioni from '../../components/Recensioni.astro';
+import ModuloDimostrazione from '../../components/ModuloDimostrazione.astro';
 import SimulatoreBack4 from '../../components/SimulatoreBack4.astro';
-import { prodottiPubblicati, type Prodotto } from '../../lib/catalogo';
+import CardArticolo from '../../components/CardArticolo.astro';
+import { approfondimentiPubblicati, prodottiPubblicati, type Prodotto } from '../../lib/catalogo';
+import { daConfrontare } from '../../lib/confronto';
 import { sito, soloCifre, linkWhatsApp, prezzo, statiDisponibilita, formatoData } from '../../lib/sito';
 import { scontoPer, scontoSu } from '../../lib/promozioni';
 import { euro, prezzoIvatoCent } from '../../lib/negozio';
@@ -49,6 +52,9 @@ const { Content } = await render(prodotto);
 
 const consigliati = consigliatiPer(prodotto, tutti);
 const apparecchiatura = prodotto.data.categoria.id === 'apparecchiature';
+
+const confrontabile = daConfrontare(tutti).some((p) => p.id === prodotto.id);
+const articoli = (await approfondimentiPubblicati()).filter((a) => a.data.prodotti.some((r) => r.id === prodotto.id));
 
 const correlati = tutti
   .filter((p) => p.id !== prodotto.id && p.data.categoria.id === prodotto.data.categoria.id)
@@ -230,6 +236,10 @@ const datiStrutturati = {
               )
             }
             <a class="pulsante pulsante--contorno" href={linkPreventivo}>Richiedi informazioni</a>
+            {confrontabile && <a class="pulsante pulsante--contorno" href={`/confronta/?p=${prodotto.id}`}>Confronta con altri</a>}
+            {['apparecchiature', 'pilates'].includes(prodotto.data.categoria.id) && (
+              <a class="pulsante pulsante--contorno" href={`/progetta-studio/?aggiungi=${prodotto.id}`}>Vedilo nel tuo studio</a>
+            )}
             {
               !whatsapp && sito.telefono && (
                 <a class="pulsante pulsante--contorno" href={`tel:${soloCifre(sito.telefono)}`}>
@@ -293,63 +303,7 @@ const datiStrutturati = {
   {
     apparecchiatura && (
       <dialog class="demo" aria-labelledby="demo-titolo" data-demo>
-        <form method="POST" action="/api/messaggio" class="demo__modulo">
-          <input type="hidden" name="form-name" value="dimostrazione" />
-          <input type="hidden" name="prodotto" value={nomeCompleto} />
-          <p hidden>
-            <label>Non compilare questo campo: <input name="sito-web" tabindex="-1" autocomplete="off" /></label>
-          </p>
-          <div class="demo__testa">
-            <div>
-              <h2 id="demo-titolo">Prenota una dimostrazione</h2>
-              <p>
-                Prova <strong>{titolo}</strong> prima di acquistarlo: veniamo nel tuo studio o lo provi da noi ad Acireale. Ti richiamiamo per fissare
-                giorno e ora.
-              </p>
-            </div>
-            <button type="button" class="demo__chiudi" data-chiudi-demo aria-label="Chiudi">×</button>
-          </div>
-          <fieldset class="demo__dove">
-            <legend>Dove preferisci?</legend>
-            <label><input type="radio" name="dove" value="Nel mio studio" checked /> Nel mio studio</label>
-            <label><input type="radio" name="dove" value="Nella sede FGItalia (Acireale)" /> Nella vostra sede</label>
-          </fieldset>
-          <div class="demo__griglia">
-            <label><span>Nome e cognome *</span><input name="nome" required autocomplete="name" /></label>
-            <label><span>Studio / struttura</span><input name="struttura" autocomplete="organization" /></label>
-            <label><span>Email *</span><input type="email" name="email" required autocomplete="email" /></label>
-            <label><span>Telefono</span><input type="tel" name="telefono" autocomplete="tel" /></label>
-            <fieldset class="demo__indirizzo demo__intero" data-indirizzo-studio>
-              <legend>Indirizzo dello studio</legend>
-              <label class="demo__intero"><span>Via e numero civico *</span><input name="indirizzo" autocomplete="address-line1" data-obbligatorio-studio required /></label>
-              <label><span>Città *</span><input name="citta" autocomplete="address-level2" data-obbligatorio-studio required /></label>
-              <div class="demo__cap-prov">
-                <label><span>CAP</span><input name="cap" inputmode="numeric" maxlength="5" autocomplete="postal-code" /></label>
-                <label><span>Prov.</span><input name="provincia" maxlength="2" autocomplete="address-level1" /></label>
-              </div>
-              <div class="demo__posizione demo__intero">
-                <button type="button" class="pulsante pulsante--contorno" data-usa-posizione>📍 Usa la mia posizione</button>
-                <small data-esito-posizione>Facoltativo: ci aiuta a trovare subito lo studio.</small>
-                <input type="hidden" name="posizione" data-posizione />
-              </div>
-            </fieldset>
-            <label><span>Giorno preferito</span><input type="date" name="giorno" data-giorno /></label>
-            <label>
-              <span>Orario</span>
-              <select name="fascia">
-                <option>Indifferente</option>
-                <option>Mattina</option>
-                <option>Pomeriggio</option>
-              </select>
-            </label>
-            <label class="demo__intero"><span>Note</span><textarea name="messaggio" rows="2" placeholder="Es. trattamenti che fai più spesso, domande…"></textarea></label>
-            <label class="demo__privacy demo__intero">
-              <input type="checkbox" name="privacy" required />
-              <span>Ho letto l’<a href="/privacy/" target="_blank">informativa privacy</a>. *</span>
-            </label>
-          </div>
-          <button class="pulsante pulsante--primario demo__invia" type="submit">Invia la richiesta</button>
-        </form>
+        <ModuloDimostrazione prodotto={nomeCompleto} titolo={titolo} />
       </dialog>
     )
   }
@@ -409,6 +363,21 @@ const datiStrutturati = {
               </div>
             )
           }
+        </div>
+      </section>
+    )
+  }
+
+  {
+    articoli.length > 0 && (
+      <section class="sezione sezione--chiara">
+        <div class="contenitore">
+          <h2>Per approfondire</h2>
+          <div class="griglia">
+            {articoli.map((a) => (
+              <CardArticolo articolo={a} />
+            ))}
+          </div>
         </div>
       </section>
     )
@@ -485,41 +454,6 @@ const datiStrutturati = {
   // ——— prenota una dimostrazione ———
   const demo = document.querySelector<HTMLDialogElement>('[data-demo]');
   if (demo) {
-    const giorno = demo.querySelector<HTMLInputElement>('[data-giorno]');
-    if (giorno) giorno.min = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-
-    // l'indirizzo serve (ed è obbligatorio) solo se la dimostrazione è nello studio del cliente
-    const indirizzo = demo.querySelector<HTMLFieldSetElement>('[data-indirizzo-studio]')!;
-    const aggiornaDove = () => {
-      const nelloStudio = demo.querySelector<HTMLInputElement>('input[name="dove"]:checked')?.value === 'Nel mio studio';
-      indirizzo.hidden = !nelloStudio;
-      indirizzo.disabled = !nelloStudio;
-    };
-    demo.querySelectorAll('input[name="dove"]').forEach((r) => r.addEventListener('change', aggiornaDove));
-    aggiornaDove();
-
-    // posizione dal telefono: si manda solo il punto sulla mappa, niente servizi esterni
-    const esitoPosizione = demo.querySelector<HTMLElement>('[data-esito-posizione]')!;
-    demo.querySelector<HTMLButtonElement>('[data-usa-posizione]')?.addEventListener('click', (e) => {
-      const bottone = e.currentTarget as HTMLButtonElement;
-      if (!navigator.geolocation) return void (esitoPosizione.textContent = 'Il tuo browser non permette di rilevare la posizione.');
-      bottone.disabled = true;
-      esitoPosizione.textContent = 'Rilevo la posizione…';
-      navigator.geolocation.getCurrentPosition(
-        (p) => {
-          const { latitude, longitude, accuracy } = p.coords;
-          demo.querySelector<HTMLInputElement>('[data-posizione]')!.value = `${latitude.toFixed(6)},${longitude.toFixed(6)}`;
-          esitoPosizione.textContent = `✓ Posizione rilevata (precisione circa ${Math.round(accuracy)} m). Compila comunque l’indirizzo.`;
-          esitoPosizione.dataset.ok = '';
-          bottone.disabled = false;
-        },
-        () => {
-          esitoPosizione.textContent = 'Posizione non disponibile: scrivi l’indirizzo qui sopra.';
-          bottone.disabled = false;
-        },
-        { enableHighAccuracy: true, timeout: 10_000 },
-      );
-    });
     document.querySelectorAll('[data-apri-demo]').forEach((b) => b.addEventListener('click', () => demo.showModal()));
     demo.querySelector('[data-chiudi-demo]')?.addEventListener('click', () => demo.close());
     // clic fuori dal riquadro: chiude
@@ -1000,177 +934,12 @@ const datiStrutturati = {
     backdrop-filter: blur(3px);
   }
 
-  .demo__modulo {
-    display: grid;
-    gap: 16px;
-    padding: clamp(20px, 4vw, 32px);
-  }
-
-  .demo__testa {
-    display: flex;
-    gap: 16px;
-    align-items: flex-start;
-  }
-
-  .demo__testa h2 {
-    margin: 0 0 6px;
-    font-size: 1.4rem;
-  }
-
-  .demo__testa p {
-    margin: 0;
-    color: var(--grigio-700);
-  }
-
-  .demo__chiudi {
-    flex-shrink: 0;
-    width: 40px;
-    height: 40px;
-    border: 0;
-    border-radius: 50%;
-    background: var(--grigio-100);
-    font-size: 1.5rem;
-    line-height: 1;
-    cursor: pointer;
-  }
-
-  .demo__dove {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-
-  .demo__dove legend {
-    margin-bottom: 8px;
-    font-size: 0.9rem;
-    font-weight: 600;
-    color: var(--grigio-700);
-  }
-
-  .demo__dove label {
-    display: inline-flex;
-    gap: 8px;
-    align-items: center;
-    padding: 10px 16px;
-    border: 1px solid var(--bordo-campo);
-    border-radius: 999px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .demo__dove label:has(input:checked) {
-    border-color: var(--blu-900);
-    background: var(--blu-50);
-  }
-
-  .demo__indirizzo {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    margin: 0;
-    padding: 14px;
-    border: 1px solid var(--bordo);
-    border-radius: var(--raggio-medio);
-    background: var(--blu-50);
-  }
-
-  .demo__indirizzo[hidden] {
-    display: none;
-  }
-
-  .demo__indirizzo legend {
-    padding: 0 6px;
-    font-size: 0.9rem;
-    font-weight: 700;
-    color: var(--blu-900);
-  }
-
-  .demo__cap-prov {
-    display: grid;
-    grid-template-columns: 1.4fr 1fr;
-    gap: 12px;
-  }
-
-  .demo__posizione {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 12px;
-    align-items: center;
-  }
-
-  .demo__posizione .pulsante {
-    padding: 9px 16px;
-    font-size: 0.9rem;
-  }
-
-  .demo__posizione small {
-    font-size: 0.85rem;
-    color: var(--grigio-500);
-  }
-
-  .demo__posizione small[data-ok] {
-    color: #067647;
-    font-weight: 600;
-  }
-
-  .demo__griglia {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-  }
-
-  .demo__griglia label > span {
-    display: block;
-    margin-bottom: 4px;
-    font-size: 0.88rem;
-    font-weight: 600;
-    color: var(--grigio-700);
-  }
-
-  .demo__griglia input:not([type='checkbox']),
-  .demo__griglia select,
-  .demo__griglia textarea {
-    width: 100%;
-    padding: 11px 13px;
-    border: 1px solid var(--bordo-campo);
-    border-radius: var(--raggio-campo);
-    background: var(--bianco);
-    font: inherit;
-  }
-
-  .demo__intero {
-    grid-column: 1 / -1;
-  }
-
-  .demo__privacy {
-    display: flex;
-    gap: 10px;
-    align-items: flex-start;
-    font-size: 0.9rem;
-  }
-
-  .demo__privacy span {
-    font-weight: 400 !important;
-  }
-
-  .demo__invia {
-    justify-self: start;
-  }
-
   /* ——— barra fissa su telefono ——— */
   .barra-mobile {
     display: none;
   }
 
   @media (max-width: 760px) {
-    .demo__griglia,
-    .demo__indirizzo {
-      grid-template-columns: 1fr;
-    }
-
     .barra-mobile:not([hidden]) {
       position: fixed;
       inset: auto 0 0;

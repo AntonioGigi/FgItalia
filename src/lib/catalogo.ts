@@ -55,3 +55,8 @@ export async function novitaPubblicate() {
   const tutte = await getCollection('novita', ({ data }) => data.pubblicato);
   return tutte.sort((a, b) => b.data.data.getTime() - a.data.data.getTime());
 }
+
+export async function approfondimentiPubblicati() {
+  const tutti = await getCollection('approfondimenti', ({ data }) => data.pubblicato);
+  return tutti.sort((a, b) => b.data.data.getTime() - a.data.data.getTime() || a.id.localeCompare(b.id));
+}

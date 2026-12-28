@@ -1,0 +1,322 @@
+---
+/** Modulo "Prenota una dimostrazione": nella finestra della scheda prodotto e nella pagina /dimostrazione/ */
+interface Props {
+  /** nome completo del prodotto; se manca il cliente lo sceglie dall'elenco */
+  prodotto?: string;
+  titolo?: string;
+  gruppi?: [string, { id: string; nome: string }[]][];
+}
+
+const { prodotto, titolo, gruppi = [] } = Astro.props;
+---
+
+<form method="POST" action="/api/messaggio" class="demo__modulo" data-modulo-demo>
+  <input type="hidden" name="form-name" value="dimostrazione" />
+  {prodotto && <input type="hidden" name="prodotto" value={prodotto} />}
+  <p hidden>
+    <label>Non compilare questo campo: <input name="sito-web" tabindex="-1" autocomplete="off" /></label>
+  </p>
+  {prodotto && (
+  <div class="demo__testa">
+    <div>
+      <h2 id="demo-titolo">Prenota una dimostrazione</h2>
+      <p>
+        Prova <strong>{titolo}</strong> prima di acquistarlo: veniamo nel tuo studio o lo provi da noi ad Acireale. Ti richiamiamo per fissare
+        giorno e ora.
+      </p>
+    </div>
+    <button type="button" class="demo__chiudi" data-chiudi-demo aria-label="Chiudi">×</button>
+  </div>
+  )}
+  {
+    !prodotto && (
+      <label class="demo__scelta">
+        <span>Quale apparecchiatura vuoi provare? *</span>
+        <select name="prodotto" required data-scelta-demo>
+          <option value="">Seleziona…</option>
+          {gruppi.map(([gruppo, voci]) => (
+            <optgroup label={gruppo}>
+              {voci.map((v) => (
+                <option value={v.nome} data-id={v.id}>{v.nome}</option>
+              ))}
+            </optgroup>
+          ))}
+          <option>Non lo so ancora: consigliatemi voi</option>
+        </select>
+      </label>
+    )
+  }
+  <fieldset class="demo__dove">
+    <legend>Dove preferisci?</legend>
+    <label><input type="radio" name="dove" value="Nel mio studio" checked /> Nel mio studio</label>
+    <label><input type="radio" name="dove" value="Nella sede FGItalia (Acireale)" /> Nella vostra sede</label>
+  </fieldset>
+  <div class="demo__griglia">
+    <label><span>Nome e cognome *</span><input name="nome" required autocomplete="name" /></label>
+    <label><span>Studio / struttura</span><input name="struttura" autocomplete="organization" /></label>
+    <label><span>Email *</span><input type="email" name="email" required autocomplete="email" /></label>
+    <label><span>Telefono</span><input type="tel" name="telefono" autocomplete="tel" /></label>
+    <fieldset class="demo__indirizzo demo__intero" data-indirizzo-studio>
+      <legend>Indirizzo dello studio</legend>
+      <label class="demo__intero"><span>Via e numero civico *</span><input name="indirizzo" autocomplete="address-line1" data-obbligatorio-studio required /></label>
+      <label><span>Città *</span><input name="citta" autocomplete="address-level2" data-obbligatorio-studio required /></label>
+      <div class="demo__cap-prov">
+        <label><span>CAP</span><input name="cap" inputmode="numeric" maxlength="5" autocomplete="postal-code" /></label>
+        <label><span>Prov.</span><input name="provincia" maxlength="2" autocomplete="address-level1" /></label>
+      </div>
+      <div class="demo__posizione demo__intero">
+        <button type="button" class="pulsante pulsante--contorno" data-usa-posizione>📍 Usa la mia posizione</button>
+        <small data-esito-posizione>Facoltativo: ci aiuta a trovare subito lo studio.</small>
+        <input type="hidden" name="posizione" data-posizione />
+      </div>
+    </fieldset>
+    <label><span>Giorno preferito</span><input type="date" name="giorno" data-giorno /></label>
+    <label>
+      <span>Orario</span>
+      <select name="fascia">
+        <option>Indifferente</option>
+        <option>Mattina</option>
+        <option>Pomeriggio</option>
+      </select>
+    </label>
+    <label class="demo__intero"><span>Note</span><textarea name="messaggio" rows="2" placeholder="Es. trattamenti che fai più spesso, domande…"></textarea></label>
+    <label class="demo__privacy demo__intero">
+      <input type="checkbox" name="privacy" required />
+      <span>Ho letto l’<a href="/privacy/" target="_blank">informativa privacy</a>. *</span>
+    </label>
+  </div>
+  <button class="pulsante pulsante--primario demo__invia" type="submit">Invia la richiesta</button>
+</form>
+
+<script>
+  const modulo = document.querySelector<HTMLFormElement>('[data-modulo-demo]');
+  if (modulo) {
+  const giorno = modulo.querySelector<HTMLInputElement>('[data-giorno]');
+  if (giorno) giorno.min = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+
+  // l'indirizzo serve (ed è obbligatorio) solo se la dimostrazione è nello studio del cliente
+  const indirizzo = modulo.querySelector<HTMLFieldSetElement>('[data-indirizzo-studio]')!;
+  const aggiornaDove = () => {
+    const nelloStudio = modulo.querySelector<HTMLInputElement>('input[name="dove"]:checked')?.value === 'Nel mio studio';
+    indirizzo.hidden = !nelloStudio;
+    indirizzo.disabled = !nelloStudio;
+  };
+  modulo.querySelectorAll('input[name="dove"]').forEach((r) => r.addEventListener('change', aggiornaDove));
+  aggiornaDove();
+
+  // posizione dal telefono: si manda solo il punto sulla mappa, niente servizi esterni
+  const esitoPosizione = modulo.querySelector<HTMLElement>('[data-esito-posizione]')!;
+  modulo.querySelector<HTMLButtonElement>('[data-usa-posizione]')?.addEventListener('click', (e) => {
+    const bottone = e.currentTarget as HTMLButtonElement;
+    if (!navigator.geolocation) return void (esitoPosizione.textContent = 'Il tuo browser non permette di rilevare la posizione.');
+    bottone.disabled = true;
+    esitoPosizione.textContent = 'Rilevo la posizione…';
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        const { latitude, longitude, accuracy } = p.coords;
+        modulo.querySelector<HTMLInputElement>('[data-posizione]')!.value = `${latitude.toFixed(6)},${longitude.toFixed(6)}`;
+        esitoPosizione.textContent = `✓ Posizione rilevata (precisione circa ${Math.round(accuracy)} m). Compila comunque l’indirizzo.`;
+        esitoPosizione.dataset.ok = '';
+        bottone.disabled = false;
+      },
+      () => {
+        esitoPosizione.textContent = 'Posizione non disponibile: scrivi l’indirizzo qui sopra.';
+        bottone.disabled = false;
+      },
+      { enableHighAccuracy: true, timeout: 10_000 },
+    );
+  });
+
+    // dalla scheda o dal confronto: /dimostrazione/?p=id
+    const scelta = modulo.querySelector<HTMLSelectElement>('[data-scelta-demo]');
+    const id = new URLSearchParams(location.search).get('p');
+    const voce = id && scelta?.querySelector<HTMLOptionElement>(`option[data-id="${CSS.escape(id)}"]`);
+    if (voce) voce.selected = true;
+  }
+</script>
+
+<style>
+  .demo__modulo {
+    display: grid;
+    gap: 16px;
+    padding: clamp(20px, 4vw, 32px);
+  }
+
+  .demo__testa {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+  }
+
+  .demo__testa h2 {
+    margin: 0 0 6px;
+    font-size: 1.4rem;
+  }
+
+  .demo__testa p {
+    margin: 0;
+    color: var(--grigio-700);
+  }
+
+  .demo__chiudi {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--grigio-100);
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .demo__dove {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .demo__dove legend {
+    margin-bottom: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--grigio-700);
+  }
+
+  .demo__dove label {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    padding: 10px 16px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: 999px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .demo__dove label:has(input:checked) {
+    border-color: var(--blu-900);
+    background: var(--blu-50);
+  }
+
+  .demo__indirizzo {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 0;
+    padding: 14px;
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio-medio);
+    background: var(--blu-50);
+  }
+
+  .demo__indirizzo[hidden] {
+    display: none;
+  }
+
+  .demo__indirizzo legend {
+    padding: 0 6px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--blu-900);
+  }
+
+  .demo__cap-prov {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 12px;
+  }
+
+  .demo__posizione {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    align-items: center;
+  }
+
+  .demo__posizione .pulsante {
+    padding: 9px 16px;
+    font-size: 0.9rem;
+  }
+
+  .demo__posizione small {
+    font-size: 0.85rem;
+    color: var(--grigio-500);
+  }
+
+  .demo__posizione small[data-ok] {
+    color: #067647;
+    font-weight: 600;
+  }
+
+  .demo__griglia {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .demo__griglia label > span {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--grigio-700);
+  }
+
+  .demo__griglia input:not([type='checkbox']),
+  .demo__griglia select,
+  .demo__griglia textarea {
+    width: 100%;
+    padding: 11px 13px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
+    background: var(--bianco);
+    font: inherit;
+  }
+
+  .demo__intero {
+    grid-column: 1 / -1;
+  }
+
+  .demo__privacy {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    font-size: 0.9rem;
+  }
+
+  .demo__privacy span {
+    font-weight: 400 !important;
+  }
+
+  .demo__invia {
+    justify-self: start;
+  }
+
+  .demo__scelta span {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--blu-900);
+  }
+
+  .demo__scelta select {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
+    background: var(--bianco);
+    font: inherit;
+  }
+
+  @media (max-width: 760px) {
+    .demo__griglia,
+    .demo__indirizzo {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

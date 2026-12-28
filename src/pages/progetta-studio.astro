@@ -1,0 +1,1019 @@
+---
+import Base from '../layouts/Base.astro';
+import TestataPagina from '../components/TestataPagina.astro';
+import Icona from '../components/Icona.astro';
+import { perSottocategoria, prodottiPubblicati } from '../lib/catalogo';
+import { ARREDI, formaPilates, misure, MODELLI, STANZA, type Elemento } from '../lib/studio';
+
+const prodotti = await prodottiPubblicati();
+const catalogo: Elemento[] = [
+  // le apparecchiature si vedono su un carrello uguale per tutte; quelle tascabili non occupano spazio e non servono qui
+  ...prodotti
+    .filter((p) => p.data.categoria.id === 'apparecchiature')
+    .map((p) => ({ id: p.id, nome: p.data.titolo, forma: 'carrello' as const, l: 0.5, p: 0.5, h: 1.3, gruppo: p.data.sottocategoria ?? 'Apparecchiature' })),
+  ...prodotti
+    .filter((p) => p.data.categoria.id === 'pilates')
+    .flatMap((p) => {
+      const m = misure(p.data.specifiche.find((s) => s.nome.startsWith('Dimensioni'))?.valore ?? '');
+      return m ? [{ id: p.id, nome: p.data.titolo, forma: formaPilates(p.data.titolo, m.alto), l: m.lungo, p: m.largo, h: m.alto, gruppo: `Pilates · ${p.data.sottocategoria}` }] : [];
+    }),
+];
+const gruppi = perSottocategoria(prodotti.filter((p) => p.data.categoria.id === 'apparecchiature')).map(([g]) => g);
+const gruppiPilates = [...new Set(catalogo.filter((c) => c.gruppo?.startsWith('Pilates')).map((c) => c.gruppo!))];
+const pavimenti = [['rovere', 'Rovere'], ['chiaro', 'Legno chiaro'], ['grigio', 'Gres grigio'], ['blu', 'Gomma blu']];
+const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia'], ['azzurro', 'Azzurro']];
+---
+
+<Base titolo="Progetta il tuo studio in 3D" descrizione="Carica la piantina o una foto della stanza e metti lettini, apparecchiature e attrezzi Pilates in misura reale. Gratis, dal browser.">
+  <TestataPagina
+    titolo="Progetta il tuo studio"
+    testo="Metti lettini, apparecchiature e attrezzi in misura reale: nella tua stanza, sulla piantina o sopra una foto."
+    briciole={[{ href: '/progetta-studio/', testo: 'Progetta il tuo studio' }]}
+  />
+
+  <section class="contenitore progetto" data-progetto data-elementi={JSON.stringify(catalogo)}>
+    <div class="progetto__scena">
+      <div class="viste" role="group" aria-label="Vista">
+        <button type="button" data-vista="3d" aria-pressed="true">3D</button>
+        <button type="button" data-vista="alto" aria-pressed="false">Dall’alto</button>
+        <button type="button" data-vista="foto" aria-pressed="false">Sulla mia foto</button>
+      </div>
+      <div class="palco" data-palco>
+        <img class="palco__foto" alt="La foto della tua stanza" data-foto hidden />
+        <canvas tabindex="0" aria-label="Il tuo studio in 3D. Con un oggetto scelto: frecce per spostarlo, R per girarlo, Canc per toglierlo." data-tela></canvas>
+        <div class="palco__punti" data-punti hidden>
+          <svg aria-hidden="true"><polygon data-poligono></polygon></svg>
+          {['davanti a sinistra', 'davanti a destra', 'in fondo a destra', 'in fondo a sinistra'].map((n, i) => (
+            <button type="button" data-punto={i} aria-label={`Angolo ${n}: trascinalo o usa le frecce`}>{i + 1}</button>
+          ))}
+        </div>
+        <div class="palco__vuoto" data-chiedi-foto hidden>
+          <p><strong>Carica una foto della stanza</strong></p>
+          <p>Scattala in piedi da un angolo, con più pavimento possibile.</p>
+          <label class="pulsante pulsante--primario">Scegli la foto<input type="file" accept="image/*" data-carica-foto /></label>
+          <small>La foto resta sul tuo dispositivo: non viene inviata a nessuno.</small>
+        </div>
+        <p class="palco__stato" role="status" data-stato>Preparo la stanza…</p>
+        <div class="comandi" data-comandi hidden>
+          <strong data-nome-scelto></strong>
+          <button type="button" data-azione="gira">Gira</button>
+          <button type="button" data-azione="copia">Copia</button>
+          <button type="button" data-azione="togli">Togli</button>
+        </div>
+      </div>
+      <div class="progetto__sotto">
+        <button type="button" class="pulsante pulsante--contorno" data-annulla disabled>Annulla</button>
+        <button type="button" class="pulsante pulsante--contorno" data-prima-dopo aria-pressed="false" hidden>Vedi com’è ora</button>
+        <button type="button" class="pulsante pulsante--contorno" data-scarica>Scarica l’immagine</button>
+      </div>
+      <p class="progetto__aiuto" data-aiuto>Trascina un oggetto per spostarlo. Trascina lo sfondo per girare la stanza.</p>
+    </div>
+
+    <div class="progetto__pannello">
+      <fieldset data-calibra hidden>
+        <legend>Dimmi dov’è il pavimento</legend>
+        <p>Trascina i quattro punti sugli angoli di un <strong>rettangolo del pavimento</strong> di cui conosci le misure: tutta la stanza, un tappeto, un gruppo di piastrelle.</p>
+        <div class="misure">
+          <label>Larghezza (m)<input type="number" inputmode="decimal" min="0.3" max="30" step="0.05" value="3" data-rett="l" /></label>
+          <label>Profondità (m)<input type="number" inputmode="decimal" min="0.3" max="30" step="0.05" value="3" data-rett="p" /></label>
+        </div>
+        <p class="errore" role="alert" data-errore-punti hidden>I punti non formano un rettangolo sul pavimento: 1 e 2 vanno in basso, 3 e 4 più in fondo.</p>
+        <button type="button" class="pulsante pulsante--primario" data-punti-fatti>Fatto, metti gli oggetti</button>
+      </fieldset>
+      <div class="foto-pronta" data-foto-pronta hidden>
+        <button type="button" class="link" data-ricalibra>Sistema i punti</button>
+        <label class="link">Cambia foto<input type="file" accept="image/*" data-carica-foto /></label>
+      </div>
+
+      <fieldset data-scheda-stanza>
+        <legend>La stanza</legend>
+        <div class="misure">
+          <label>Larghezza (m)<input type="number" inputmode="decimal" min="1.5" max="30" step="0.1" value={STANZA.l} data-misura="l" /></label>
+          <label>Profondità (m)<input type="number" inputmode="decimal" min="1.5" max="30" step="0.1" value={STANZA.p} data-misura="p" /></label>
+          <label>Altezza (m)<input type="number" inputmode="decimal" min="2" max="6" step="0.1" value={STANZA.h} data-misura="h" /></label>
+        </div>
+        <div class="misure misure--due">
+          <label>Pavimento<select data-aspetto="pavimento">{pavimenti.map(([v, n]) => <option value={v}>{n}</option>)}</select></label>
+          <label>Pareti<select data-aspetto="pareti">{pareti.map(([v, n]) => <option value={v}>{n}</option>)}</select></label>
+        </div>
+        <label class="spunta"><input type="checkbox" checked data-pareti /> Mostra le pareti</label>
+        <div class="piantina">
+          <label class="pulsante pulsante--contorno">Carica la piantina<input type="file" accept="image/*" data-carica-pianta /></label>
+          <button type="button" class="link" data-togli-pianta hidden>Togli la piantina</button>
+          <small data-nota-pianta>Foto o immagine (JPG, PNG). Resta sul tuo dispositivo.</small>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Aggiungi</legend>
+        <div class="modelli">
+          <span>Parti da un esempio:</span>
+          {Object.entries(MODELLI).map(([id, m]) => <button type="button" data-modello={id}>{m.nome}</button>)}
+        </div>
+        <label class="aggiungi">
+          <span>Dal nostro catalogo</span>
+          <select data-prodotto>
+            <option value="">Scegli apparecchiatura o attrezzo…</option>
+            {[...gruppi, ...gruppiPilates].map((g) => (
+              <optgroup label={g}>
+                {catalogo.filter((c) => c.gruppo === g).map((c) => <option value={c.id}>{c.nome}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        <p class="aggiungi__titolo">Arredi <small>(misure indicative)</small></p>
+        <div class="arredi">
+          {ARREDI.map((a) => <button type="button" data-arredo={a.id}>{a.nome}</button>)}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Il tuo progetto</legend>
+        <ul class="elenco" data-elenco></ul>
+        <p class="elenco__vuoto" data-elenco-vuoto>Ancora vuoto: aggiungi qualcosa o parti da un esempio.</p>
+        <button type="button" class="pulsante pulsante--primario" data-preventivo disabled>Chiedi un preventivo <Icona nome="freccia" /></button>
+        <button type="button" class="link" data-svuota hidden>Svuota tutto</button>
+      </fieldset>
+    </div>
+    <p class="progetto__nota">
+      È una simulazione per farsi un’idea degli spazi. Gli attrezzi Pilates sono nelle misure del catalogo; le apparecchiature sono disegnate su un carrello
+      generico. Prima dei lavori verifica misure, impianti e requisiti dei locali con un tecnico.
+    </p>
+  </section>
+</Base>
+
+<script>
+  import {
+    ARREDI, leggiProgetto, misuraStanza, MODELLI, riepilogo, STANZA, testoRichiesta, vistaDaFoto,
+    type Elemento, type Oggetto, type Stanza, type Vista,
+  } from '../lib/studio';
+  import type { ModoVista, Studio3D } from '../lib/studio3d';
+
+  const CHIAVE = 'fgitalia-studio';
+  const radice = document.querySelector<HTMLElement>('[data-progetto]')!;
+  const $ = <T extends HTMLElement = HTMLElement>(s: string) => radice.querySelector<T>(`[data-${s}]`)!;
+  const elementi = new Map<string, Elemento>([...ARREDI, ...(JSON.parse(radice.dataset.elementi!) as Elemento[])].map((e) => [e.id, e]));
+  const palco = $('palco');
+  const stato = $('stato');
+  const foto = $<HTMLImageElement>('foto');
+
+  let stanza: Stanza = { ...STANZA };
+  let prossimo = 1;
+  let modo: ModoVista = '3d';
+  let vista: Vista | null = null;
+  let calibra = false;
+  let punti: [number, number][] = [[0.15, 0.92], [0.85, 0.92], [0.7, 0.6], [0.3, 0.6]];
+  let storia: string[] = [];
+  let studio: Studio3D;
+
+  let attesa = 0;
+  const avviso = (testo: string, per = 2200) => {
+    stato.textContent = testo;
+    clearTimeout(attesa);
+    attesa = window.setTimeout(() => (stato.textContent = ''), per);
+  };
+
+  const salvato = () => JSON.stringify({ stanza, oggetti: studio.oggetti.map(({ id, x, z, r }) => ({ id, x, z, r })) });
+  const salva = () => {
+    try {
+      localStorage.setItem(CHIAVE, salvato());
+    } catch {
+      /* navigazione privata */
+    }
+  };
+  /** Da chiamare prima di ogni modifica: "Annulla" torna qui */
+  const ricorda = () => {
+    storia = [...storia.slice(-29), salvato()];
+    $<HTMLButtonElement>('annulla').disabled = false;
+  };
+  const scelto = () => studio.oggetti.find((o) => o.n === studio.scelto);
+
+  function aggiornaPannello() {
+    const o = scelto();
+    $('comandi').hidden = !o || calibra;
+    if (o) $('nome-scelto').textContent = elementi.get(o.id)!.nome + (studio.tocca(o) ? ' · si sovrappone' : '');
+    const { prodotti, arredi } = riepilogo(studio.oggetti, elementi);
+    $('elenco').replaceChildren(
+      ...[...prodotti, ...arredi].map(({ elemento, n }) => {
+        const riga = document.createElement('li');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = elemento.nome;
+        b.addEventListener('click', () => {
+          // se ce n'è più di uno, a ogni clic si passa al successivo
+          const uguali = studio.oggetti.filter((x) => x.id === elemento.id);
+          studio.scelto = uguali[(uguali.findIndex((x) => x.n === studio.scelto) + 1) % uguali.length].n;
+          studio.aggiorna();
+          aggiornaPannello();
+        });
+        const q = document.createElement('span');
+        q.textContent = `${n} ×`;
+        riga.append(q, b);
+        return riga;
+      }),
+    );
+    const vuoto = !studio.oggetti.length;
+    $('elenco-vuoto').hidden = !vuoto;
+    $('svuota').hidden = vuoto;
+    $<HTMLButtonElement>('preventivo').disabled = vuoto;
+  }
+
+  function dopo() {
+    studio.aggiorna();
+    aggiornaPannello();
+    salva();
+  }
+
+  function campiStanza() {
+    for (const k of ['l', 'p', 'h'] as const) radice.querySelector<HTMLInputElement>(`[data-misura="${k}"]`)!.value = String(stanza[k]);
+    for (const k of ['pavimento', 'pareti'] as const) radice.querySelector<HTMLSelectElement>(`[data-aspetto="${k}"]`)!.value = stanza[k];
+    $<HTMLInputElement>('pareti').checked = stanza.conPareti;
+  }
+
+  function carica(p: { stanza: Stanza; oggetti: Omit<Oggetto, 'n'>[] }) {
+    stanza = p.stanza;
+    studio.scelto = null;
+    studio.oggetti = p.oggetti.map((o) => ({ ...o, n: prossimo++ }));
+    campiStanza();
+    studio.mostraStanza(stanza);
+    dopo();
+  }
+
+  function aggiungi(id: string) {
+    const e = elementi.get(id);
+    if (!e) return;
+    ricorda();
+    // il primo posto libero partendo dal centro, così non finiscono tutti uno sull'altro
+    const prove = [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1].flatMap((z) => [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1].map((x) => [x, z]));
+    prove.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+    const prova = ([x, z]: number[]) => studio.sistema({ n: prossimo, id, x, z, r: 0 });
+    const o = prove.map(prova).find((c) => !studio.tocca(c)) ?? prova([0, 0]);
+    prossimo++;
+    studio.oggetti.push(o);
+    studio.scelto = o.n;
+    dopo();
+    avviso(`${e.nome} aggiunto`);
+  }
+
+  function sposta(cambia: Partial<Oggetto>) {
+    const i = studio.oggetti.findIndex((o) => o.n === studio.scelto);
+    if (i < 0) return;
+    ricorda();
+    studio.oggetti[i] = studio.sistema({ ...studio.oggetti[i], ...cambia });
+    dopo();
+  }
+
+  const azioni = {
+    gira: () => sposta({ r: ((scelto()?.r ?? 0) + 45) % 360 }),
+    copia: () => scelto() && aggiungi(scelto()!.id),
+    togli: () => {
+      if (!scelto()) return;
+      ricorda();
+      studio.oggetti = studio.oggetti.filter((o) => o.n !== studio.scelto);
+      studio.scelto = null;
+      dopo();
+    },
+  };
+
+  // ——— viste ———
+  function mostra(nuovo: ModoVista) {
+    modo = nuovo;
+    const suFoto = modo === 'foto';
+    const haFoto = !!foto.src;
+    calibra = suFoto && haFoto && (calibra || !vista);
+    radice.querySelectorAll<HTMLElement>('[data-vista]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.vista === modo)));
+    $('chiedi-foto').hidden = !suFoto || haFoto;
+    foto.hidden = !suFoto || !haFoto;
+    $('punti').hidden = !calibra;
+    $('calibra').hidden = !calibra;
+    $('foto-pronta').hidden = !suFoto || !haFoto || calibra;
+    $('scheda-stanza').hidden = suFoto;
+    $('prima-dopo').hidden = !suFoto || !haFoto || calibra;
+    $('prima-dopo').setAttribute('aria-pressed', 'false');
+    $('prima-dopo').textContent = 'Vedi com’è ora';
+    // con la foto il riquadro prende le sue proporzioni, altrimenti la prospettiva non torna
+    palco.style.aspectRatio = suFoto && haFoto ? `${foto.naturalWidth} / ${foto.naturalHeight}` : '';
+    palco.classList.toggle('palco--foto', suFoto && haFoto);
+    $('tela').hidden = suFoto && (!haFoto || calibra);
+    $('aiuto').textContent = suFoto
+      ? 'Trascina gli oggetti sulla foto. “Vedi com’è ora” li nasconde per confrontare prima e dopo.'
+      : 'Trascina un oggetto per spostarlo. Trascina lo sfondo per girare la stanza.';
+    studio.mostraOggetti(true);
+    if (!suFoto || (vista && !calibra)) studio.guarda(modo, vista, { l: foto.naturalWidth, h: foto.naturalHeight });
+    studio.aggiorna();
+    aggiornaPannello();
+    disegnaPunti();
+  }
+
+  /** Riduce le foto grandi e raddrizza quelle scattate in verticale */
+  async function leggiImmagine(file: File): Promise<HTMLCanvasElement> {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k);
+      c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+      return c;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  const nonLetta = 'Non riesco ad aprire questo file: usa una foto JPG o PNG (di un PDF puoi fare uno screenshot).';
+
+  radice.querySelectorAll<HTMLInputElement>('[data-carica-foto]').forEach((campo) =>
+    campo.addEventListener('change', async () => {
+      const file = campo.files?.[0];
+      campo.value = '';
+      if (!file) return;
+      try {
+        const c = await leggiImmagine(file);
+        const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.9));
+        if (foto.src) URL.revokeObjectURL(foto.src);
+        foto.src = URL.createObjectURL(blob!);
+        await foto.decode();
+        vista = null;
+        calibra = true;
+        stato.textContent = '';
+        mostra('foto');
+      } catch {
+        avviso(nonLetta, 8000);
+      }
+    }),
+  );
+
+  // ——— i quattro punti sul pavimento ———
+  const bottoni = [...radice.querySelectorAll<HTMLButtonElement>('[data-punto]')];
+  function disegnaPunti() {
+    bottoni.forEach((b, i) => {
+      b.style.left = `${punti[i][0] * 100}%`;
+      b.style.top = `${punti[i][1] * 100}%`;
+    });
+    const { clientWidth: l, clientHeight: h } = palco;
+    radice.querySelector('[data-poligono]')!.setAttribute('points', punti.map(([x, y]) => `${x * l},${y * h}`).join(' '));
+  }
+  bottoni.forEach((b, i) => {
+    const metti = (x: number, y: number) => {
+      punti[i] = [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))];
+      $('errore-punti').hidden = true;
+      disegnaPunti();
+    };
+    b.addEventListener('pointerdown', (e) => b.setPointerCapture(e.pointerId));
+    b.addEventListener('pointermove', (e) => {
+      if (!b.hasPointerCapture(e.pointerId)) return;
+      const r = palco.getBoundingClientRect();
+      metti((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+    });
+    b.addEventListener('keydown', (e) => {
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      metti(punti[i][0] + d[0] * 0.005, punti[i][1] + d[1] * 0.005);
+    });
+  });
+  new ResizeObserver(disegnaPunti).observe(palco);
+  $('punti-fatti').addEventListener('click', () => {
+    const lato = (k: string) => Math.min(30, Math.max(0.3, Number(radice.querySelector<HTMLInputElement>(`[data-rett="${k}"]`)!.value) || 3));
+    const { naturalWidth: l, naturalHeight: h } = foto;
+    const trovata = vistaDaFoto(punti.map(([x, y]) => [x * l, y * h]), { l: lato('l'), p: lato('p') }, { l, h });
+    $('errore-punti').hidden = !!trovata;
+    if (!trovata) return;
+    vista = trovata;
+    calibra = false;
+    mostra('foto');
+  });
+  $('ricalibra').addEventListener('click', () => {
+    calibra = true;
+    mostra('foto');
+  });
+  $('prima-dopo').addEventListener('click', (e) => {
+    const b = e.currentTarget as HTMLElement;
+    const nascosti = b.getAttribute('aria-pressed') !== 'true';
+    b.setAttribute('aria-pressed', String(nascosti));
+    b.textContent = nascosti ? 'Vedi come diventa' : 'Vedi com’è ora';
+    studio.mostraOggetti(!nascosti);
+  });
+
+  async function avvia() {
+    const { Studio3D, comeTrama } = await import('../lib/studio3d');
+    studio = new Studio3D($<HTMLCanvasElement>('tela'), elementi, { scelta: aggiornaPannello, inizio: ricorda, mosso: dopo });
+    let testo: string | null = null;
+    try {
+      testo = localStorage.getItem(CHIAVE);
+    } catch {
+      /* navigazione privata */
+    }
+    const p = leggiProgetto(testo, elementi);
+    const esempio = (m: (typeof MODELLI)[string]) => ({ stanza: { ...STANZA, ...m.stanza }, oggetti: m.oggetti.filter((o) => elementi.has(o.id)) });
+    carica(p ?? esempio(MODELLI.base));
+    mostra('3d');
+    stato.textContent = '';
+
+    radice.querySelectorAll<HTMLElement>('[data-vista]').forEach((b) => b.addEventListener('click', () => mostra(b.dataset.vista as ModoVista)));
+    radice.querySelectorAll<HTMLElement>('[data-azione]').forEach((b) => b.addEventListener('click', () => azioni[b.dataset.azione as keyof typeof azioni]()));
+    radice.querySelectorAll<HTMLElement>('[data-arredo]').forEach((b) => b.addEventListener('click', () => aggiungi(b.dataset.arredo!)));
+    const menu = $<HTMLSelectElement>('prodotto');
+    menu.addEventListener('change', () => {
+      aggiungi(menu.value);
+      menu.value = '';
+    });
+    radice.querySelectorAll<HTMLElement>('[data-modello]').forEach((b) =>
+      b.addEventListener('click', () => {
+        ricorda();
+        togliPianta();
+        carica(esempio(MODELLI[b.dataset.modello!]));
+        if (modo !== 'foto') mostra(modo);
+      }),
+    );
+    const cambiaStanza = (nuova: Partial<Stanza>) => {
+      ricorda();
+      stanza = { ...stanza, ...nuova };
+      studio.mostraStanza(stanza);
+      studio.oggetti = studio.oggetti.map((o) => studio.sistema(o));
+      campiStanza();
+      dopo();
+    };
+    radice.querySelectorAll<HTMLInputElement>('[data-misura]').forEach((c) =>
+      c.addEventListener('change', () => {
+        const k = c.dataset.misura as 'l' | 'p' | 'h';
+        cambiaStanza({ [k]: misuraStanza[k](c.value) });
+        studio.guarda(modo);
+      }),
+    );
+    radice.querySelectorAll<HTMLSelectElement>('[data-aspetto]').forEach((c) => c.addEventListener('change', () => cambiaStanza({ [c.dataset.aspetto!]: c.value })));
+    $<HTMLInputElement>('pareti').addEventListener('change', (e) => cambiaStanza({ conPareti: (e.target as HTMLInputElement).checked }));
+
+    function togliPianta() {
+      studio.mostraStanza(stanza, null);
+      $('togli-pianta').hidden = true;
+      $('nota-pianta').textContent = 'Foto o immagine (JPG, PNG). Resta sul tuo dispositivo.';
+    }
+    const pianta = $<HTMLInputElement>('carica-pianta');
+    pianta.addEventListener('change', async () => {
+      const file = pianta.files?.[0];
+      pianta.value = '';
+      if (!file) return;
+      try {
+        const c = await leggiImmagine(file);
+        // si tiene la larghezza e si ricava la profondità dalle proporzioni; i muri sono già sul disegno
+        cambiaStanza({ p: misuraStanza.p(Math.round((stanza.l * c.height * 10) / c.width) / 10), conPareti: false });
+        studio.mostraStanza(stanza, comeTrama(c));
+        $('togli-pianta').hidden = false;
+        $('nota-pianta').textContent = 'Scrivi in “Larghezza” quanti metri è larga tutta l’immagine e poi controlla la profondità.';
+        mostra('alto');
+      } catch {
+        avviso(nonLetta, 8000);
+      }
+    });
+    $('togli-pianta').addEventListener('click', () => {
+      togliPianta();
+      cambiaStanza({ conPareti: true });
+    });
+
+    $('annulla').addEventListener('click', () => {
+      const prima = leggiProgetto(storia.pop() ?? null, elementi);
+      if (prima) carica(prima);
+      $<HTMLButtonElement>('annulla').disabled = !storia.length;
+    });
+    $('svuota').addEventListener('click', () => {
+      ricorda();
+      studio.oggetti = [];
+      studio.scelto = null;
+      dopo();
+    });
+    $('scarica').addEventListener('click', async () => {
+      if (modo === 'foto' && !vista) return avviso('Prima carica la foto e sistema i punti.', 5000);
+      const blob = await studio.immagine(modo === 'foto' ? foto : undefined);
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'il-mio-studio-fgitalia.jpg';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    });
+    $('preventivo').addEventListener('click', () => {
+      try {
+        sessionStorage.setItem('fgitalia-studio-richiesta', testoRichiesta(stanza, studio.oggetti, elementi));
+      } catch {
+        /* navigazione privata: il modulo si apre vuoto */
+      }
+      location.href = '/contatti/?studio=1#preventivo';
+    });
+    $('tela').addEventListener('keydown', (e) => {
+      const o = scelto();
+      const passo = e.shiftKey ? 0.5 : 0.1;
+      const mosse: Record<string, () => void> = {
+        ArrowLeft: () => sposta({ x: o!.x - passo }),
+        ArrowRight: () => sposta({ x: o!.x + passo }),
+        ArrowUp: () => sposta({ z: o!.z - passo }),
+        ArrowDown: () => sposta({ z: o!.z + passo }),
+        r: azioni.gira,
+        R: azioni.gira,
+        Delete: azioni.togli,
+        Backspace: azioni.togli,
+      };
+      if (!o || !mosse[e.key]) return;
+      e.preventDefault();
+      mosse[e.key]();
+    });
+    // da una scheda prodotto: "Vedilo nel tuo studio"
+    const daAggiungere = new URLSearchParams(location.search).get('aggiungi');
+    if (daAggiungere) {
+      aggiungi(daAggiungere);
+      history.replaceState(null, '', location.pathname);
+    }
+    radice.dataset.pronto = '';
+  }
+
+  avvia().catch(() => {
+    stato.textContent = 'Il tuo browser non riesce a mostrare il 3D. Prova ad aggiornarlo o usa un altro dispositivo.';
+  });
+</script>
+
+<style>
+  .progetto {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 370px;
+    gap: 24px 28px;
+    align-items: start;
+    padding-block: 0 clamp(56px, 9vw, 112px);
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  .progetto__scena {
+    position: sticky;
+    top: 92px;
+  }
+
+  .viste {
+    display: inline-flex;
+    gap: 4px;
+    margin-bottom: 12px;
+    padding: 4px;
+    border-radius: 999px;
+    background: var(--blu-100);
+  }
+
+  .viste button {
+    padding: 9px 18px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--blu-800);
+    cursor: pointer;
+  }
+
+  .viste button[aria-pressed='true'] {
+    background: var(--blu-900);
+    color: var(--bianco);
+  }
+
+  .palco {
+    position: relative;
+    height: min(62vh, 620px);
+    overflow: hidden;
+    border-radius: var(--raggio-grande);
+    background: linear-gradient(180deg, #e9eff5, #f6f8fa);
+  }
+
+  .palco--foto {
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 68vh;
+    margin-inline: auto;
+    border-radius: var(--raggio);
+  }
+
+  .palco canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .palco canvas:focus-visible {
+    outline-offset: -4px;
+    border-radius: var(--raggio-grande);
+  }
+
+  .palco__foto {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .palco__punti,
+  .palco__punti svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .palco__punti polygon {
+    fill: rgb(224 160 48 / 0.28);
+    stroke: var(--accento);
+    stroke-width: 3;
+  }
+
+  .palco__punti button {
+    position: absolute;
+    width: 44px;
+    height: 44px;
+    margin: -22px 0 0 -22px;
+    border: 3px solid var(--bianco);
+    border-radius: 50%;
+    background: var(--blu-900);
+    font: inherit;
+    font-weight: 800;
+    color: var(--bianco);
+    box-shadow: var(--ombra-forte);
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .palco__vuoto {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+  }
+
+  .palco__vuoto p {
+    margin: 0;
+  }
+
+  .palco__vuoto strong {
+    font-size: 1.2rem;
+    color: var(--blu-900);
+  }
+
+  .palco__vuoto .pulsante {
+    margin-block: 10px;
+  }
+
+  small {
+    color: var(--grigio-500);
+  }
+
+  .palco__stato {
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    max-width: 90%;
+    margin: 0;
+    padding: 6px 16px;
+    border-radius: 999px;
+    background: var(--bianco);
+    font-size: 0.9rem;
+    font-weight: 600;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  .palco__stato:empty {
+    display: none;
+  }
+
+  .comandi {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    width: max-content;
+    max-width: calc(100% - 20px);
+    padding: 6px 6px 6px 18px;
+    border-radius: 999px;
+    background: var(--blu-900);
+    color: var(--bianco);
+    transform: translateX(-50%);
+  }
+
+  .comandi strong {
+    overflow: hidden;
+    margin-right: 6px;
+    font-size: 0.92rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .comandi button {
+    flex-shrink: 0;
+    padding: 9px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.14);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--bianco);
+    cursor: pointer;
+  }
+
+  .comandi button:hover {
+    background: var(--accento);
+    color: var(--blu-900);
+  }
+
+  .progetto__sotto {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .progetto__sotto .pulsante {
+    padding: 10px 18px;
+    font-size: 0.95rem;
+  }
+
+  .pulsante:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .progetto__aiuto {
+    margin: 10px 0 0;
+    font-size: 0.92rem;
+    color: var(--grigio-700);
+  }
+
+  .progetto__pannello {
+    display: grid;
+    gap: 16px;
+  }
+
+  fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 20px;
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio);
+    background: var(--bianco);
+  }
+
+  legend {
+    float: left;
+    width: 100%;
+    margin-bottom: 14px;
+    padding: 0;
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: var(--blu-900);
+  }
+
+  legend + * {
+    clear: both;
+  }
+
+  fieldset p {
+    font-size: 0.95rem;
+    color: var(--grigio-700);
+  }
+
+  .misure {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .misure label,
+  .aggiungi {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--grigio-700);
+  }
+
+  .misure input,
+  select {
+    width: 100%;
+    margin-top: 4px;
+    padding: 10px 12px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
+    background: var(--bianco);
+    font: inherit;
+    font-size: 1rem;
+    color: var(--grigio-900);
+  }
+
+  .spunta {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .piantina {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    align-items: center;
+    margin-top: 14px;
+  }
+
+  .piantina .pulsante {
+    padding: 10px 18px;
+    font-size: 0.95rem;
+  }
+
+  .piantina small {
+    flex-basis: 100%;
+    font-size: 0.85rem;
+  }
+
+  input[type='file'] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  label:has(input[type='file']) {
+    position: relative;
+    cursor: pointer;
+  }
+
+  label:has(input[type='file']:focus-visible) {
+    outline: 3px solid var(--accento);
+    outline-offset: 3px;
+  }
+
+  .link {
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--blu-600);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+
+  .foto-pronta {
+    display: flex;
+    gap: 20px;
+  }
+
+  .errore {
+    padding: 10px 14px;
+    border-radius: var(--raggio-sm);
+    background: #fef3f2;
+    font-weight: 600;
+    color: #b42318;
+  }
+
+  .modelli,
+  .arredi {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .modelli {
+    margin-bottom: 16px;
+  }
+
+  .modelli span {
+    flex-basis: 100%;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--grigio-700);
+  }
+
+  .modelli button,
+  .arredi button {
+    padding: 8px 14px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: 999px;
+    background: var(--bianco);
+    font: inherit;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--blu-900);
+    cursor: pointer;
+  }
+
+  .modelli button {
+    border-color: transparent;
+    background: var(--accento-chiaro);
+  }
+
+  .modelli button:hover,
+  .arredi button:hover {
+    border-color: var(--blu-900);
+  }
+
+  .aggiungi__titolo {
+    margin: 16px 0 8px;
+    font-weight: 600;
+  }
+
+  .elenco {
+    display: grid;
+    gap: 4px;
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .elenco :global(li) {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+  }
+
+  .elenco :global(span) {
+    min-width: 32px;
+    font-weight: 700;
+    color: var(--grigio-500);
+  }
+
+  .elenco :global(button) {
+    padding: 3px 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    color: var(--blu-900);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .elenco :global(button:hover) {
+    text-decoration: underline;
+  }
+
+  [data-svuota] {
+    display: block;
+    margin-top: 12px;
+  }
+
+  .progetto__nota {
+    grid-column: 1 / -1;
+    max-width: 90ch;
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--grigio-500);
+  }
+
+  @media (max-width: 960px) {
+    .progetto {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .progetto__scena {
+      position: static;
+    }
+
+    .palco:not(.palco--foto) {
+      height: min(56vh, 460px);
+    }
+  }
+
+  @media (max-width: 560px) {
+    .viste {
+      display: flex;
+    }
+
+    .viste button {
+      flex: 1 1 auto;
+      padding-inline: 6px;
+      font-size: 0.9rem;
+      white-space: nowrap;
+    }
+
+    .comandi {
+      padding-left: 14px;
+    }
+
+    .comandi button {
+      padding: 10px 11px;
+    }
+  }
+</style>

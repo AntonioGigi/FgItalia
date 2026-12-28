@@ -182,6 +182,37 @@ collections:
       - { label: Pubblicato, name: pubblicato, widget: boolean, default: true }
       - { label: Testo, name: body, widget: markdown }
 
+  - name: approfondimenti
+    label: Approfondimenti
+    label_singular: Approfondimento
+    description: Articoli su un problema trattato con esercizi e apparecchiature. In fondo compaiono i prodotti che scegli.
+    folder: src/content/approfondimenti
+    create: true
+    extension: md
+    slug: '{{titolo}}'
+    summary: '{{titolo}} ({{data | date("DD/MM/YYYY")}})'
+    sortable_fields: [data, titolo]
+    fields:
+      - { label: Titolo, name: titolo, widget: string, hint: 'Es. Dolore alla spalla: esercizio e laser' }
+      - { label: Data, name: data, widget: datetime, time_format: false, date_format: DD/MM/YYYY, format: YYYY-MM-DD }
+      - { label: Argomento, name: argomento, widget: string, required: false, hint: 'Es. Schiena, Spalla, Ginocchio' }
+      - { label: Foto, name: immagine, widget: image, required: false, hint: 'Orizzontale. Solo foto vostre o che il produttore vi ha autorizzato a usare.' }
+      - { label: Di chi è la foto, name: credito_foto, widget: string, required: false, hint: 'Es. Winback. Vuoto se è vostra.' }
+      - { label: Riassunto, name: riassunto, widget: text }
+      - { label: Autore, name: autore, widget: string, required: false, hint: 'Es. Dott.ssa Rossi, fisioterapista' }
+      - { label: Testo, name: body, widget: markdown }
+      - { label: Prodotti collegati, name: prodotti, widget: relation, collection: prodotti, search_fields: [titolo], value_field: '{{slug}}', display_fields: [titolo], multiple: true, required: false }
+      - label: Fonti
+        name: fonti
+        widget: list
+        required: false
+        summary: '{{fields.titolo}}'
+        hint: 'Gli studi su cui si basa l’articolo: chi legge è un professionista e li cerca.'
+        fields:
+          - { label: Titolo, name: titolo, widget: string }
+          - { label: Link, name: link, widget: string, required: false }
+      - { label: Pubblicato, name: pubblicato, widget: boolean, default: true }
+
   - name: promozioni
     label: Promozioni
     label_singular: Promozione

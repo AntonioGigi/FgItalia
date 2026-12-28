@@ -12,7 +12,7 @@ specifiche:
     valore: "2 W"
   - nome: "Protocolli"
     valore: "40 a 808 nm"
-  - nome: "In dotazione"
+  - nome: "Dotazione"
     valore: "Manipolo Black 808 nm; ottica Ø 11 mm"
   - nome: "Display"
     valore: "2,6″"

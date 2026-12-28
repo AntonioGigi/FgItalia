@@ -1,0 +1,33 @@
+---
+import Base from '../../layouts/Base.astro';
+import TestataPagina from '../../components/TestataPagina.astro';
+import CardArticolo from '../../components/CardArticolo.astro';
+import IscrizioneAvvisi from '../../components/IscrizioneAvvisi.astro';
+import { approfondimentiPubblicati } from '../../lib/catalogo';
+
+const articoli = await approfondimentiPubblicati();
+---
+
+<Base titolo="Approfondimenti" descrizione="Articoli per fisioterapisti: un problema, cosa dicono gli studi, quali esercizi e quali apparecchiature usare.">
+  <TestataPagina
+    titolo="Approfondimenti"
+    testo="Un problema alla volta: cosa dicono gli studi, quali esercizi e quali apparecchiature possono aiutare."
+    briciole={[{ href: '/approfondimenti/', testo: 'Approfondimenti' }]}
+  />
+  <section class="contenitore elenco">
+    {articoli.length ? <div class="griglia">{articoli.map((a) => <CardArticolo articolo={a} />)}</div> : <p>I primi articoli arrivano presto.</p>}
+    <IscrizioneAvvisi />
+  </section>
+</Base>
+
+<style>
+  .elenco {
+    display: grid;
+    gap: clamp(40px, 6vw, 72px);
+    padding-block: 8px clamp(56px, 9vw, 112px);
+  }
+
+  .griglia {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  }
+</style>

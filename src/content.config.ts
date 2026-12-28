@@ -98,6 +98,22 @@ const novita = defineCollection({
   }),
 });
 
+/** Articoli su un tema trattato con apparecchiature ed esercizi, collegati ai prodotti del catalogo */
+const approfondimenti = defineCollection({
+  loader: glob({ pattern: '*.md', base: './src/content/approfondimenti' }),
+  schema: z.object({
+    titolo: z.string(),
+    data: z.coerce.date(),
+    argomento: vuotoComeAssente(z.string()),
+    immagine: vuotoComeAssente(z.string()),
+    credito_foto: vuotoComeAssente(z.string()),
+    riassunto: z.string(),
+    autore: vuotoComeAssente(z.string()),
+    prodotti: z.preprocess((v) => v ?? [], z.array(reference('prodotti'))),
+    fonti: z.preprocess((v) => v ?? [], z.array(z.object({ titolo: z.string(), link: vuotoComeAssente(z.url({ protocol: /^https?$/ })) }))),
+    pubblicato: z.boolean().default(true),
+  }),
+});
 const corsi = defineCollection({
   loader: glob({ pattern: '*.md', base: './src/content/corsi' }),
   schema: z.object({
@@ -138,4 +154,4 @@ const promozioni = defineCollection({
   }),
 });
 
-export const collections = { categorie, marchi, prodotti, novita, corsi, promozioni };
+export const collections = { categorie, marchi, prodotti, novita, approfondimenti, corsi, promozioni };

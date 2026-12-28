@@ -11,6 +11,27 @@ immagini:
 scheda_pdf: "/uploads/schede/ITA-0821.D_Physiolaser-12.0-Pro.pdf"
 in_evidenza: true
 pubblicato: true
+specifiche:
+  - nome: "Potenza"
+    valore: "12 W ±20%"
+  - nome: "Lunghezza d’onda"
+    valore: "808 nm (980 e 1064 nm opzionali)"
+  - nome: "Sorgente laser"
+    valore: "Diodo GaAlAs, classe 4"
+  - nome: "Frequenza"
+    valore: "Fino a 10.000 Hz"
+  - nome: "Ottica"
+    valore: "Ø 11 e 22 mm"
+  - nome: "Display"
+    valore: "2,6″ retroilluminato"
+  - nome: "Alimentazione"
+    valore: "Rete e batteria ricaricabile"
+  - nome: "Dimensioni"
+    valore: "220 × 170 × 60 mm"
+  - nome: "Peso"
+    valore: "790 g"
+  - nome: "Dotazione"
+    valore: "Manipolo laser 808 nm con ottiche da 11 e 22 mm, 2 occhiali protettivi, pulsante di emergenza, alimentatore, valigetta, manuale"
 ---
 
 I 12w di potenza massima permetteranno trattamenti rapidi ed efficaci anche su zone del corpo più estese, utilizzando l’ottica da 22 mm in dotazione con il dispositivo. la ricca libreria di programmi garantisce inoltre al professionista di trattare qualsiasi disturbo muscolo-scheletrico e alcune problematiche riferite a ferite e ulcere della pelle.

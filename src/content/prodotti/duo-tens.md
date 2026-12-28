@@ -9,7 +9,7 @@ immagini: []
 specifiche:
   - nome: "Canali"
     valore: "2 indipendenti / 4 elettrodi"
-  - nome: "Intensità max / canale"
+  - nome: "Intensità massima"
     valore: "100 mA"
   - nome: "Frequenza"
     valore: "1–150 Hz"

@@ -8,7 +8,7 @@ immagini:
   - /uploads/prodotti/lambda-yag.webp
   - /uploads/prodotti/lambda-yag-2.webp
 specifiche:
-  - nome: "Potenza laser"
+  - nome: "Potenza"
     valore: "Fino a 10 W"
   - nome: "Lunghezza d’onda"
     valore: "1064 nm"
