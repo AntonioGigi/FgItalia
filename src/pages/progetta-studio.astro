@@ -1,4 +1,5 @@
 ---
+import { existsSync } from 'node:fs';
 import Base from '../layouts/Base.astro';
 import TestataPagina from '../components/TestataPagina.astro';
 import Icona from '../components/Icona.astro';
@@ -7,15 +8,23 @@ import { ARREDI, formaPilates, misure, MODELLI, STANZA, type Elemento } from '..
 
 const prodotti = await prodottiPubblicati();
 const catalogo: Elemento[] = [
-  // le apparecchiature si vedono su un carrello uguale per tutte; quelle tascabili non occupano spazio e non servono qui
+  // le foto scontornate stanno in public/uploads/studio/<id>.webp; a un prodotto nuovo che non l'ha basta la foto del catalogo
   ...prodotti
     .filter((p) => p.data.categoria.id === 'apparecchiature')
-    .map((p) => ({ id: p.id, nome: p.data.titolo, forma: 'carrello' as const, l: 0.5, p: 0.5, h: 1.3, gruppo: p.data.sottocategoria ?? 'Apparecchiature' })),
+    .map((p) => {
+      const ritaglio = `/uploads/studio/${p.id}.webp`;
+      const scontornata = existsSync(`public${ritaglio}`);
+      const immagine = scontornata ? ritaglio : p.data.immagini[0];
+      return {
+        id: p.id, nome: p.data.titolo, forma: 'carrello' as const, l: 0.5, p: 0.5, h: 1.3, gruppo: p.data.sottocategoria ?? 'Apparecchiature',
+        ...(immagine && { immagine, figura: { file: immagine, scontornata } }),
+      };
+    }),
   ...prodotti
     .filter((p) => p.data.categoria.id === 'pilates')
     .flatMap((p) => {
       const m = misure(p.data.specifiche.find((s) => s.nome.startsWith('Dimensioni'))?.valore ?? '');
-      return m ? [{ id: p.id, nome: p.data.titolo, forma: formaPilates(p.data.titolo, m.alto), l: m.lungo, p: m.largo, h: m.alto, gruppo: `Pilates · ${p.data.sottocategoria}` }] : [];
+      return m ? [{ id: p.id, nome: p.data.titolo, forma: formaPilates(p.data.titolo, m.alto), l: m.lungo, p: m.largo, h: m.alto, immagine: p.data.immagini[0], gruppo: `Pilates · ${p.data.sottocategoria}` }] : [];
     }),
 ];
 const gruppi = perSottocategoria(prodotti.filter((p) => p.data.categoria.id === 'apparecchiature')).map(([g]) => g);
@@ -65,6 +74,7 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
         <button type="button" class="pulsante pulsante--contorno" data-annulla disabled>Annulla</button>
         <button type="button" class="pulsante pulsante--contorno" data-prima-dopo aria-pressed="false" hidden>Vedi com’è ora</button>
         <button type="button" class="pulsante pulsante--contorno" data-scarica>Scarica l’immagine</button>
+        <label class="spunta"><input type="checkbox" checked data-nomi /> Nomi dei prodotti</label>
       </div>
       <p class="progetto__aiuto" data-aiuto>Trascina un oggetto per spostarlo. Trascina lo sfondo per girare la stanza.</p>
     </div>
@@ -110,17 +120,25 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
           <span>Parti da un esempio:</span>
           {Object.entries(MODELLI).map(([id, m]) => <button type="button" data-modello={id}>{m.nome}</button>)}
         </div>
-        <label class="aggiungi">
-          <span>Dal nostro catalogo</span>
-          <select data-prodotto>
-            <option value="">Scegli apparecchiatura o attrezzo…</option>
-            {[...gruppi, ...gruppiPilates].map((g) => (
-              <optgroup label={g}>
-                {catalogo.filter((c) => c.gruppo === g).map((c) => <option value={c.id}>{c.nome}</option>)}
-              </optgroup>
-            ))}
+        <p class="aggiungi__titolo" id="dal-catalogo">Dal nostro catalogo</p>
+        <div class="filtri">
+          <input type="search" placeholder="Cerca…" aria-label="Cerca nel catalogo" data-cerca />
+          <select aria-label="Tipo di prodotto" data-gruppo>
+            <option value="">Tutti i tipi</option>
+            {[...gruppi, ...gruppiPilates].map((g) => <option value={g}>{g}</option>)}
           </select>
-        </label>
+        </div>
+        <ul class="vetrina" aria-labelledby="dal-catalogo" data-vetrina>
+          {[...gruppi, ...gruppiPilates].flatMap((g) => catalogo.filter((c) => c.gruppo === g)).map((c) => (
+            <li>
+              <button type="button" data-prodotto={c.id} data-del-gruppo={c.gruppo}>
+                <span>{c.immagine ? <img src={c.immagine} alt="" loading="lazy" decoding="async" /> : <Icona nome="pacco" />}</span>
+                {c.nome}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p class="vetrina__vuota" data-nessuno hidden>Nessun prodotto con questo nome.</p>
         <p class="aggiungi__titolo">Arredi <small>(misure indicative)</small></p>
         <div class="arredi">
           {ARREDI.map((a) => <button type="button" data-arredo={a.id}>{a.nome}</button>)}
@@ -136,8 +154,8 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
       </fieldset>
     </div>
     <p class="progetto__nota">
-      È una simulazione per farsi un’idea degli spazi. Gli attrezzi Pilates sono nelle misure del catalogo; le apparecchiature sono disegnate su un carrello
-      generico. Prima dei lavori verifica misure, impianti e requisiti dei locali con un tecnico.
+      È una simulazione per farsi un’idea degli spazi. Gli attrezzi Pilates sono nelle misure del catalogo; le apparecchiature sono foto
+      in grandezza indicativa, quelle da tavolo appoggiate su un carrello generico. Prima dei lavori verifica misure, impianti e requisiti dei locali con un tecnico.
     </p>
   </section>
 </Base>
@@ -208,6 +226,12 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
         });
         const q = document.createElement('span');
         q.textContent = `${n} ×`;
+        if (elemento.immagine) {
+          const i = document.createElement('img');
+          i.src = elemento.immagine;
+          i.alt = '';
+          riga.append(i);
+        }
         riga.append(q, b);
         return riga;
       }),
@@ -397,6 +421,25 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     studio.mostraOggetti(!nascosti);
   });
 
+  // ——— ricerca nella vetrina ———
+  const semplice = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const cerca = $<HTMLInputElement>('cerca');
+  const gruppo = $<HTMLSelectElement>('gruppo');
+  function filtra() {
+    const parole = semplice(cerca.value).split(/\s+/).filter(Boolean);
+    let trovati = 0;
+    radice.querySelectorAll<HTMLElement>('[data-prodotto]').forEach((b) => {
+      const testo = semplice(`${b.textContent} ${b.dataset.delGruppo}`);
+      const si = (!gruppo.value || b.dataset.delGruppo === gruppo.value) && parole.every((p) => testo.includes(p));
+      b.parentElement!.hidden = !si;
+      if (si) trovati++;
+    });
+    $('nessuno').hidden = trovati > 0;
+    $('vetrina').scrollTop = 0;
+  }
+  cerca.addEventListener('input', filtra);
+  gruppo.addEventListener('change', filtra);
+
   async function avvia() {
     const { Studio3D, comeTrama } = await import('../lib/studio3d');
     studio = new Studio3D($<HTMLCanvasElement>('tela'), elementi, { scelta: aggiornaPannello, inizio: ricorda, mosso: dopo });
@@ -415,10 +458,10 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     radice.querySelectorAll<HTMLElement>('[data-vista]').forEach((b) => b.addEventListener('click', () => mostra(b.dataset.vista as ModoVista)));
     radice.querySelectorAll<HTMLElement>('[data-azione]').forEach((b) => b.addEventListener('click', () => azioni[b.dataset.azione as keyof typeof azioni]()));
     radice.querySelectorAll<HTMLElement>('[data-arredo]').forEach((b) => b.addEventListener('click', () => aggiungi(b.dataset.arredo!)));
-    const menu = $<HTMLSelectElement>('prodotto');
-    menu.addEventListener('change', () => {
-      aggiungi(menu.value);
-      menu.value = '';
+    radice.querySelectorAll<HTMLElement>('[data-prodotto]').forEach((b) => b.addEventListener('click', () => aggiungi(b.dataset.prodotto!)));
+    $<HTMLInputElement>('nomi').addEventListener('change', (e) => {
+      studio.nomi = (e.target as HTMLInputElement).checked;
+      studio.chiedi();
     });
     radice.querySelectorAll<HTMLElement>('[data-modello]').forEach((b) =>
       b.addEventListener('click', () => {
@@ -797,8 +840,7 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     margin-bottom: 12px;
   }
 
-  .misure label,
-  .aggiungi {
+  .misure label {
     display: block;
     font-size: 0.85rem;
     font-weight: 600;
@@ -806,6 +848,7 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
   }
 
   .misure input,
+  .filtri input,
   select {
     width: 100%;
     margin-top: 4px;
@@ -929,6 +972,71 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     border-color: var(--blu-900);
   }
 
+  .filtri {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .vetrina {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    max-height: 330px;
+    margin: 10px 0 0;
+    padding: 2px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+  }
+
+  .vetrina button {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    height: 100%;
+    padding: 6px 6px 8px;
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio-sm);
+    background: var(--bianco);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--blu-900);
+    text-align: center;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  .vetrina button:hover {
+    border-color: var(--accento);
+    background: var(--accento-chiaro);
+  }
+
+  .vetrina span {
+    display: grid;
+    place-items: center;
+    height: 72px;
+    color: var(--grigio-500);
+  }
+
+  .vetrina img {
+    width: 100%;
+    height: 72px;
+    object-fit: contain;
+    mix-blend-mode: multiply;
+  }
+
+  .vetrina__vuota {
+    margin: 10px 0 0;
+  }
+
+  .progetto__sotto .spunta {
+    margin-left: auto;
+  }
+
   .aggiungi__titolo {
     margin: 16px 0 8px;
     font-weight: 600;
@@ -942,10 +1050,16 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     list-style: none;
   }
 
+  .elenco :global(img) {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+  }
+
   .elenco :global(li) {
     display: flex;
     gap: 8px;
-    align-items: baseline;
+    align-items: center;
   }
 
   .elenco :global(span) {

@@ -185,7 +185,7 @@ collections:
   - name: approfondimenti
     label: Approfondimenti
     label_singular: Approfondimento
-    description: Articoli su un problema trattato con esercizi e apparecchiature. In fondo compaiono i prodotti che scegli.
+    description: 'Articoli su un problema trattato con esercizi e apparecchiature. Con una data futura l’articolo esce da solo quel giorno: basta averlo pubblicato prima.'
     folder: src/content/approfondimenti
     create: true
     extension: md
@@ -194,7 +194,7 @@ collections:
     sortable_fields: [data, titolo]
     fields:
       - { label: Titolo, name: titolo, widget: string, hint: 'Es. Dolore alla spalla: esercizio e laser' }
-      - { label: Data, name: data, widget: datetime, time_format: false, date_format: DD/MM/YYYY, format: YYYY-MM-DD }
+      - { label: Data, name: data, widget: datetime, time_format: false, date_format: DD/MM/YYYY, format: YYYY-MM-DD, hint: 'Se è futura, l’articolo compare sul sito da solo quel giorno.' }
       - { label: Argomento, name: argomento, widget: string, required: false, hint: 'Es. Schiena, Spalla, Ginocchio' }
       - { label: Foto, name: immagine, widget: image, required: false, hint: 'Orizzontale. Solo foto vostre o che il produttore vi ha autorizzato a usare.' }
       - { label: Di chi è la foto, name: credito_foto, widget: string, required: false, hint: 'Es. Winback. Vuoto se è vostra.' }

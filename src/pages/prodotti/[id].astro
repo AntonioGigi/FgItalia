@@ -8,7 +8,8 @@ import CardProdotto from '../../components/CardProdotto.astro';
 import Recensioni from '../../components/Recensioni.astro';
 import ModuloDimostrazione from '../../components/ModuloDimostrazione.astro';
 import SimulatoreBack4 from '../../components/SimulatoreBack4.astro';
-import CardArticolo from '../../components/CardArticolo.astro';
+import ElencoArticoli from '../../components/ElencoArticoli.astro';
+import { giornoISO, oggiItaliano } from '../../lib/articoli';
 import { approfondimentiPubblicati, prodottiPubblicati, type Prodotto } from '../../lib/catalogo';
 import { daConfrontare } from '../../lib/confronto';
 import { sito, soloCifre, linkWhatsApp, prezzo, statiDisponibilita, formatoData } from '../../lib/sito';
@@ -370,14 +371,10 @@ const datiStrutturati = {
 
   {
     articoli.length > 0 && (
-      <section class="sezione sezione--chiara">
+      <section class="sezione sezione--chiara" data-sezione-articoli hidden={!articoli.some((a) => giornoISO(a.data.data) <= oggiItaliano())}>
         <div class="contenitore">
           <h2>Per approfondire</h2>
-          <div class="griglia">
-            {articoli.map((a) => (
-              <CardArticolo articolo={a} />
-            ))}
-          </div>
+          <ElencoArticoli articoli={articoli} quanti={3} />
         </div>
       </section>
     )

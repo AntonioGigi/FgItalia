@@ -1,0 +1,30 @@
+---
+/** Articoli in griglia. Quelli con una data futura sono già qui, nascosti: compaiono da soli il giorno giusto. */
+import type { CollectionEntry } from 'astro:content';
+import CardArticolo from './CardArticolo.astro';
+import { candidati, daMostrare, giornoISO, oggiItaliano } from '../lib/articoli';
+
+interface Props {
+  articoli: CollectionEntry<'approfondimenti'>[];
+  /** quanti mostrarne al massimo */
+  quanti?: number;
+}
+const { quanti } = Astro.props;
+const oggi = oggiItaliano();
+const articoli = quanti ? candidati(Astro.props.articoli, quanti, oggi) : Astro.props.articoli;
+const visibili = daMostrare(articoli.map((a) => giornoISO(a.data.data)), oggi, quanti);
+---
+
+<div class="griglia" data-articoli={quanti ?? ''}>
+  {articoli.map((a, i) => <CardArticolo articolo={a} nascosto={!visibili[i]} />)}
+</div>
+
+<script>
+  import '../lib/articoli-del-giorno';
+</script>
+
+<style>
+  .griglia {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  }
+</style>

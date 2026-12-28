@@ -1,7 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import TestataPagina from '../../components/TestataPagina.astro';
-import CardArticolo from '../../components/CardArticolo.astro';
+import ElencoArticoli from '../../components/ElencoArticoli.astro';
 import IscrizioneAvvisi from '../../components/IscrizioneAvvisi.astro';
 import { approfondimentiPubblicati } from '../../lib/catalogo';
 
@@ -15,7 +15,7 @@ const articoli = await approfondimentiPubblicati();
     briciole={[{ href: '/approfondimenti/', testo: 'Approfondimenti' }]}
   />
   <section class="contenitore elenco">
-    {articoli.length ? <div class="griglia">{articoli.map((a) => <CardArticolo articolo={a} />)}</div> : <p>I primi articoli arrivano presto.</p>}
+    {articoli.length ? <ElencoArticoli articoli={articoli} /> : <p>I primi articoli arrivano presto.</p>}
     <IscrizioneAvvisi />
   </section>
 </Base>
@@ -25,9 +25,5 @@ const articoli = await approfondimentiPubblicati();
     display: grid;
     gap: clamp(40px, 6vw, 72px);
     padding-block: 8px clamp(56px, 9vw, 112px);
-  }
-
-  .griglia {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   }
 </style>

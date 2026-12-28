@@ -2,16 +2,17 @@
 import { render, type CollectionEntry } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import TestataPagina from '../../components/TestataPagina.astro';
-import CardArticolo from '../../components/CardArticolo.astro';
+import ElencoArticoli from '../../components/ElencoArticoli.astro';
 import CardProdotto from '../../components/CardProdotto.astro';
 import Condividi from '../../components/Condividi.astro';
 import InvitoContatto from '../../components/InvitoContatto.astro';
 import { approfondimentiPubblicati, prodottiPubblicati } from '../../lib/catalogo';
 import { formatoData } from '../../lib/sito';
+import { giornoISO, oggiItaliano } from '../../lib/articoli';
 
 export async function getStaticPaths() {
   const articoli = await approfondimentiPubblicati();
-  return articoli.map((articolo) => ({ params: { id: articolo.id }, props: { articolo, altri: articoli.filter((a) => a.id !== articolo.id).slice(0, 3) } }));
+  return articoli.map((articolo) => ({ params: { id: articolo.id }, props: { articolo, altri: articoli.filter((a) => a.id !== articolo.id) } }));
 }
 
 interface Props {
@@ -26,7 +27,7 @@ const prodotti = articolo.data.prodotti.map((r) => catalogo.find((p) => p.id ===
 const { Content } = await render(articolo);
 ---
 
-<Base titolo={titolo} descrizione={riassunto} immagine={immagine} tipo="article">
+<Base titolo={titolo} descrizione={riassunto} immagine={immagine} tipo="article" nascostaAiMotori={giornoISO(data) > oggiItaliano()}>
   <TestataPagina
     sopratitolo={[formatoData.format(data), autore].filter(Boolean).join(' · ')}
     titolo={titolo}
@@ -81,11 +82,7 @@ const { Content } = await render(articolo);
       <section class="sezione">
         <div class="contenitore">
           <h2>Altri approfondimenti</h2>
-          <div class="griglia">
-            {altri.map((a) => (
-              <CardArticolo articolo={a} />
-            ))}
-          </div>
+          <ElencoArticoli articoli={altri} quanti={3} />
         </div>
       </section>
     )

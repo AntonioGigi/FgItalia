@@ -1,12 +1,12 @@
 /** Grafica 3D di "Progetta il tuo studio": modelli semplici in misura reale, stanza, viste. I conti sono in studio.ts */
 import {
   AmbientLight, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight,
-  LineBasicMaterial, LineLoop, Matrix4, Mesh, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, Plane, PlaneGeometry, Raycaster, RepeatWrapping,
-  Scene, ShadowMaterial, SphereGeometry, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Texture,
+  LineBasicMaterial, LineLoop, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, Plane, PlaneGeometry, Raycaster, RepeatWrapping,
+  Scene, ShadowMaterial, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderer, type Texture,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { dentro, siToccano, type Elemento, type Oggetto, type Stanza, type Vista } from './studio';
+import { dentro, siToccano, SUL_LORO_CARRELLO, type Elemento, type Oggetto, type Stanza, type Vista } from './studio';
 
 const mat = (color: string, roughness = 0.7, metalness = 0) => new MeshStandardMaterial({ color, roughness, metalness });
 const M = {
@@ -77,6 +77,102 @@ function torre(g: Group, p: number, h: number, da: number, a: number) {
     o.rotation.x = Math.PI / 2;
     o.position.y = y;
   }
+}
+
+const PIANO = 0.895;
+function carrello(g: Group, l: number, p: number) {
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    const ruota = new Mesh(new SphereGeometry(0.04, 14, 10), M.scuro);
+    ruota.position.set(x * l * 0.42, 0.04, z * p * 0.42);
+    g.add(ruota);
+  }
+  scatola(g, M.grigio, l, 0.05, p, 0, 0.07, 0, 0.02);
+  scatola(g, M.bianco, l * 0.72, 0.5, p * 0.72, 0, 0.12, 0, 0.03);
+  for (const y of [0.18, 0.34]) scatola(g, M.grigio, l * 0.6, 0.12, 0.015, 0, y + 0.02, p * 0.365, 0.005);
+  scatola(g, M.grigio, 0.09, 0.28, 0.07, 0, 0.6, -p * 0.2);
+  scatola(g, M.bianco, l, 0.035, p * 0.9, 0, 0.86, 0, 0.015);
+}
+
+/** Foto del prodotto in piedi nella stanza: gira da sola verso chi guarda, così si riconosce da ogni lato */
+interface Figura {
+  perno: Group;
+  foglio: Mesh;
+  base: number;
+  l: number;
+  h: number;
+}
+const trame = new Map<string, Promise<Texture>>();
+function trama(file: string): Promise<Texture> {
+  let t = trame.get(file);
+  if (!t) {
+    t = new TextureLoader().loadAsync(file).then((x) => {
+      x.colorSpace = SRGBColorSpace;
+      x.anisotropy = 8;
+      return x;
+    });
+    trame.set(file, t);
+  }
+  return t;
+}
+
+function figura(g: Group, e: Elemento, pronta: () => void): boolean {
+  if (!e.figura) return false;
+  const { file, scontornata } = e.figura;
+  const propria = scontornata ? SUL_LORO_CARRELLO[e.id] : undefined;
+  if (!propria) carrello(g, e.l, e.p);
+  const perno = new Group();
+  // prima si gira verso chi guarda, poi si inclina
+  perno.rotation.order = 'YXZ';
+  g.add(perno);
+  trama(file).then(
+    (map) => {
+      const { width, height } = map.image as HTMLImageElement;
+      const forma = width / height;
+      // sul carrello generico le misure sono un po' generose, altrimenti i dispositivi tascabili non si riconoscono
+      const h = propria ?? Math.min(0.36, 0.52 / forma);
+      const foglio = new Mesh(new PlaneGeometry(h * forma, h), new MeshBasicMaterial({ map, side: DoubleSide, transparent: scontornata, alphaTest: scontornata ? 0.35 : 0 }));
+      foglio.castShadow = true;
+      if (!scontornata) {
+        const bordo = new Mesh(new PlaneGeometry(h * forma + 0.03, h + 0.03), new MeshBasicMaterial({ color: '#ffffff', side: DoubleSide }));
+        bordo.position.z = -0.004;
+        foglio.add(bordo);
+      }
+      perno.add(foglio);
+      g.userData.figura = { perno, foglio, base: propria ? 0 : PIANO, l: h * forma, h } satisfies Figura;
+      pronta();
+    },
+    () => {
+      // foto non raggiungibile: resta il disegno generico
+      if (propria) carrello(g, e.l, e.p);
+      pronta();
+    },
+  );
+  return true;
+}
+
+/** Nome del prodotto sospeso sopra il modello */
+function targhetta(nome: string): Sprite {
+  const c = document.createElement('canvas');
+  const x = c.getContext('2d')!;
+  const font = '700 34px "Plus Jakarta Sans", system-ui, sans-serif';
+  x.font = font;
+  c.width = Math.ceil(x.measureText(nome).width) + 44;
+  c.height = 60;
+  x.font = font;
+  x.fillStyle = '#0f2138';
+  x.beginPath();
+  x.roundRect(0, 0, c.width, c.height, 30);
+  x.fill();
+  x.fillStyle = '#ffffff';
+  x.textBaseline = 'middle';
+  x.fillText(nome, 22, 32);
+  const map = new CanvasTexture(c);
+  map.colorSpace = SRGBColorSpace;
+  const s = new Sprite(new SpriteMaterial({ map, depthTest: false, sizeAttenuation: false }));
+  s.renderOrder = 10;
+  s.center.set(0.5, 0);
+  s.userData.forma = c.width / c.height;
+  return s;
 }
 
 const disegni: Record<Elemento['forma'], (g: Group, l: number, p: number, h: number, nome: string) => void> = {
@@ -172,18 +268,9 @@ const disegni: Record<Elemento['forma'], (g: Group, l: number, p: number, h: num
     scatola(g, M.bianco, l, 0.05, p, 0, h - 0.05);
     scatola(g, M.metallo, 0.12, 0.02, p + 0.06, l * 0.34, h * 0.48);
   },
-  // apparecchiatura su carrello: la forma è uguale per tutte, cambia il nome
+  // apparecchiatura senza foto: un carrello con un dispositivo generico
   carrello(g, l, p, h) {
-    for (const x of [-1, 1]) for (const z of [-1, 1]) {
-      const ruota = new Mesh(new SphereGeometry(0.04, 14, 10), M.scuro);
-      ruota.position.set(x * l * 0.42, 0.04, z * p * 0.42);
-      g.add(ruota);
-    }
-    scatola(g, M.grigio, l, 0.05, p, 0, 0.07, 0, 0.02);
-    scatola(g, M.bianco, l * 0.72, 0.5, p * 0.72, 0, 0.12, 0, 0.03);
-    for (const y of [0.18, 0.34]) scatola(g, M.grigio, l * 0.6, 0.12, 0.015, 0, y + 0.02, p * 0.365, 0.005);
-    scatola(g, M.grigio, 0.09, 0.28, 0.07, 0, 0.6, -p * 0.2);
-    scatola(g, M.bianco, l, 0.035, p * 0.9, 0, 0.86, 0, 0.015);
+    carrello(g, l, p);
     scatola(g, M.bianco, l * 0.86, 0.12, p * 0.66, 0, 0.9, 0, 0.04);
     const schermo = scatola(g, M.scuro, l * 0.62, 0.2, 0.03, 0, 1.0, 0.02, 0.012);
     schermo.rotation.x = -0.6;
@@ -248,9 +335,9 @@ const disegni: Record<Elemento['forma'], (g: Group, l: number, p: number, h: num
   },
 };
 
-export function modello(e: Elemento): Group {
+function modello(e: Elemento, pronta: () => void): Group {
   const g = new Group();
-  disegni[e.forma](g, e.l, e.p, e.h, e.nome);
+  if (e.forma !== 'carrello' || !figura(g, e, pronta)) disegni[e.forma](g, e.l, e.p, e.h, e.nome);
   g.traverse((o) => {
     if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
   });
@@ -319,6 +406,7 @@ export class Studio3D {
   private sole: DirectionalLight;
   oggetti: Oggetto[] = [];
   scelto: number | null = null;
+  nomi = true;
 
   constructor(
     private tela: HTMLCanvasElement,
@@ -362,8 +450,65 @@ export class Studio3D {
     this.inAttesa = true;
     requestAnimationFrame(() => {
       this.inAttesa = false;
-      this.renderer.render(this.scena, this.camera);
+      this.disegna();
     });
+  }
+
+  /** Prima di ogni fotogramma le foto si girano verso chi guarda e le targhette tengono la stessa grandezza */
+  private disegna() {
+    const { x, y, z } = this.camera.position;
+    const alto = this.modo === 'alto';
+    const punto = (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, this.tela.clientHeight);
+    for (const g of this.visti.values()) {
+      const f = g.userData.figura as Figura | undefined;
+      const e = this.elementi.get(g.userData.id)!;
+      if (f) {
+        const piano = Math.hypot(x - g.position.x, z - g.position.z);
+        const su = Math.atan2(Math.max(0, y - f.base - f.h / 2), piano);
+        f.perno.rotation.y = (alto ? 0 : Math.atan2(x - g.position.x, z - g.position.z)) - g.rotation.y;
+        f.perno.rotation.x = alto ? -Math.PI / 2 : -su * 0.45;
+        f.perno.position.y = alto ? 1.4 : f.base;
+        // dall'alto la foto sta sdraiata sul suo ingombro
+        f.foglio.position.y = alto ? 0 : f.h / 2;
+        f.foglio.scale.setScalar(alto ? 0.6 / Math.max(f.l, f.h) : 1);
+      }
+      const t = g.userData.targhetta as Sprite | undefined;
+      if (t) {
+        t.visible = this.nomi;
+        const h = 20 * punto;
+        t.scale.set(h * t.userData.forma, h, 1);
+        if (alto) t.position.set(0, 1.5, 0).applyAxisAngle(new Vector3(0, 1, 0), -g.rotation.y);
+        else t.position.set(0, (f ? f.base + f.h : e.h) + 0.06, 0);
+        t.center.set(0.5, alto ? 2.4 : 0);
+      }
+    }
+    if (this.nomi) this.separaTarghette(alto ? 2.4 : 0);
+    this.renderer.render(this.scena, this.camera);
+  }
+
+  /** Se due nomi si coprono, quello più lontano sale finché si leggono entrambi */
+  private separaTarghette(base: number) {
+    const { clientWidth: l, clientHeight: a } = this.tela;
+    this.scena.updateMatrixWorld();
+    this.camera.updateMatrixWorld();
+    const messe: { x: number; y: number; largo: number }[] = [];
+    const tutte = [...this.visti.values()]
+      .map((g) => g.userData.targhetta as Sprite | undefined)
+      .filter((t) => !!t)
+      .map((t) => ({ t, p: t.getWorldPosition(new Vector3()).project(this.camera) }))
+      .sort((m, n) => m.p.z - n.p.z);
+    for (const { t, p } of tutte) {
+      const largo = 20 * t.userData.forma;
+      const x = ((p.x + 1) * l) / 2;
+      let y = ((1 - p.y) * a) / 2 + base * 20;
+      let su = 0;
+      while (su < 12 && messe.some((m) => Math.abs(m.x - x) < (m.largo + largo) / 2 + 2 && Math.abs(m.y - y) < 21)) {
+        y -= 7;
+        su++;
+      }
+      messe.push({ x, y, largo });
+      t.center.set(0.5, base - (su * 7) / 20);
+    }
   }
 
   private misura() {
@@ -423,13 +568,19 @@ export class Studio3D {
       if (!this.oggetti.some((o) => o.n === n)) {
         this.pezzi.remove(g);
         g.traverse((o) => o instanceof Mesh && o.geometry.dispose());
+        const t = g.userData.targhetta as Sprite | undefined;
+        t?.material.map?.dispose();
+        t?.material.dispose();
         this.visti.delete(n);
       }
     for (const o of this.oggetti) {
       let g = this.visti.get(o.n);
       if (!g) {
-        g = modello(this.elementi.get(o.id)!);
+        const e = this.elementi.get(o.id)!;
+        g = modello(e, () => this.chiedi());
         g.userData.n = o.n;
+        g.userData.id = o.id;
+        if (e.gruppo) g.add((g.userData.targhetta = targhetta(e.nome)));
         this.visti.set(o.n, g);
         this.pezzi.add(g);
       }
@@ -555,7 +706,7 @@ export class Studio3D {
   async immagine(sfondo?: CanvasImageSource): Promise<Blob | null> {
     const contorno = this.contorno.visible;
     this.contorno.visible = false;
-    this.renderer.render(this.scena, this.camera);
+    this.disegna();
     const c = document.createElement('canvas');
     c.width = this.tela.width;
     c.height = this.tela.height;

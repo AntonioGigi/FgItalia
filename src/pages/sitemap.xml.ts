@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
+import { giornoISO, oggiItaliano } from '../lib/articoli';
 import { prodottiPubblicati, novitaPubblicate, approfondimentiPubblicati } from '../lib/catalogo';
 
 export const GET: APIRoute = async ({ site }) => {
@@ -21,7 +22,8 @@ export const GET: APIRoute = async ({ site }) => {
     ...(await getCollection('categorie')).map((c) => `/categorie/${c.id}/`),
     ...(await prodottiPubblicati()).map((p) => `/prodotti/${p.id}/`),
     ...(await novitaPubblicate()).map((n) => `/novita/${n.id}/`),
-    ...(await approfondimentiPubblicati()).map((a) => `/approfondimenti/${a.id}/`),
+    // quelli in programma entrano alla prima pubblicazione dopo la loro data
+    ...(await approfondimentiPubblicati()).filter((a) => giornoISO(a.data.data) <= oggiItaliano()).map((a) => `/approfondimenti/${a.id}/`),
   ];
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>

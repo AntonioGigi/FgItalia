@@ -18,6 +18,8 @@ interface Props {
   senzaWhatsapp?: boolean;
   /** pagine dell'area clienti: la dichiarazione di essere professionisti si fa alla registrazione */
   senzaAvvisoPro?: boolean;
+  /** articoli in programma: raggiungibili, ma i motori di ricerca li trovano solo dopo la data */
+  nascostaAiMotori?: boolean;
 }
 
 const {
@@ -28,6 +30,7 @@ const {
   datiStrutturati,
   senzaWhatsapp = false,
   senzaAvvisoPro = false,
+  nascostaAiMotori = false,
 } = Astro.props;
 
 const titoloCompleto = titolo ? `${titolo} | ${sito.nome_breve}` : `${sito.nome_breve} – ${sito.slogan}`;
@@ -66,6 +69,7 @@ const azienda = {
     <meta name="color-scheme" content="only light" />
     <title>{titoloCompleto}</title>
     <meta name="description" content={descrizione} />
+    {nascostaAiMotori && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonico} />
     <link rel="icon" href="/favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

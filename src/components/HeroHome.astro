@@ -1,0 +1,689 @@
+---
+/**
+ * Apertura della home a schermate: si scorre con il dito, il trackpad, le frecce o i puntini, e va avanti da sola
+ * finché nessuno la tocca. Le schermate senza contenuto (offerta, corso, novità) non compaiono.
+ */
+import type { CollectionEntry } from 'astro:content';
+import Icona from './Icona.astro';
+import { sito, anniAttivita, formatoData } from '../lib/sito';
+import { candidati, daMostrare, giornoISO, oggiItaliano } from '../lib/articoli';
+import type { Prodotto } from '../lib/catalogo';
+
+interface Props {
+  whatsapp?: string;
+  articoli: CollectionEntry<'approfondimenti'>[];
+  promozione?: CollectionEntry<'promozioni'>;
+  inOfferta: Prodotto[];
+  consigliati: Prodotto[];
+  corso?: CollectionEntry<'corsi'>;
+  novita?: CollectionEntry<'novita'>;
+}
+const { whatsapp, promozione, inOfferta, consigliati, corso } = Astro.props;
+
+const oggi = oggiItaliano();
+const articoli = candidati(Astro.props.articoli, 1, oggi);
+const articoliVisibili = daMostrare(articoli.map((a) => giornoISO(a.data.data)), oggi, 1);
+// una novità vecchia di mesi in apertura fa sembrare il sito fermo
+const novita = Astro.props.novita && Date.now() - Astro.props.novita.data.data.getTime() < 30 * 86_400_000 ? Astro.props.novita : undefined;
+const conFoto = (p: Prodotto[]) => p.filter((x) => x.data.immagini.length).slice(0, 3);
+---
+
+<section class="hero" aria-roledescription="carosello" aria-label="In primo piano" data-hero>
+  <ul class="hero__pista" data-pista>
+    <li>
+      <div class="contenitore hero__griglia">
+        <div class="hero__testo">
+          <span class="hero__badge"><span></span> Dal {sito.anno_fondazione} ad {sito.citta} · Spedizioni in tutta Italia</span>
+          <h1>{sito.hero_titolo}</h1>
+          <p>{sito.hero_testo}</p>
+          <div class="hero__azioni">
+            <a class="pulsante pulsante--primario" href="/prodotti/">Scopri il catalogo <Icona nome="freccia" /></a>
+            {
+              whatsapp ? (
+                <a class="pulsante pulsante--whatsapp" href={whatsapp} target="_blank" rel="noopener">
+                  <Icona nome="whatsapp" /> Scrivici su WhatsApp
+                </a>
+              ) : (
+                <a class="pulsante pulsante--chiaro" href="/contatti/#preventivo">
+                  Richiedi un preventivo
+                </a>
+              )
+            }
+          </div>
+        </div>
+        <div class="hero__visuale">
+          <figure class="hero__foto">
+            <img src="/uploads/foto/trattamento-schiena.webp" alt="Un fisioterapista tratta la schiena di un paziente con la tecar" width="845" height="598" fetchpriority="high" />
+          </figure>
+          <div class="hero__carta hero__carta--1">
+            <Icona nome="scudo" />
+            <div><strong>Prodotti certificati</strong><small>Apparecchiature a norma CE</small></div>
+          </div>
+          <div class="hero__carta hero__carta--2">
+            <strong data-conta-fino={anniAttivita}>{anniAttivita}+</strong>
+            <small>anni di esperienza</small>
+          </div>
+        </div>
+      </div>
+    </li>
+
+    {
+      promozione && inOfferta.length > 0 && (
+        <li>
+          <div class="contenitore hero__griglia">
+            <div class="hero__testo">
+              <span class="hero__badge"><span /> Offerta in corso</span>
+              <h2><em>-{promozione.data.sconto}%</em> {promozione.data.titolo}</h2>
+              <p>Il prezzo è già scontato sul sito, nel carrello e nei preventivi.</p>
+              <div class="hero__azioni">
+                <a class="pulsante pulsante--primario" href="/offerte/">Vedi le offerte <Icona nome="freccia" /></a>
+              </div>
+            </div>
+            <div class="hero__visuale hero__prodotti">
+              {conFoto(inOfferta).map((p) => (
+                <a href={`/prodotti/${p.id}/`}>
+                  <img src={p.data.immagini[0]} alt="" loading="lazy" decoding="async" />
+                  <strong>{p.data.titolo}</strong>
+                </a>
+              ))}
+            </div>
+          </div>
+        </li>
+      )
+    }
+
+    {
+      articoli.length > 0 && (
+        <li data-articoli="1">
+          {articoli.map((a, i) => (
+            <div class="contenitore hero__griglia" data-dal={giornoISO(a.data.data)} hidden={!articoliVisibili[i]}>
+              <div class="hero__testo">
+                <span class="hero__badge"><span /> Ultimo articolo{a.data.argomento && ` · ${a.data.argomento}`}</span>
+                <h2>{a.data.titolo}</h2>
+                <p>{a.data.riassunto}</p>
+                <div class="hero__azioni">
+                  <a class="pulsante pulsante--primario" href={`/approfondimenti/${a.id}/`}>Leggi l’articolo <Icona nome="freccia" /></a>
+                  <a class="pulsante pulsante--chiaro" href="/approfondimenti/">Tutti gli articoli</a>
+                </div>
+              </div>
+              <div class="hero__visuale">
+                <figure class="hero__foto hero__foto--larga">{a.data.immagine && <img src={a.data.immagine} alt="" loading="lazy" decoding="async" />}</figure>
+              </div>
+            </div>
+          ))}
+        </li>
+      )
+    }
+
+    <li>
+      <div class="contenitore hero__griglia">
+        <div class="hero__testo">
+          <span class="hero__badge"><span></span> Gratis, dal browser</span>
+          <h2>Guarda il tuo studio in 3D prima di arredarlo</h2>
+          <p>Metti lettini, apparecchiature e reformer in misura reale nella tua stanza, sulla piantina o sopra una foto.</p>
+          <div class="hero__azioni">
+            <a class="pulsante pulsante--primario" href="/progetta-studio/">Progetta il tuo studio <Icona nome="freccia" /></a>
+          </div>
+        </div>
+        <div class="hero__visuale">
+          <figure class="hero__foto hero__foto--larga">
+            <img src="/uploads/foto/progetta-studio.webp" alt="Esempio di studio di fisioterapia progettato in 3D" width="1200" height="800" loading="lazy" decoding="async" />
+          </figure>
+        </div>
+      </div>
+    </li>
+
+    {
+      conFoto(consigliati).length > 0 && (
+        <li>
+          <div class="contenitore hero__griglia">
+            <div class="hero__testo">
+              <span class="hero__badge"><span /> Scelti da noi</span>
+              <h2>Le apparecchiature che consigliamo</h2>
+              <p>Non sai quale scegliere? Rispondi a due domande e ti proponiamo quelle adatte al tuo lavoro.</p>
+              <div class="hero__azioni">
+                <a class="pulsante pulsante--primario" href="/trova/">Trova quella giusta <Icona nome="freccia" /></a>
+                <a class="pulsante pulsante--chiaro" href="/dimostrazione/">Prenota una prova</a>
+              </div>
+            </div>
+            <div class="hero__visuale hero__prodotti">
+              {conFoto(consigliati.filter((p) => p.data.categoria.id === 'apparecchiature')).map((p) => (
+                <a href={`/prodotti/${p.id}/`}>
+                  <img src={p.data.immagini[0]} alt="" loading="lazy" decoding="async" />
+                  <strong>{p.data.titolo}</strong>
+                </a>
+              ))}
+            </div>
+          </div>
+        </li>
+      )
+    }
+
+    {
+      corso && (
+        <li>
+          <div class="contenitore hero__griglia">
+            <div class="hero__testo">
+              <span class="hero__badge"><span /> Prossimo corso · {formatoData.format(corso.data.data)}</span>
+              <h2>{corso.data.titolo}</h2>
+              <p>Formazione pratica con chi usa le apparecchiature ogni giorno.</p>
+              <div class="hero__azioni">
+                <a class="pulsante pulsante--primario" href="/corsi/">Vedi il corso <Icona nome="freccia" /></a>
+              </div>
+            </div>
+            <div class="hero__visuale">
+              <figure class="hero__foto"><img src="/uploads/foto/corso-pratica.webp" alt="" width="1400" height="919" loading="lazy" decoding="async" /></figure>
+            </div>
+          </div>
+        </li>
+      )
+    }
+
+    {
+      novita && (
+        <li>
+          <div class="contenitore hero__griglia">
+            <div class="hero__testo">
+              <span class="hero__badge"><span /> Novità · {formatoData.format(novita.data.data)}</span>
+              <h2>{novita.data.titolo}</h2>
+              <p>{novita.data.riassunto}</p>
+              <div class="hero__azioni">
+                <a class="pulsante pulsante--primario" href={`/novita/${novita.id}/`}>Scopri di più <Icona nome="freccia" /></a>
+              </div>
+            </div>
+            <div class="hero__visuale">
+              <figure class="hero__foto"><img src={novita.data.immagine ?? '/uploads/foto/showroom.webp'} alt="" loading="lazy" decoding="async" /></figure>
+            </div>
+          </div>
+        </li>
+      )
+    }
+  </ul>
+
+  <div class="hero__comandi" data-comandi hidden>
+    <button type="button" class="hero__tasto" data-pausa aria-label="Ferma lo scorrimento">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path data-segno d="M6 4h4v16H6zM14 4h4v16h-4z"></path></svg>
+    </button>
+    <div class="hero__punti" data-punti></div>
+    <button type="button" class="hero__tasto hero__tasto--freccia" data-passo="-1" aria-label="Schermata precedente"><Icona nome="frecciaSinistra" dimensione={18} /></button>
+    <button type="button" class="hero__tasto hero__tasto--freccia" data-passo="1" aria-label="Schermata successiva"><Icona nome="freccia" dimensione={18} /></button>
+  </div>
+</section>
+
+<script>
+  import '../lib/articoli-del-giorno';
+
+  const hero = document.querySelector<HTMLElement>('[data-hero]')!;
+  const pista = hero.querySelector<HTMLElement>('[data-pista]')!;
+  const voci = [...pista.children] as HTMLElement[];
+  const puntini = hero.querySelector<HTMLElement>('[data-punti]')!;
+  const pausa = hero.querySelector<HTMLButtonElement>('[data-pausa]')!;
+  const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const DURATA = 7000;
+  let attuale = 0;
+  let acceso = false;
+  let sosta = false;
+  let visibile = true;
+  let timer = 0;
+
+  const vai = (i: number) => {
+    const n = (i + voci.length) % voci.length;
+    voci[n].inert = false;
+    pista.scrollTo({ left: voci[n].offsetLeft, behavior: calmo ? 'auto' : 'smooth' });
+  };
+  function programma() {
+    clearTimeout(timer);
+    if (acceso && !sosta && visibile && !document.hidden) timer = window.setTimeout(() => vai(attuale + 1), DURATA);
+  }
+  function accendi(si: boolean) {
+    acceso = si;
+    pausa.setAttribute('aria-label', si ? 'Ferma lo scorrimento' : 'Fai scorrere da sola');
+    pausa.querySelector('[data-segno]')!.setAttribute('d', si ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8-13 8z');
+    programma();
+  }
+  function segna() {
+    const prima = attuale;
+    attuale = Math.round(pista.scrollLeft / pista.clientWidth);
+    [...puntini.children].forEach((b, i) => (i === attuale ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
+    if (attuale !== prima) programma();
+  }
+  /** Con la tastiera e i lettori di schermo si entra solo nella schermata che si vede */
+  const ferma = () => voci.forEach((v, i) => (v.inert = i !== attuale));
+
+  if (voci.length > 1) {
+    puntini.append(
+      ...voci.map((v, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('aria-label', `Schermata ${i + 1} di ${voci.length}: ${(v.querySelector('[data-dal]:not([hidden]) h2') ?? v.querySelector('h1, h2'))?.textContent?.trim() ?? ''}`);
+        b.addEventListener('click', () => {
+          accendi(false);
+          vai(i);
+        });
+        return b;
+      }),
+    );
+    hero.querySelector<HTMLElement>('[data-comandi]')!.hidden = false;
+    let fine = 0;
+    pista.addEventListener(
+      'scroll',
+      () => {
+        segna();
+        clearTimeout(fine);
+        fine = window.setTimeout(ferma, 160);
+      },
+      { passive: true },
+    );
+    hero.querySelectorAll<HTMLElement>('[data-passo]').forEach((b) =>
+      b.addEventListener('click', () => {
+        accendi(false);
+        vai(attuale + Number(b.dataset.passo));
+      }),
+    );
+    pausa.addEventListener('click', () => accendi(!acceso));
+    // chi scorre da sé comanda: da lì in poi non si muove più nulla da solo
+    pista.addEventListener('touchmove', () => acceso && accendi(false), { passive: true });
+    pista.addEventListener('wheel', (e) => Math.abs(e.deltaX) > Math.abs(e.deltaY) && acceso && accendi(false), { passive: true });
+    hero.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      accendi(false);
+      vai(attuale + (e.key === 'ArrowRight' ? 1 : -1));
+    });
+    const aspetta = (si: boolean) => {
+      sosta = si;
+      programma();
+    };
+    hero.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && aspetta(true));
+    hero.addEventListener('pointerleave', () => aspetta(false));
+    hero.addEventListener('focusin', () => aspetta(true));
+    hero.addEventListener('focusout', () => aspetta(false));
+    document.addEventListener('visibilitychange', programma);
+    new IntersectionObserver(([v]) => {
+      visibile = v.isIntersecting;
+      programma();
+    }, { threshold: 0.4 }).observe(hero);
+    // girando il telefono la larghezza cambia: si resta sulla stessa schermata
+    let larghezza = pista.clientWidth;
+    new ResizeObserver(() => {
+      if (pista.clientWidth === larghezza) return;
+      larghezza = pista.clientWidth;
+      pista.scrollTo({ left: attuale * larghezza, behavior: 'instant' });
+    }).observe(pista);
+    segna();
+    ferma();
+    accendi(!calmo);
+  }
+</script>
+
+<style>
+  .hero {
+    position: relative;
+    background: var(--blu-900);
+    color: rgb(255 255 255 / 0.78);
+  }
+
+  .hero__pista {
+    position: relative;
+    display: flex;
+    margin: 0;
+    padding: 0;
+    overflow-x: auto;
+    list-style: none;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .hero__pista::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hero__pista > li {
+    display: grid;
+    flex: 0 0 100%;
+    min-width: 0;
+    align-items: center;
+    padding-block: clamp(40px, 6vw, 80px) clamp(92px, 9vw, 116px);
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+
+  .hero__griglia {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    align-items: center;
+    gap: clamp(40px, 6vw, 80px);
+  }
+
+  .hero__griglia[hidden] {
+    display: none;
+  }
+
+  .hero__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 16px 6px 10px;
+    margin-bottom: 24px;
+    border-radius: 999px;
+    border: 1px solid rgb(255 255 255 / 0.15);
+    background: rgb(255 255 255 / 0.06);
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--bianco);
+  }
+
+  .hero__badge span {
+    flex-shrink: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accento);
+  }
+
+  .hero h1,
+  .hero h2 {
+    color: var(--bianco);
+    margin-bottom: 20px;
+    text-wrap: balance;
+  }
+
+  .hero h2 {
+    font-size: clamp(1.9rem, 4vw, 3.1rem);
+    line-height: 1.12;
+  }
+
+  .hero h2 em {
+    font-style: normal;
+    color: var(--accento);
+  }
+
+  .hero__testo p {
+    font-size: 1.15rem;
+    max-width: 54ch;
+    margin-bottom: 32px;
+  }
+
+  .hero__azioni {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .hero__visuale {
+    position: relative;
+    padding: 40px 0 40px 24px;
+  }
+
+  .hero__foto {
+    margin: 0;
+    aspect-ratio: 1.15;
+    border-radius: var(--raggio-grande);
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 0.12);
+    background: var(--blu-800);
+    box-shadow: 0 30px 80px rgb(0 0 0 / 0.35);
+  }
+
+  .hero__foto--larga {
+    aspect-ratio: 1.45;
+  }
+
+  .hero__foto img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .hero__prodotti {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .hero__prodotti a {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    border-radius: var(--raggio);
+    background: var(--bianco);
+    color: var(--blu-900);
+    text-align: center;
+    text-decoration: none;
+    transition: transform 0.2s ease;
+  }
+
+  .hero__prodotti a:first-child {
+    grid-row: span 2;
+    justify-content: center;
+  }
+
+  .hero__prodotti a:hover {
+    transform: translateY(-3px);
+  }
+
+  .hero__prodotti img {
+    width: 100%;
+    height: 130px;
+    object-fit: contain;
+  }
+
+  .hero__prodotti a:first-child img {
+    height: 270px;
+  }
+
+  .hero__prodotti strong {
+    font-size: 0.95rem;
+    line-height: 1.25;
+  }
+
+  .hero__carta {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    border-radius: var(--raggio-medio);
+    background: var(--bianco);
+    color: var(--blu-900);
+    box-shadow: var(--ombra-forte);
+    animation: fluttua 6s ease-in-out infinite;
+  }
+
+  .hero__carta svg {
+    color: var(--accento-testo);
+  }
+
+  .hero__carta strong {
+    display: block;
+    line-height: 1.2;
+  }
+
+  .hero__carta small {
+    color: var(--grigio-500);
+  }
+
+  .hero__carta--1 {
+    left: -8px;
+    bottom: 0;
+  }
+
+  .hero__carta--2 {
+    right: -12px;
+    top: 0;
+    flex-direction: column;
+    gap: 0;
+    animation-delay: -3s;
+  }
+
+  .hero__carta--2 strong {
+    font-size: 2rem;
+    color: var(--accento-testo);
+  }
+
+  @keyframes fluttua {
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+
+  .hero__comandi {
+    position: absolute;
+    bottom: 22px;
+    left: 50%;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    transform: translateX(-50%);
+  }
+
+  .hero__comandi[hidden] {
+    display: none;
+  }
+
+  .hero__tasto {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid rgb(255 255 255 / 0.25);
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.06);
+    color: var(--bianco);
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  .hero__tasto:hover {
+    border-color: var(--accento);
+    background: var(--accento);
+    color: var(--blu-900);
+  }
+
+  .hero__punti {
+    display: flex;
+  }
+
+  .hero__punti :global(button) {
+    display: grid;
+    place-items: center;
+    height: 44px;
+    min-width: 26px;
+    padding: 0 7px;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+
+  .hero__punti :global(button)::before {
+    content: '';
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.38);
+    transition: width 0.3s ease, background-color 0.3s ease;
+  }
+
+  .hero__punti :global(button:hover)::before {
+    background: var(--bianco);
+  }
+
+  .hero__punti :global(button[aria-current])::before {
+    width: 32px;
+    background: var(--accento);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero__carta {
+      animation: none;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .hero__pista > li {
+      padding-block: 36px 84px;
+    }
+
+    .hero__griglia {
+      grid-template-columns: 1fr;
+      gap: 28px;
+    }
+
+    .hero__visuale {
+      padding: 20px 8px;
+      max-width: 520px;
+    }
+
+    .hero__foto {
+      aspect-ratio: 4 / 3;
+    }
+
+    .hero__prodotti {
+      padding: 0;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .hero__prodotti a,
+    .hero__prodotti a:first-child {
+      grid-row: auto;
+      justify-content: flex-start;
+      padding: 12px;
+    }
+
+    .hero__prodotti img,
+    .hero__prodotti a:first-child img {
+      height: 110px;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .hero__badge {
+      margin-bottom: 16px;
+    }
+
+    .hero__testo p {
+      margin-bottom: 22px;
+      font-size: 1.02rem;
+    }
+
+    .hero__foto {
+      aspect-ratio: 16 / 10;
+    }
+
+    .hero__foto--larga {
+      aspect-ratio: 4 / 3;
+    }
+
+    /* la foto è piccola: i riquadri stanno sui bordi e non coprono il trattamento */
+    .hero__carta {
+      padding: 8px 12px;
+    }
+
+    .hero__carta--1 {
+      left: 0;
+    }
+
+    .hero__carta--2 {
+      right: 0;
+    }
+
+    .hero__carta--2 strong {
+      font-size: 1.4rem;
+    }
+
+    .hero__prodotti {
+      gap: 8px;
+    }
+
+    .hero__prodotti strong {
+      font-size: 0.8rem;
+    }
+
+    .hero__tasto--freccia {
+      display: none;
+    }
+  }
+</style>

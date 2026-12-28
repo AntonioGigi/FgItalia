@@ -15,7 +15,16 @@ export interface Elemento {
   h: number;
   /** presente solo per i prodotti del catalogo */
   gruppo?: string;
+  /** immagine per riconoscerlo negli elenchi */
+  immagine?: string;
+  /** foto da mettere nella stanza: scontornata, oppure così com'è su un cartoncino */
+  figura?: { file: string; scontornata: boolean };
 }
+
+/** Apparecchiature che nella foto hanno già il loro carrello: altezza indicativa in metri. Le altre vanno sul carrello generico */
+export const SUL_LORO_CARRELLO: Record<string, number> = {
+  'back-3-tx': 1.45, 'back-4-tx': 1.45, 'magnetomed-8400': 1.15, 'pressomed-2900': 1.15, magrex: 1.55, 'pr999-4-w': 1.9, 'pr999-8-w': 1.9, 'radarmed-2500-cp': 1.75,
+};
 
 export const ARREDI: Elemento[] = [
   { id: 'lettino', nome: 'Lettino', forma: 'lettino', l: 0.7, p: 2, h: 0.75 },
