@@ -44,12 +44,13 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     <div class="progetto__scena">
       <div class="viste" role="group" aria-label="Vista">
         <button type="button" data-vista="3d" aria-pressed="true">3D</button>
+        <button type="button" data-vista="dentro" aria-pressed="false">Entra</button>
         <button type="button" data-vista="alto" aria-pressed="false">Dall’alto</button>
         <button type="button" data-vista="foto" aria-pressed="false">Sulla mia foto</button>
       </div>
       <div class="palco" data-palco>
         <img class="palco__foto" alt="La foto della tua stanza" data-foto hidden />
-        <canvas tabindex="0" aria-label="Il tuo studio in 3D. Con un oggetto scelto: frecce per spostarlo, R per girarlo, Canc per toglierlo." data-tela></canvas>
+        <canvas tabindex="0" aria-label="Il tuo studio in 3D. Con un oggetto scelto: frecce per spostarlo, R per girarlo, Canc per toglierlo. Nella vista Entra, senza oggetti scelti, le frecce servono per camminare e girarsi." data-tela></canvas>
         <div class="palco__punti" data-punti hidden>
           <svg aria-hidden="true"><polygon data-poligono></polygon></svg>
           {['davanti a sinistra', 'davanti a destra', 'in fondo a destra', 'in fondo a sinistra'].map((n, i) => (
@@ -106,7 +107,10 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
           <label>Pavimento<select data-aspetto="pavimento">{pavimenti.map(([v, n]) => <option value={v}>{n}</option>)}</select></label>
           <label>Pareti<select data-aspetto="pareti">{pareti.map(([v, n]) => <option value={v}>{n}</option>)}</select></label>
         </div>
-        <label class="spunta"><input type="checkbox" checked data-pareti /> Mostra le pareti</label>
+        <div class="spunte">
+          <label class="spunta"><input type="checkbox" checked data-pareti /> Mostra le pareti</label>
+          <label class="spunta"><input type="checkbox" checked data-finestra /> Finestra</label>
+        </div>
         <div class="piantina">
           <label class="pulsante pulsante--contorno">Carica la piantina<input type="file" accept="image/*" data-carica-pianta /></label>
           <button type="button" class="link" data-togli-pianta hidden>Togli la piantina</button>
@@ -252,6 +256,7 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     for (const k of ['l', 'p', 'h'] as const) radice.querySelector<HTMLInputElement>(`[data-misura="${k}"]`)!.value = String(stanza[k]);
     for (const k of ['pavimento', 'pareti'] as const) radice.querySelector<HTMLSelectElement>(`[data-aspetto="${k}"]`)!.value = stanza[k];
     $<HTMLInputElement>('pareti').checked = stanza.conPareti;
+    $<HTMLInputElement>('finestra').checked = stanza.finestra;
   }
 
   function carica(p: { stanza: Stanza; oggetti: Omit<Oggetto, 'n'>[] }) {
@@ -321,7 +326,9 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     $('tela').hidden = suFoto && (!haFoto || calibra);
     $('aiuto').textContent = suFoto
       ? 'Trascina gli oggetti sulla foto. “Vedi com’è ora” li nasconde per confrontare prima e dopo.'
-      : 'Trascina un oggetto per spostarlo. Trascina lo sfondo per girare la stanza.';
+      : modo === 'dentro'
+        ? 'Sei nella stanza. Trascina per guardarti intorno, tocca il pavimento per camminare fin lì. Per spostare un oggetto toccalo, poi trascinalo.'
+        : 'Trascina un oggetto per spostarlo. Trascina lo sfondo per girare la stanza.';
     studio.mostraOggetti(true);
     if (!suFoto || (vista && !calibra)) studio.guarda(modo, vista, { l: foto.naturalWidth, h: foto.naturalHeight });
     studio.aggiorna();
@@ -489,6 +496,8 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     radice.querySelectorAll<HTMLSelectElement>('[data-aspetto]').forEach((c) => c.addEventListener('change', () => cambiaStanza({ [c.dataset.aspetto!]: c.value })));
     $<HTMLInputElement>('pareti').addEventListener('change', (e) => cambiaStanza({ conPareti: (e.target as HTMLInputElement).checked }));
 
+    $<HTMLInputElement>('finestra').addEventListener('change', (e) => cambiaStanza({ finestra: (e.target as HTMLInputElement).checked }));
+
     function togliPianta() {
       studio.mostraStanza(stanza, null);
       $('togli-pianta').hidden = true;
@@ -558,6 +567,12 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
         Delete: azioni.togli,
         Backspace: azioni.togli,
       };
+      if (!o && modo === 'dentro') {
+        const passi: Record<string, [number, number]> = { ArrowUp: [0.5, 0], ArrowDown: [-0.5, 0], ArrowLeft: [0, 0.2], ArrowRight: [0, -0.2] };
+        if (!passi[e.key]) return;
+        e.preventDefault();
+        return studio.cammina(...passi[e.key]);
+      }
       if (!o || !mosse[e.key]) return;
       e.preventDefault();
       mosse[e.key]();
@@ -859,6 +874,12 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     font: inherit;
     font-size: 1rem;
     color: var(--grigio-900);
+  }
+
+  .spunte {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
   }
 
   .spunta {

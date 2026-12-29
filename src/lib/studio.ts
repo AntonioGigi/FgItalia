@@ -77,9 +77,10 @@ export interface Stanza {
   pavimento: 'rovere' | 'grigio' | 'chiaro' | 'blu';
   pareti: 'bianco' | 'sabbia' | 'salvia' | 'azzurro';
   conPareti: boolean;
+  finestra: boolean;
 }
 
-export const STANZA: Stanza = { l: 5, p: 4, h: 2.8, pavimento: 'rovere', pareti: 'bianco', conPareti: true };
+export const STANZA: Stanza = { l: 5, p: 4, h: 2.8, pavimento: 'rovere', pareti: 'bianco', conPareti: true, finestra: true };
 
 const fra = (v: unknown, min: number, max: number, base: number) => {
   const n = Number(v);
@@ -142,7 +143,7 @@ export const MODELLI: Record<string, Modello> = {
       { id: 'scrivania', x: 1.7, z: -1.6, r: 0 },
       { id: 'sedia', x: 1.7, z: -0.95, r: 180 },
       { id: 'armadio', x: -2, z: -1.75, r: 0 },
-      { id: 'spalliera', x: -2.38, z: 0.6, r: 90 },
+      { id: 'spalliera', x: -2.38, z: 1.45, r: 90 },
       { id: 'pianta', x: 2.2, z: 1.65, r: 0 },
     ],
   },
@@ -214,6 +215,7 @@ export function leggiProgetto(testo: string | null, elementi: Map<string, Elemen
         pavimento: uno(s.pavimento, ['rovere', 'grigio', 'chiaro', 'blu']),
         pareti: uno(s.pareti, ['bianco', 'sabbia', 'salvia', 'azzurro']),
         conPareti: s.conPareti !== false,
+        finestra: s.finestra !== false,
       },
       oggetti: (Array.isArray(d.oggetti) ? d.oggetti : [])
         .filter((o: Oggetto) => elementi.has(o?.id) && [o.x, o.z, o.r].every(Number.isFinite))
