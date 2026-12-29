@@ -9,6 +9,10 @@ prezzo: 7368.85
 immagini:
   - /uploads/prodotti/physiolaser-12-0-pro.webp
 scheda_pdf: "/uploads/schede/ITA-0821.D_Physiolaser-12.0-Pro.pdf"
+in_breve:
+  serve_a: "Laserterapia ad alta potenza: dà più energia in meno tempo, anche su zone ampie."
+  per_chi: "Studi che usano il laser spesso e su zone grandi."
+  non_per: "Chi tratta ogni tanto punti piccoli: un laser da 0,5 W costa molto meno."
 in_evidenza: true
 pubblicato: true
 specifiche:

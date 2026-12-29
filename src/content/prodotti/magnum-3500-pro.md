@@ -9,6 +9,10 @@ prezzo: 1139.34
 immagini:
   - /uploads/prodotti/magnum-3500-pro.webp
 scheda_pdf: "/uploads/schede/ITA-0324.D_Magnum-3500-Pro.pdf"
+in_breve:
+  serve_a: "Magnetoterapia: campi magnetici a bassa frequenza, da aggiungere alle altre cure."
+  per_chi: "Studi che seguono due pazienti insieme: 4 canali e due programmi contemporanei."
+  non_per: "Chi vuole un apparecchio piccolo per la casa: c’è il Magnum 2500."
 in_evidenza: true
 pubblicato: true
 specifiche:

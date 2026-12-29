@@ -32,6 +32,7 @@ const marca = prodotto.data.marca ? await getEntry(prodotto.data.marca) : undefi
   data-immagine={immagini[0] ?? ''}
   data-disponibilita={disponibilita}
   data-sottocategoria={sottocategoria ?? ''}
+  data-domiciliare={prodotto.data.uso_domiciliare ? 'si' : undefined}
   data-evidenza={prodotto.data.in_evidenza ? 'si' : undefined}
   data-testo={await testoRicerca(prodotto)}
 >

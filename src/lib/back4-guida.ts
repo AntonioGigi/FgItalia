@@ -201,7 +201,7 @@ export function creaGuida(radice: HTMLElement) {
     <p class="guida-conta" data-guida-conta></p>
     <p class="guida-titolo" data-guida-titolo></p>
     <p class="guida-testo" data-guida-testo></p>
-    <p class="guida-tocca" data-guida-tocca>👆 Tocca tu: la guida va avanti da sola</p>
+    <p class="guida-tocca" data-guida-tocca>Tocca tu: la guida va avanti da sola</p>
     <div class="guida-tasti">
       <button type="button" class="guida-indietro" data-guida-indietro>Indietro</button>
       <button type="button" class="guida-avanti" data-guida-avanti>Avanti</button>
@@ -346,7 +346,7 @@ export function creaGuida(radice: HTMLElement) {
         vignetta.classList.add('guida-vignetta--fatto');
         q('[data-guida-tocca]').textContent = '✓ Fatto!';
         setTimeout(() => {
-          q('[data-guida-tocca]').textContent = '👆 Tocca tu: la guida va avanti da sola';
+          q('[data-guida-tocca]').textContent = 'Tocca tu: la guida va avanti da sola';
           if (percorso && passi()[indice] === p) mostraPasso(indice + 1);
         }, 700);
       }

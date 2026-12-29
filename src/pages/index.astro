@@ -34,12 +34,12 @@ const prossimoCorso = (await corsiPubblicati()).prossimi[0];
 
 const punti = [
   {
-    titolo: 'Prodotti certificati',
-    testo: 'Apparecchiature dotate delle certificazioni necessarie, da produttori selezionati come Globus ed EME.',
+    titolo: 'Certificati e manuali',
+    testo: 'Puoi chiederci il certificato CE e il manuale prima di comprare.',
   },
   {
     titolo: 'Consulenza diretta',
-    testo: 'Parli con chi conosce davvero i prodotti: ti aiutiamo a scegliere in base al tuo lavoro.',
+    testo: 'Ci dici cosa tratti e quanto spesso: ti diciamo cosa serve e cosa no.',
   },
   {
     titolo: 'Spedizioni in tutta Italia',
@@ -118,7 +118,7 @@ const punti = [
       <a class="bento__voce bento__voce--oro appare" href="/trova/">
         <span class="bento__icona"><Icona nome="cerca" /></span>
         <h3>Trova il dispositivo giusto</h3>
-        <p>Due domande e ti proponiamo le apparecchiature adatte a te.</p>
+        <p>Tre domande e ti diciamo da quale partire.</p>
       </a>
       <a class="bento__voce bento__voce--foto appare" href="/dimostrazione/">
         <img src="/uploads/foto/trattamento-spalla.webp" alt="" width="845" height="598" loading="lazy" decoding="async" />
@@ -162,7 +162,7 @@ const punti = [
   <section class="sezione">
     <div class="contenitore">
       <div class="sezione__testa appare">
-        <h2>Tutto ciò che serve al tuo studio, in un unico fornitore</h2>
+        <h2>Cosa trovi da noi</h2>
         <p class="testo-intro">
           Apparecchiature elettromedicali, strumenti per la terapia manuale e materiali di consumo per
           fisioterapisti, studi, centri di riabilitazione e strutture sanitarie.
@@ -249,13 +249,12 @@ const punti = [
   <section class="sezione">
     <div class="contenitore perche">
       <div class="perche__intro appare">
-        <h2>Un partner di fiducia, non un semplice fornitore</h2>
+        <h2>Dal {sito.anno_fondazione} ad Acireale, con showroom e corsi</h2>
         <p class="testo-intro">
-          Dal {sito.anno_fondazione} accompagniamo fisioterapisti e strutture sanitarie nella scelta delle attrezzature,
-          con consulenza personalizzata e la serietà di un’azienda del territorio.
+          Prima di comprare puoi venire a vedere le apparecchiature, provarle e parlare con chi le conosce.
         </p>
         <dl class="numeri">
-          <div><dt>Anni di attività</dt><dd data-conta-fino={anniAttivita}>{anniAttivita}+</dd></div>
+          <div><dt>Anni di attività</dt><dd data-conta-fino={anniAttivita}>{anniAttivita}</dd></div>
           <div><dt>Prodotti a catalogo</dt><dd data-conta-fino={prodotti.length}>{prodotti.length}</dd></div>
           <div><dt>Schede tecniche</dt><dd data-conta-fino={prodotti.filter((p) => p.data.scheda_pdf).length}>{prodotti.filter((p) => p.data.scheda_pdf).length}</dd></div>
         </dl>

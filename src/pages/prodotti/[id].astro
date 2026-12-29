@@ -16,6 +16,8 @@ import { sito, soloCifre, linkWhatsApp, prezzo, statiDisponibilita, formatoData 
 import { scontoPer, scontoSu } from '../../lib/promozioni';
 import { euro, prezzoIvatoCent } from '../../lib/negozio';
 import { idVariante } from '../../lib/varianti';
+import { STUDI } from '../../lib/studi';
+import CostoSeduta from '../../components/CostoSeduta.astro';
 import { consigliatiPer } from '../../lib/consigliati';
 
 export async function getStaticPaths() {
@@ -29,7 +31,7 @@ interface Props {
 }
 
 const { prodotto, tutti } = Astro.props;
-const { titolo, codice, descrizione_breve, immagini, specifiche, scheda_pdf, documenti, sottocategoria } = prodotto.data;
+const { titolo, codice, descrizione_breve, immagini, specifiche, scheda_pdf, documenti, sottocategoria, in_breve } = prodotto.data;
 const scontoBase = await scontoPer(prodotto);
 /** versioni acquistabili (es. Acero / Rovere): la prima è quella proposta all'apertura */
 const varianti = prodotto.data.varianti
@@ -54,6 +56,9 @@ const { Content } = await render(prodotto);
 const consigliati = consigliatiPer(prodotto, tutti);
 const apparecchiatura = prodotto.data.categoria.id === 'apparecchiature';
 
+const studi = STUDI[sottocategoria ?? ''];
+const dotazione = specifiche.find((s) => s.nome === 'Dotazione')?.valore;
+const certificato = documenti.some((d) => d.tipo === 'certificato_ce');
 const confrontabile = daConfrontare(tutti).some((p) => p.id === prodotto.id);
 const articoli = (await approfondimentiPubblicati()).filter((a) => a.data.prodotti.some((r) => r.id === prodotto.id));
 
@@ -274,7 +279,8 @@ const datiStrutturati = {
           }
 
           <ul class="scheda__garanzie">
-            <li><Icona nome="scudo" dimensione={20} /> Dispositivo certificato</li>
+            {certificato && <li><Icona nome="scudo" dimensione={20} /> Certificato CE da scaricare</li>}
+            {apparecchiatura && !certificato && <li><Icona nome="scudo" dimensione={20} /> Certificato CE e manuale: chiedili prima di comprare</li>}
             <li><Icona nome="persone" dimensione={20} /> Consulenza prima dell’acquisto</li>
           </ul>
 
@@ -283,6 +289,20 @@ const datiStrutturati = {
       </div>
     </div>
   </section>
+
+  {
+    in_breve && (
+      <section class="contenitore in-breve" aria-labelledby="in-breve">
+        <h2 id="in-breve">In breve</h2>
+        <dl>
+          <div><dt>A cosa serve</dt><dd>{in_breve.serve_a}</dd></div>
+          <div><dt>Per chi è</dt><dd>{in_breve.per_chi}</dd></div>
+          <div><dt>Per chi non è</dt><dd>{in_breve.non_per}</dd></div>
+          {dotazione && <div><dt>Cosa ti arriva</dt><dd>{dotazione}</dd></div>}
+        </dl>
+      </section>
+    )
+  }
 
   {prodotto.data.simulatore === 'back4' && <SimulatoreBack4 />}
 
@@ -334,7 +354,7 @@ const datiStrutturati = {
   </div>
 
   {
-    (haDescrizione || specifiche.length > 0) && (
+    !in_breve && (haDescrizione || specifiche.length > 0) && (
       <section class="sezione dettagli">
         <div class="contenitore dettagli__griglia">
           {
@@ -368,6 +388,56 @@ const datiStrutturati = {
       </section>
     )
   }
+
+  {
+    in_breve && (
+      <section class="contenitore approfondisci">
+        <h2>Per chi vuole i dettagli</h2>
+        {specifiche.length > 0 && (
+          <details>
+            <summary>
+              Dati tecnici <small>{specifiche.slice(0, 3).map((s) => `${s.nome}: ${s.valore}`).join(' · ')}</small>
+            </summary>
+            <table class="specifiche">
+              <tbody>
+                {specifiche.map((s) => (
+                  <tr>
+                    <th scope="row">{s.nome}</th>
+                    <td>{s.valore}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        )}
+        {studi && (
+          <details>
+            <summary>
+              Cosa dicono gli studi <small>Anche quando le prove sono deboli</small>
+            </summary>
+            <p>Parlano di questo tipo di terapia in generale, non di questo modello.</p>
+            <ul>{studi.testo.map((s) => <li>{s}</li>)}</ul>
+            <p class="approfondisci__fonti">
+              Fonti:{' '}
+              {studi.fonti.map((f, i) => (
+                <><a href={f.link} target="_blank" rel="noopener">{f.titolo}</a>{i < studi.fonti.length - 1 && '; '}</>
+              ))}
+            </p>
+          </details>
+        )}
+        {haDescrizione ? (
+          <details>
+            <summary>Descrizione del produttore</summary>
+            <div class="prosa">
+              <Content />
+            </div>
+          </details>
+        ) : null}
+      </section>
+    )
+  }
+
+  {apparecchiatura && <CostoSeduta prezzo={prezzoFinale ? prezzoIvatoCent(prezzoFinale) / 100 : undefined} />}
 
   {
     articoli.length > 0 && (
@@ -851,6 +921,75 @@ const datiStrutturati = {
 
   .scheda__garanzie svg {
     color: var(--accento-testo);
+  }
+
+  .in-breve {
+    padding-block: 8px clamp(32px, 5vw, 56px);
+  }
+
+  .in-breve h2,
+  .approfondisci h2 {
+    font-size: 1.6rem;
+  }
+
+  .in-breve dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+    gap: 24px clamp(20px, 3vw, 40px);
+    margin: 20px 0 0;
+  }
+
+  .in-breve dl > div {
+    padding-top: 14px;
+    border-top: 3px solid var(--accento);
+  }
+
+  .in-breve dt {
+    font-weight: 800;
+    color: var(--blu-900);
+  }
+
+  .in-breve dd {
+    margin: 6px 0 0;
+    color: var(--grigio-700);
+  }
+
+  .approfondisci {
+    padding-block: clamp(24px, 4vw, 48px);
+  }
+
+  .approfondisci details {
+    border-bottom: 1px solid var(--bordo);
+  }
+
+  .approfondisci details:first-of-type {
+    margin-top: 16px;
+    border-top: 1px solid var(--bordo);
+  }
+
+  .approfondisci summary {
+    padding: 18px 4px;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--blu-900);
+    cursor: pointer;
+  }
+
+  .approfondisci summary small {
+    margin-left: 8px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--grigio-500);
+  }
+
+  .approfondisci details > :not(summary) {
+    max-width: 820px;
+    margin-bottom: 18px;
+  }
+
+  .approfondisci__fonti {
+    font-size: 0.92rem;
+    color: var(--grigio-500);
   }
 
   .dettagli {

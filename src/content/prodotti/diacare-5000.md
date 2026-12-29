@@ -9,6 +9,10 @@ prezzo: 6000.0
 immagini:
   - /uploads/prodotti/diacare-5000.webp
 scheda_pdf: "/uploads/schede/ITA-0324.D_Diacare-5000-1.pdf"
+in_breve:
+  serve_a: "Tecarterapia, capacitiva e resistiva: scalda i tessuti mentre li tratti con i manipoli."
+  per_chi: "Chi si divide tra studio e domicilio: pesa circa 1 kg."
+  non_per: "Chi vuole anche TENS ed elettrostimolazione nella stessa macchina: qui c’è solo la tecar."
 in_evidenza: true
 pubblicato: true
 specifiche:

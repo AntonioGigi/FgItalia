@@ -8,6 +8,10 @@ prezzo: 876.23
 immagini:
   - /uploads/prodotti/genesy-3000.webp
 scheda_pdf: "/uploads/schede/ITA-0522.D_Genesy-3000.pdf"
+in_breve:
+  serve_a: "Elettroterapia: correnti per il dolore e per far lavorare il muscolo."
+  per_chi: "Studi che vogliono un apparecchio completo: 4 canali, fino a 8 elettrodi, 423 programmi."
+  non_per: "Chi cerca qualcosa di semplice per la casa: c’è il Genesy S2."
 in_evidenza: true
 pubblicato: true
 specifiche:

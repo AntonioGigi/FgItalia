@@ -8,6 +8,11 @@ prezzo: 384.43
 immagini:
   - /uploads/prodotti/magnum-2500.webp
 scheda_pdf: "/uploads/schede/ITA-0923.D_Magnum-2500.pdf"
+in_breve:
+  serve_a: "Magnetoterapia: campi magnetici a bassa frequenza, da aggiungere alle altre cure."
+  per_chi: "Cicli da fare a casa: pesa 280 g e ha 2 canali."
+  non_per: "Studi che vogliono trattare più zone insieme: meglio un modello a 4 canali."
+uso_domiciliare: true
 in_evidenza: true
 pubblicato: true
 specifiche:

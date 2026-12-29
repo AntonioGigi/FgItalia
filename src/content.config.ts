@@ -78,6 +78,13 @@ const prodotti = defineCollection({
     consigliati: z.preprocess((v) => v ?? [], z.array(reference('prodotti'))),
     /** simulatore interattivo dello schermo nella scheda prodotto */
     simulatore: z.preprocess((v) => v || undefined, z.enum(['back4']).optional()),
+    /** tre frasi semplici in cima alla scheda; senza, la scheda resta quella normale */
+    in_breve: z.preprocess(
+      (v) => (v && Object.values(v).some(Boolean) ? v : undefined),
+      z.object({ serve_a: z.string(), per_chi: z.string(), non_per: z.string() }).optional(),
+    ),
+    /** pensato per la casa del paziente: "Aiutami a scegliere" non lo propone per primo a uno studio */
+    uso_domiciliare: z.preprocess((v) => v ?? undefined, z.boolean().default(false)),
     in_evidenza: z.boolean().default(false),
     pubblicato: z.boolean().default(true),
   }).transform((d) => {

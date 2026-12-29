@@ -8,6 +8,10 @@ prezzo: 900.82
 immagini:
   - /uploads/prodotti/medisound-3000.webp
 scheda_pdf: "/uploads/schede/ITA-0422.D_Medisound-3000.pdf"
+in_breve:
+  serve_a: "Ultrasuonoterapia, con emissione continua o pulsata a 1 e 3 MHz."
+  per_chi: "Studi che usano già gli ultrasuoni con protocolli precisi."
+  non_per: "Chi lo vuole soprattutto per il mal di schiena cronico: gli studi non lo sostengono."
 in_evidenza: true
 pubblicato: true
 specifiche:

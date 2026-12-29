@@ -13,11 +13,11 @@ const whatsapp = linkWhatsApp('Buongiorno, vorrei un consiglio su quale apparecc
 
 <Base
   titolo="Trova il dispositivo giusto"
-  descrizione="Rispondi a due domande e scopri le apparecchiature per fisioterapia più adatte al tuo lavoro: tecar, laser, elettroterapia, magnetoterapia e altre."
+  descrizione="Rispondi a tre domande e scopri le apparecchiature per fisioterapia più adatte al tuo lavoro: tecar, laser, elettroterapia, magnetoterapia e altre."
 >
   <TestataPagina
     titolo="Trova il dispositivo giusto"
-    testo="Due domande e ti proponiamo le apparecchiature più adatte. Poi puoi provarle con una dimostrazione gratuita."
+    testo="Tre domande e ti diciamo da quale partire, con due alternative."
     briciole={[{ href: '/trova/', testo: 'Trova il dispositivo' }]}
   />
 
@@ -41,7 +41,23 @@ const whatsapp = linkWhatsApp('Buongiorno, vorrei un consiglio su quale apparecc
       </fieldset>
 
       <fieldset class="quiz__domanda">
-        <legend><span>2</span> Budget indicativo <small>IVA esclusa</small></legend>
+        <legend><span>2</span> Dove la userai?</legend>
+        <div class="quiz__scelte quiz__scelte--budget">
+          {
+            [['studio', 'In studio'], ['casa', 'A casa']].map(([v, n], i) => (
+              <label class="scelta scelta--piccola">
+                <input type="radio" name="luogo" value={v} checked={i === 0} />
+                <span>
+                  <strong>{n}</strong>
+                </span>
+              </label>
+            ))
+          }
+        </div>
+      </fieldset>
+
+      <fieldset class="quiz__domanda">
+        <legend><span>3</span> Budget indicativo <small>IVA esclusa</small></legend>
         <div class="quiz__scelte quiz__scelte--budget">
           {
             BUDGET.map((b, i) => (
@@ -60,10 +76,11 @@ const whatsapp = linkWhatsApp('Buongiorno, vorrei un consiglio su quale apparecc
     <div class="risultati" aria-live="polite">
       <div class="risultati__vuoto" data-in-attesa>
         <Icona nome="cerca" dimensione={36} />
-        <p>Scegli cosa tratti più spesso: le apparecchiature adatte compaiono qui.</p>
+        <p>Scegli cosa tratti più spesso: qui compare quella da cui partire.</p>
       </div>
       <div data-risultati hidden>
         <h2 class="risultati__titolo" data-titolo-risultati></h2>
+        <ul class="motivi" data-motivi></ul>
         <div class="griglia griglia--prodotti" data-griglia-trova>
           {apparecchiature.map((p) => <CardProdotto prodotto={p} />)}
         </div>
@@ -89,7 +106,7 @@ const whatsapp = linkWhatsApp('Buongiorno, vorrei un consiglio su quale apparecc
 </Base>
 
 <script>
-  import { classifica, type IdBudget, type IdEsigenza } from '../lib/trova';
+  import { classifica, motivi, type Candidato, type IdBudget, type IdEsigenza, type Luogo } from '../lib/trova';
 
   const quiz = document.querySelector<HTMLFormElement>('[data-quiz]')!;
   const griglia = document.querySelector<HTMLElement>('[data-griglia-trova]')!;
@@ -99,32 +116,40 @@ const whatsapp = linkWhatsApp('Buongiorno, vorrei un consiglio su quale apparecc
     const dati = new FormData(quiz);
     const esigenze = dati.getAll('esigenza') as IdEsigenza[];
     const budget = (dati.get('budget') ?? 'qualsiasi') as IdBudget;
+    const luogo = (dati.get('luogo') ?? 'studio') as Luogo;
     document.querySelector<HTMLElement>('[data-in-attesa]')!.hidden = esigenze.length > 0;
     document.querySelector<HTMLElement>('[data-risultati]')!.hidden = esigenze.length === 0;
     if (!esigenze.length) return;
 
     const ordine = classifica(
-      schede.map((s) => ({
+      schede.map((s): Candidato => ({
         id: s.getAttribute('href')!,
         sottocategoria: s.dataset.sottocategoria ?? '',
         prezzo: s.dataset.prezzo ? Number(s.dataset.prezzo) : undefined,
         disponibile: s.dataset.disponibilita !== 'esaurito',
+        domiciliare: s.dataset.domiciliare === 'si',
       })),
       esigenze,
       budget,
+      luogo,
     );
     const scelti = new Set(ordine.map((o) => o.id));
     for (const s of schede) s.hidden = !scelti.has(s.getAttribute('href')!);
     griglia.append(...ordine.map((o) => schede.find((s) => s.getAttribute('href') === o.id)!));
     document.querySelector('[data-titolo-risultati]')!.textContent = ordine.length
-      ? `${ordine.length === 1 ? 'L’apparecchiatura più adatta' : `Le ${ordine.length} apparecchiature più adatte`}`
+      ? `Partirei da qui: ${schede.find((s) => s.getAttribute('href') === ordine[0].id)!.dataset.titolo}`
       : 'Nessuna apparecchiatura in questo budget: scrivici, troviamo insieme la soluzione.';
-    history.replaceState(null, '', `?${new URLSearchParams([...esigenze.map((e) => ['esigenza', e]), ['budget', budget]]).toString()}`);
+    document.querySelector('[data-motivi]')!.replaceChildren(
+      ...(ordine.length ? motivi(ordine[0], esigenze, budget, luogo) : []).map((m) => Object.assign(document.createElement('li'), { textContent: m })),
+    );
+    schede.forEach((s) => s.classList.toggle('prima-scelta', s.getAttribute('href') === ordine[0]?.id));
+    history.replaceState(null, '', `?${new URLSearchParams([...esigenze.map((e) => ['esigenza', e]), ['luogo', luogo], ['budget', budget]]).toString()}`);
   }
 
   // ripristina le scelte da un link condiviso
   const iniziali = new URLSearchParams(location.search);
   for (const e of iniziali.getAll('esigenza')) quiz.querySelector<HTMLInputElement>(`input[name="esigenza"][value="${CSS.escape(e)}"]`)?.click();
+  if (iniziali.get('luogo') === 'casa') quiz.querySelector<HTMLInputElement>('input[name="luogo"][value="casa"]')?.click();
   const b = iniziali.get('budget');
   if (b) quiz.querySelector<HTMLInputElement>(`input[name="budget"][value="${CSS.escape(b)}"]`)?.click();
   quiz.addEventListener('change', aggiorna);
@@ -283,8 +308,34 @@ const whatsapp = linkWhatsApp('Buongiorno, vorrei un consiglio su quale apparecc
     font-size: 1.4rem;
   }
 
+  .motivi {
+    margin: 0 0 20px;
+    padding-left: 20px;
+    color: var(--grigio-700);
+  }
+
+  .motivi:empty {
+    display: none;
+  }
+
+  /* la consigliata in grande, sotto le due alternative */
   .risultati .griglia--prodotti {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .risultati :global(.prima-scelta) {
+    grid-column: 1 / -1;
+    border: 2px solid var(--accento);
+  }
+
+  .risultati :global(.prima-scelta .card-prodotto__foto) {
+    aspect-ratio: 2 / 1;
+  }
+
+  @media (max-width: 560px) {
+    .risultati .griglia--prodotti {
+      grid-template-columns: 1fr;
+    }
   }
 
   .risultati__azioni {

@@ -36,7 +36,7 @@ const conFoto = (p: Prodotto[]) => p.filter((x) => x.data.immagini.length).slice
     <li>
       <div class="contenitore hero__griglia">
         <div class="hero__testo">
-          <span class="hero__badge"><span></span> Dal {sito.anno_fondazione} ad {sito.citta} · Spedizioni in tutta Italia</span>
+          <span class="hero__badge">Dal {sito.anno_fondazione} ad {sito.citta} · Spedizioni in tutta Italia</span>
           <h1>{sito.hero_titolo}</h1>
           <p>{sito.hero_testo}</p>
           <div class="hero__azioni">
@@ -58,12 +58,8 @@ const conFoto = (p: Prodotto[]) => p.filter((x) => x.data.immagini.length).slice
           <figure class="hero__foto">
             <img src="/uploads/foto/trattamento-schiena.webp" alt="Un fisioterapista tratta la schiena di un paziente con la tecar" width="845" height="598" fetchpriority="high" />
           </figure>
-          <div class="hero__carta hero__carta--1">
-            <Icona nome="scudo" />
-            <div><strong>Prodotti certificati</strong><small>Apparecchiature a norma CE</small></div>
-          </div>
           <div class="hero__carta hero__carta--2">
-            <strong data-conta-fino={anniAttivita}>{anniAttivita}+</strong>
+            <strong data-conta-fino={anniAttivita}>{anniAttivita}</strong>
             <small>anni di esperienza</small>
           </div>
         </div>
@@ -75,7 +71,7 @@ const conFoto = (p: Prodotto[]) => p.filter((x) => x.data.immagini.length).slice
         <li>
           <div class="contenitore hero__griglia">
             <div class="hero__testo">
-              <span class="hero__badge"><span /> Offerta in corso</span>
+              <span class="hero__badge">Offerta in corso</span>
               <h2><em>-{promozione.data.sconto}%</em> {promozione.data.titolo}</h2>
               <p>Il prezzo è già scontato sul sito, nel carrello e nei preventivi.</p>
               <div class="hero__azioni">
@@ -101,7 +97,7 @@ const conFoto = (p: Prodotto[]) => p.filter((x) => x.data.immagini.length).slice
           {articoli.map((a, i) => (
             <div class="contenitore hero__griglia" data-dal={giornoISO(a.data.data)} hidden={!articoliVisibili[i]}>
               <div class="hero__testo">
-                <span class="hero__badge"><span /> Ultimo articolo{a.data.argomento && ` · ${a.data.argomento}`}</span>
+                <span class="hero__badge">Ultimo articolo{a.data.argomento && ` · ${a.data.argomento}`}</span>
                 <h2>{a.data.titolo}</h2>
                 <p>{a.data.riassunto}</p>
                 <div class="hero__azioni">
@@ -121,7 +117,7 @@ const conFoto = (p: Prodotto[]) => p.filter((x) => x.data.immagini.length).slice
     <li>
       <div class="contenitore hero__griglia">
         <div class="hero__testo">
-          <span class="hero__badge"><span></span> Gratis, dal browser</span>
+          <span class="hero__badge">Gratis, dal browser</span>
           <h2>Guarda il tuo studio in 3D prima di arredarlo</h2>
           <p>Metti lettini, apparecchiature e reformer in misura reale nella tua stanza, sulla piantina o sopra una foto.</p>
           <div class="hero__azioni">
@@ -141,9 +137,9 @@ const conFoto = (p: Prodotto[]) => p.filter((x) => x.data.immagini.length).slice
         <li>
           <div class="contenitore hero__griglia">
             <div class="hero__testo">
-              <span class="hero__badge"><span /> Scelti da noi</span>
+              <span class="hero__badge">Scelti da noi</span>
               <h2>Le apparecchiature che consigliamo</h2>
-              <p>Non sai quale scegliere? Rispondi a due domande e ti proponiamo quelle adatte al tuo lavoro.</p>
+              <p>Non sai quale scegliere? Rispondi a tre domande e ti diciamo da quale partire.</p>
               <div class="hero__azioni">
                 <a class="pulsante pulsante--primario" href="/trova/">Trova quella giusta <Icona nome="freccia" /></a>
                 <a class="pulsante pulsante--chiaro" href="/dimostrazione/">Prenota una prova</a>
@@ -167,7 +163,7 @@ const conFoto = (p: Prodotto[]) => p.filter((x) => x.data.immagini.length).slice
         <li>
           <div class="contenitore hero__griglia">
             <div class="hero__testo">
-              <span class="hero__badge"><span /> Prossimo corso · {formatoData.format(corso.data.data)}</span>
+              <span class="hero__badge">Prossimo corso · {formatoData.format(corso.data.data)}</span>
               <h2>{corso.data.titolo}</h2>
               <p>Formazione pratica con chi usa le apparecchiature ogni giorno.</p>
               <div class="hero__azioni">
@@ -187,7 +183,7 @@ const conFoto = (p: Prodotto[]) => p.filter((x) => x.data.immagini.length).slice
         <li>
           <div class="contenitore hero__griglia">
             <div class="hero__testo">
-              <span class="hero__badge"><span /> Novità · {formatoData.format(novita.data.data)}</span>
+              <span class="hero__badge">Novità · {formatoData.format(novita.data.data)}</span>
               <h2>{novita.data.titolo}</h2>
               <p>{novita.data.riassunto}</p>
               <div class="hero__azioni">
@@ -379,14 +375,6 @@ const conFoto = (p: Prodotto[]) => p.filter((x) => x.data.immagini.length).slice
     color: var(--bianco);
   }
 
-  .hero__badge span {
-    flex-shrink: 0;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--accento);
-  }
-
   .hero h1,
   .hero h2 {
     color: var(--bianco);
@@ -512,11 +500,6 @@ const conFoto = (p: Prodotto[]) => p.filter((x) => x.data.immagini.length).slice
 
   .hero__carta small {
     color: var(--grigio-500);
-  }
-
-  .hero__carta--1 {
-    left: -8px;
-    bottom: 0;
   }
 
   .hero__carta--2 {
@@ -669,10 +652,6 @@ const conFoto = (p: Prodotto[]) => p.filter((x) => x.data.immagini.length).slice
     /* la foto è piccola: i riquadri stanno sui bordi e non coprono il trattamento */
     .hero__carta {
       padding: 8px 12px;
-    }
-
-    .hero__carta--1 {
-      left: 0;
     }
 
     .hero__carta--2 {

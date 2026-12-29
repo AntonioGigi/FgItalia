@@ -9,6 +9,10 @@ prezzo: 720.49
 immagini:
   - /uploads/prodotti/genesy-1500.webp
 scheda_pdf: "/uploads/schede/ITA-0522.D_Genesy-1500.pdf"
+in_breve:
+  serve_a: "Elettroterapia: correnti per il dolore e per far lavorare il muscolo."
+  per_chi: "Chi lavora anche a domicilio: ha 4 canali come il Genesy 3000, ma pesa 450 g."
+  non_per: "Chi usa solo pochi programmi di base: basta un modello più economico."
 in_evidenza: true
 pubblicato: true
 specifiche:

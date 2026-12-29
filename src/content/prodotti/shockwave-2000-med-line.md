@@ -26,6 +26,10 @@ specifiche:
     valore: "Manipolo con proiettile e tubo guida, 2 supporti, testina D20, tablet con software e supporto, chiave di manutenzione, gel 260 ml, cavo e manuale"
   - nome: "Opzioni"
     valore: "Testine D36, R15, D15 e F15"
+in_breve:
+  serve_a: "Onde d’urto radiali: impulsi di pressione dati con un manipolo."
+  per_chi: "Studi che vedono spesso fasciti plantari e tendinopatie."
+  non_per: "Chi lavora a domicilio, perché pesa 16,6 kg, e chi cerca le onde focali: queste sono radiali."
 in_evidenza: true
 pubblicato: true
 ---

@@ -8,6 +8,11 @@ prezzo: 195.9
 immagini:
   - /uploads/prodotti/genesy-s2.webp
 scheda_pdf: "/uploads/schede/ITA-0522.D_Genesy-S2.pdf"
+in_breve:
+  serve_a: "Elettroterapia di base: correnti per il dolore e per far lavorare il muscolo."
+  per_chi: "Uso a casa e trattamenti semplici: 2 canali, 60 programmi, 220 g."
+  non_per: "Studi con molti pazienti al giorno: meglio un modello a 4 canali."
+uso_domiciliare: true
 in_evidenza: true
 pubblicato: true
 specifiche:

@@ -9,6 +9,10 @@ prezzo: 1631.15
 immagini:
   - /uploads/prodotti/physiolaser-500.webp
 scheda_pdf: "/uploads/schede/ITA-0821.D_Physiolaser-500.pdf"
+in_breve:
+  serve_a: "Laserterapia su punti precisi, con 0,5 W di potenza."
+  per_chi: "Chi inizia con il laser o tratta zone piccole."
+  non_per: "Chi tratta spesso zone ampie: con questa potenza servono tempi più lunghi."
 in_evidenza: true
 pubblicato: true
 specifiche:

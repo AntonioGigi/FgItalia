@@ -8,6 +8,10 @@ prezzo: 613.93
 immagini:
   - /uploads/prodotti/presscare-g300m.webp
 scheda_pdf: "/uploads/schede/ITA-0122.D_PressCare-G300-M.pdf"
+in_breve:
+  serve_a: "Pressoterapia: applicatori che si gonfiano e si sgonfiano a ritmo."
+  per_chi: "Studi e sportivi che cercano sollievo per gambe pesanti o indolenzite."
+  non_per: "Chi deve trattare un linfedema senza una valutazione: servono protocolli specifici."
 in_evidenza: true
 pubblicato: true
 specifiche:

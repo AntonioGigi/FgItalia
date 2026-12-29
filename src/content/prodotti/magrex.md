@@ -25,6 +25,10 @@ specifiche:
     valore: "30 di base + 30 personalizzabili, fino a 5 pattern per programma"
   - nome: "Bobine"
     valore: "Circolare (stimolazione nervosa e muscolare) e a forma di 8 (stimolazione focalizzata)"
+in_breve:
+  serve_a: "Stimolazione magnetica ad alta intensità: fa contrarre il muscolo senza elettrodi."
+  per_chi: "Centri e studi strutturati che vogliono aggiungere una tecnologia nuova."
+  non_per: "Studi piccoli, perché pesa 64 kg, e chi cerca la magnetoterapia classica: è un’altra cosa."
 in_evidenza: true
 pubblicato: true
 ---

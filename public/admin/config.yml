@@ -103,6 +103,17 @@ collections:
         field: { label: Foto, name: foto, widget: image }
         required: false
       - { label: Descrizione completa, name: body, widget: markdown, required: false }
+      - label: In breve
+        name: in_breve
+        widget: object
+        collapsed: true
+        required: false
+        hint: Tre frasi semplici, senza parole tecniche. Compaiono in cima alla scheda. O tutte e tre, o nessuna.
+        fields:
+          - { label: A cosa serve, name: serve_a, widget: string, required: false }
+          - { label: Per chi è, name: per_chi, widget: string, required: false }
+          - { label: Per chi non è, name: non_per, widget: string, required: false, hint: 'Dirlo fa guadagnare fiducia ed evita resi.' }
+      - { label: Pensato per l’uso a casa, name: uso_domiciliare, widget: boolean, required: false, default: false }
       - label: Specifiche tecniche
         name: specifiche
         widget: list

@@ -1,0 +1,122 @@
+---
+/** Quanto costa la macchina a ogni seduta e in quanto si ripaga. Tutto nel browser: i numeri non si mandano a nessuno. */
+interface Props {
+  /** euro IVA compresa; assente = prezzo su richiesta, lo scrive chi legge */
+  prezzo?: number;
+}
+const { prezzo } = Astro.props;
+---
+
+<section class="contenitore costo" data-costo>
+  <div>
+    <h2>Quanto ti costa a seduta</h2>
+    <p>Cambia i numeri con i tuoi: il conto si aggiorna da solo.</p>
+    <div class="costo__campi">
+      <label>Prezzo con IVA (€)<input type="number" inputmode="decimal" min="1" step="any" value={prezzo} placeholder={prezzo ? undefined : 'Dal tuo preventivo'} data-c="prezzo" /></label>
+      <label>Sedute a settimana<input type="number" inputmode="numeric" min="1" value="10" data-c="sedute" /></label>
+      <label>Anni di uso<input type="number" inputmode="numeric" min="1" max="20" value="5" data-c="anni" /></label>
+      <label>Quanto chiedi in più a seduta (€)<input type="number" inputmode="decimal" min="0" step="any" placeholder="Facoltativo" data-c="inPiu" /></label>
+    </div>
+  </div>
+  <div class="costo__esito" aria-live="polite">
+    <strong data-costo-numero></strong>
+    <p data-costo-testo></p>
+    <small>Conto su 46 settimane l’anno. Non comprende consumabili, manutenzione e il tuo tempo. L’IVA è compresa perché chi fa prestazioni esenti di solito non la recupera: chiedi al commercialista.</small>
+  </div>
+</section>
+
+<script>
+  import { costoSeduta, durata } from '../lib/costo-seduta';
+
+  const radice = document.querySelector<HTMLElement>('[data-costo]')!;
+  const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
+  const campo = (k: string) => radice.querySelector<HTMLInputElement>(`[data-c="${k}"]`)!;
+  const numero = radice.querySelector<HTMLElement>('[data-costo-numero]')!;
+  const testo = radice.querySelector<HTMLElement>('[data-costo-testo]')!;
+  function conta() {
+    const v = (k: string) => campo(k).valueAsNumber;
+    const r = costoSeduta({ prezzo: v('prezzo'), sedute: v('sedute'), anni: v('anni'), inPiu: v('inPiu') });
+    numero.textContent = r ? `${euro.format(r.aSeduta)} a seduta` : 'Scrivi il prezzo';
+    testo.textContent = !r
+      ? 'Lo trovi nel preventivo: se non ce l’hai, chiedicelo.'
+      : `In ${v('anni') === 1 ? 'un anno' : `${v('anni')} anni`} fai circa ${r.totali.toLocaleString('it-IT', { useGrouping: 'always' })} sedute.` +
+        (r.mesi ? ` Con ${euro.format(v('inPiu'))} in più a seduta la ripaghi in ${durata(r.mesi)}.` : '');
+  }
+  radice.addEventListener('input', conta);
+  // la versione scelta (es. Acero / Rovere) o il campo ripristinato dal browser
+  addEventListener('pageshow', conta);
+  conta();
+</script>
+
+<style>
+  .costo {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: clamp(24px, 5vw, 64px);
+    align-items: center;
+    padding-block: clamp(32px, 5vw, 64px);
+  }
+
+  .costo h2 {
+    font-size: 1.6rem;
+  }
+
+  .costo__campi {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 20px;
+  }
+
+  .costo__campi label {
+    display: grid;
+    gap: 6px;
+    align-content: end;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .costo__campi input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1.5px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
+    background: var(--bianco);
+    font: inherit;
+    font-weight: 500;
+  }
+
+  .costo__esito {
+    padding-left: clamp(20px, 3vw, 36px);
+    border-left: 3px solid var(--accento);
+  }
+
+  .costo__esito strong {
+    display: block;
+    font-size: clamp(1.7rem, 3.4vw, 2.3rem);
+    line-height: 1.15;
+    color: var(--blu-900);
+  }
+
+  .costo__esito p {
+    margin: 10px 0 14px;
+    font-size: 1.05rem;
+  }
+
+  .costo__esito small {
+    display: block;
+    color: var(--grigio-500);
+  }
+
+  @media (max-width: 800px) {
+    .costo {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .costo__campi {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
