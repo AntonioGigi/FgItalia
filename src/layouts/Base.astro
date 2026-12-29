@@ -111,11 +111,19 @@ const azienda = {
       const radice = document.documentElement;
       const controllaSfondo = () => {
         const [r, g, b, a = 1] = (getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g) ?? []).map(Number);
-        radice.toggleAttribute('data-scuro', a > 0 && (r + g + b) / 3 < 90);
+        const scuro = a > 0 && (r + g + b) / 3 < 90;
+        if (radice.hasAttribute('data-scuro') !== scuro) radice.toggleAttribute('data-scuro', scuro);
       };
-      controllaSfondo();
-      new MutationObserver(controllaSfondo).observe(document.head, { childList: true });
-      new MutationObserver(controllaSfondo).observe(radice, { attributes: true, attributeFilter: ['class', 'style', 'data-darkreader-scheme'] });
+      // l'estensione colora la pagina un po' dopo essersi annunciata: si ricontrolla
+      let attese: number[] = [];
+      const ricontrolla = () => {
+        attese.forEach(clearTimeout);
+        controllaSfondo();
+        attese = [100, 600, 2000].map((ms) => window.setTimeout(controllaSfondo, ms));
+      };
+      ricontrolla();
+      new MutationObserver(ricontrolla).observe(document.head, { childList: true });
+      new MutationObserver(ricontrolla).observe(radice, { attributes: true, attributeFilter: ['class', 'style', 'data-darkreader-scheme'] });
     </script>
 
     <script>
