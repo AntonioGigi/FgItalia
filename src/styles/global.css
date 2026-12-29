@@ -401,3 +401,33 @@ p {
 .campo-password button:hover {
   color: var(--blu-900);
 }
+
+/*
+ * Estensioni che scuriscono la pagina (data-scuro, da Base.astro): le foto dei prodotti restano su un riquadro chiaro.
+ * Le estensioni riscrivono i colori ma non i filtri: per questo il chiaro nasce da un filtro.
+ */
+html[data-scuro] :is(.card-prodotto__foto, .riga__foto, .vetrina span, .galleria__principale, .galleria__miniature button, .riordino__foto, .dispositivo__foto):has(> img) {
+  position: relative;
+  isolation: isolate;
+}
+
+html[data-scuro] :is(.card-prodotto__foto, .riga__foto, .vetrina span, .galleria__principale, .galleria__miniature button, .riordino__foto, .dispositivo__foto):has(> img)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: #000;
+  filter: brightness(0) invert(1);
+}
+
+html[data-scuro] :is(.confronto__scorri thead img, .hero__prodotti img, .elenco li img) {
+  border-radius: var(--raggio-campo);
+  mix-blend-mode: normal;
+}
+
+/* i puntini della home resterebbero scuri su scuro */
+html[data-scuro] .hero__punti button:not([aria-current])::before {
+  background: #e0a030;
+  filter: grayscale(1) brightness(1.4) opacity(0.65);
+}
