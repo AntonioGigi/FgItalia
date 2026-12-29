@@ -6,19 +6,23 @@
 import CardProdotto from './CardProdotto.astro';
 import Icona from './Icona.astro';
 import type { Prodotto } from '../lib/catalogo';
+import { diTurno } from '../lib/rotazione';
 
 interface Props {
   prodotti: Prodotto[];
   etichetta: string;
+  /** se i prodotti sono di più, ogni settimana ne mostra altri */
+  quanti?: number;
 }
-const { prodotti, etichetta } = Astro.props;
+const { prodotti, etichetta, quanti } = Astro.props;
+const turno = new Set(diTurno(prodotti.length, quanti ?? prodotti.length));
 ---
 
 <div class="carosello" data-carosello role="group" aria-roledescription="carosello" aria-label={etichetta}>
-  <ul class="carosello__pista" data-pista>
+  <ul class="carosello__pista" data-pista data-ruota={quanti}>
     {
-      prodotti.map((p) => (
-        <li>
+      prodotti.map((p, i) => (
+        <li hidden={!turno.has(i)}>
           <CardProdotto prodotto={p} />
         </li>
       ))
@@ -32,8 +36,11 @@ const { prodotti, etichetta } = Astro.props;
 </div>
 
 <script>
+  import { ruota } from '../lib/rotazione';
+
   for (const carosello of document.querySelectorAll<HTMLElement>('[data-carosello]')) {
     const pista = carosello.querySelector<HTMLElement>('[data-pista]')!;
+    ruota(pista);
     const comandi = carosello.querySelector<HTMLElement>('[data-comandi]')!;
     const conta = carosello.querySelector<HTMLElement>('[data-conta]')!;
     const voci = [...pista.children] as HTMLElement[];
@@ -196,6 +203,10 @@ const { prodotti, etichetta } = Astro.props;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     scroll-padding-inline: var(--gutter);
+  }
+
+  .carosello__pista > li[hidden] {
+    display: none;
   }
 
   .carosello__pista > li {

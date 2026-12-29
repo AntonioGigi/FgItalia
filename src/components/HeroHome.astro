@@ -7,6 +7,7 @@ import type { CollectionEntry } from 'astro:content';
 import Icona from './Icona.astro';
 import { sito, anniAttivita, formatoData } from '../lib/sito';
 import { candidati, daMostrare, giornoISO, oggiItaliano } from '../lib/articoli';
+import { diTurno } from '../lib/rotazione';
 import type { Prodotto } from '../lib/catalogo';
 
 interface Props {
@@ -25,6 +26,8 @@ const articoli = candidati(Astro.props.articoli, 1, oggi);
 const articoliVisibili = daMostrare(articoli.map((a) => giornoISO(a.data.data)), oggi, 1);
 // una novità vecchia di mesi in apertura fa sembrare il sito fermo
 const novita = Astro.props.novita && Date.now() - Astro.props.novita.data.data.getTime() < 30 * 86_400_000 ? Astro.props.novita : undefined;
+const macchine = consigliati.filter((p) => p.data.categoria.id === 'apparecchiature' && p.data.immagini.length);
+const turno = new Set(diTurno(macchine.length, 3));
 const conFoto = (p: Prodotto[]) => p.filter((x) => x.data.immagini.length).slice(0, 3);
 ---
 
@@ -134,7 +137,7 @@ const conFoto = (p: Prodotto[]) => p.filter((x) => x.data.immagini.length).slice
     </li>
 
     {
-      conFoto(consigliati).length > 0 && (
+      macchine.length > 0 && (
         <li>
           <div class="contenitore hero__griglia">
             <div class="hero__testo">
@@ -146,9 +149,9 @@ const conFoto = (p: Prodotto[]) => p.filter((x) => x.data.immagini.length).slice
                 <a class="pulsante pulsante--chiaro" href="/dimostrazione/">Prenota una prova</a>
               </div>
             </div>
-            <div class="hero__visuale hero__prodotti">
-              {conFoto(consigliati.filter((p) => p.data.categoria.id === 'apparecchiature')).map((p) => (
-                <a href={`/prodotti/${p.id}/`}>
+            <div class="hero__visuale hero__prodotti" data-ruota="3">
+              {macchine.map((p, i) => (
+                <a href={`/prodotti/${p.id}/`} hidden={!turno.has(i)}>
                   <img src={p.data.immagini[0]} alt="" loading="lazy" decoding="async" />
                   <strong>{p.data.titolo}</strong>
                 </a>
@@ -212,8 +215,10 @@ const conFoto = (p: Prodotto[]) => p.filter((x) => x.data.immagini.length).slice
 
 <script>
   import '../lib/articoli-del-giorno';
+  import { ruota } from '../lib/rotazione';
 
   const hero = document.querySelector<HTMLElement>('[data-hero]')!;
+  hero.querySelectorAll<HTMLElement>('[data-ruota]').forEach(ruota);
   const pista = hero.querySelector<HTMLElement>('[data-pista]')!;
   const voci = [...pista.children] as HTMLElement[];
   const puntini = hero.querySelector<HTMLElement>('[data-punti]')!;
@@ -453,6 +458,10 @@ const conFoto = (p: Prodotto[]) => p.filter((x) => x.data.immagini.length).slice
     text-align: center;
     text-decoration: none;
     transition: transform 0.2s ease;
+  }
+
+  .hero__prodotti a[hidden] {
+    display: none;
   }
 
   .hero__prodotti a:first-child {

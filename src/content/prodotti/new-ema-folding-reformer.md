@@ -17,7 +17,7 @@ specifiche:
     valore: "66 kg"
   - nome: "Ingombro da chiuso"
     valore: "1200 × 655 × 370 mm"
-in_evidenza: false
+in_evidenza: true
 pubblicato: true
 ---
 

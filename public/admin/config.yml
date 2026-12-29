@@ -133,7 +133,7 @@ collections:
               - { label: Altro, value: altro }
           - { label: File (PDF), name: file, widget: file }
       - { label: Pubblicato, name: pubblicato, widget: boolean, default: true }
-      - { label: In evidenza nella home, name: in_evidenza, widget: boolean, default: false }
+      - { label: In evidenza nella home, name: in_evidenza, widget: boolean, default: false, hint: 'La home ne mostra 6 alla volta e li cambia da sola ogni lunedì. L’ideale è averne 12 o 18.' }
       - label: Materiale di consumo (riordino rapido)
         name: consumabile
         widget: boolean

@@ -15,7 +15,7 @@ specifiche:
     valore: "2200 × 660 × 720 mm"
   - nome: "Peso"
     valore: "150 kg"
-in_evidenza: false
+in_evidenza: true
 pubblicato: true
 ---
 

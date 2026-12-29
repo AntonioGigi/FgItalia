@@ -8,7 +8,7 @@ prezzo: 900.82
 immagini:
   - /uploads/prodotti/medisound-3000.webp
 scheda_pdf: "/uploads/schede/ITA-0422.D_Medisound-3000.pdf"
-in_evidenza: false
+in_evidenza: true
 pubblicato: true
 specifiche:
   - nome: "Potenza"

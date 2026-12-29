@@ -21,7 +21,7 @@ specifiche:
     valore: "1100 × 620 × 990 mm"
   - nome: "Peso"
     valore: "44 kg"
-in_evidenza: false
+in_evidenza: true
 pubblicato: true
 ---
 

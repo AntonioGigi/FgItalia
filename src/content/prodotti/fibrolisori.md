@@ -6,7 +6,7 @@ descrizione_breve: "Fibrolisori è lo strumento indispensabile per il fisioterap
 prezzo: 130.33
 immagini:
   - /uploads/prodotti/fibrolisori.webp
-in_evidenza: false
+in_evidenza: true
 pubblicato: true
 ---
 

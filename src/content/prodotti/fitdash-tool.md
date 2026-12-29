@@ -6,7 +6,7 @@ descrizione_breve: "Il FITDASH Tool è il primo IASTM che eroga in contemporanea
 prezzo: 105.74
 immagini:
   - /uploads/prodotti/fitdash-tool.webp
-in_evidenza: false
+in_evidenza: true
 pubblicato: true
 ---
 

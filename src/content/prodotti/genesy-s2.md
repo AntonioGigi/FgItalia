@@ -8,7 +8,7 @@ prezzo: 195.9
 immagini:
   - /uploads/prodotti/genesy-s2.webp
 scheda_pdf: "/uploads/schede/ITA-0522.D_Genesy-S2.pdf"
-in_evidenza: false
+in_evidenza: true
 pubblicato: true
 specifiche:
   - nome: "Canali"

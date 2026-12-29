@@ -9,7 +9,7 @@ prezzo: 1631.15
 immagini:
   - /uploads/prodotti/physiolaser-500.webp
 scheda_pdf: "/uploads/schede/ITA-0821.D_Physiolaser-500.pdf"
-in_evidenza: false
+in_evidenza: true
 pubblicato: true
 specifiche:
   - nome: "Potenza"

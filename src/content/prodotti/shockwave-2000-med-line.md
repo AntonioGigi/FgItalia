@@ -26,7 +26,7 @@ specifiche:
     valore: "Manipolo con proiettile e tubo guida, 2 supporti, testina D20, tablet con software e supporto, chiave di manutenzione, gel 260 ml, cavo e manuale"
   - nome: "Opzioni"
     valore: "Testine D36, R15, D15 e F15"
-in_evidenza: false
+in_evidenza: true
 pubblicato: true
 ---
 

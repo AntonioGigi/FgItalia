@@ -8,7 +8,7 @@ prezzo: 384.43
 immagini:
   - /uploads/prodotti/magnum-2500.webp
 scheda_pdf: "/uploads/schede/ITA-0923.D_Magnum-2500.pdf"
-in_evidenza: false
+in_evidenza: true
 pubblicato: true
 specifiche:
   - nome: "Canali"

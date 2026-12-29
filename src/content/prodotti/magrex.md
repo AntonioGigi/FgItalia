@@ -25,7 +25,7 @@ specifiche:
     valore: "30 di base + 30 personalizzabili, fino a 5 pattern per programma"
   - nome: "Bobine"
     valore: "Circolare (stimolazione nervosa e muscolare) e a forma di 8 (stimolazione focalizzata)"
-in_evidenza: false
+in_evidenza: true
 pubblicato: true
 ---
 

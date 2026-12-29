@@ -9,7 +9,7 @@ prezzo: 720.49
 immagini:
   - /uploads/prodotti/genesy-1500.webp
 scheda_pdf: "/uploads/schede/ITA-0522.D_Genesy-1500.pdf"
-in_evidenza: false
+in_evidenza: true
 pubblicato: true
 specifiche:
   - nome: "Canali"

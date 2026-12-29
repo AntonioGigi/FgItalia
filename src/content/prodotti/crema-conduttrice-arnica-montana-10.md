@@ -7,7 +7,7 @@ descrizione_breve: "La Crema Conduttrice per Tecar Arnica Montana 10% è un prod
 prezzo: 12.3
 immagini:
   - /uploads/prodotti/crema-conduttrice-arnica-montana-10.webp
-in_evidenza: true
+in_evidenza: false
 pubblicato: true
 ---
 

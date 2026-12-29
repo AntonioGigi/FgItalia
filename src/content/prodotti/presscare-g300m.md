@@ -8,7 +8,7 @@ prezzo: 613.93
 immagini:
   - /uploads/prodotti/presscare-g300m.webp
 scheda_pdf: "/uploads/schede/ITA-0122.D_PressCare-G300-M.pdf"
-in_evidenza: false
+in_evidenza: true
 pubblicato: true
 specifiche:
   - nome: "Uscite"

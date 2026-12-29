@@ -12,12 +12,13 @@ import ElencoArticoli from '../components/ElencoArticoli.astro';
 import HeroHome from '../components/HeroHome.astro';
 import { approfondimentiPubblicati, categorieOrdinate, corsiPubblicati, marchiOrdinati, prodottiPubblicati, novitaPubblicate } from '../lib/catalogo';
 import { sito, anniAttivita, formatoData, linkWhatsApp } from '../lib/sito';
+import { alterna } from '../lib/rotazione';
 import { promozioniAttive, scontoDa } from '../lib/promozioni';
 
 const categorie = await categorieOrdinate();
 const marchi = await marchiOrdinati();
 const prodotti = await prodottiPubblicati();
-const inEvidenza = prodotti.filter((p) => p.data.in_evidenza).slice(0, 6);
+const inEvidenza = alterna(prodotti.filter((p) => p.data.in_evidenza), (p) => p.data.sottocategoria ?? p.data.categoria.id);
 const promozioni = await promozioniAttive();
 // in offerta: prima i consigliati, poi gli altri scontati
 const inOfferta = [...prodotti]
@@ -207,7 +208,7 @@ const punti = [
               Vedi tutti <Icona nome="freccia" />
             </a>
           </div>
-          <CaroselloProdotti prodotti={inEvidenza} etichetta="Prodotti consigliati" />
+          <CaroselloProdotti prodotti={inEvidenza} etichetta="Prodotti consigliati" quanti={6} />
         </div>
       </section>
     )
