@@ -4,20 +4,21 @@ import Base from '../layouts/Base.astro';
 import TestataPagina from '../components/TestataPagina.astro';
 import Icona from '../components/Icona.astro';
 import { perSottocategoria, prodottiPubblicati } from '../lib/catalogo';
-import { ARREDI, formaPilates, misure, MODELLI, STANZA, type Elemento } from '../lib/studio';
+import { ARREDI, formaPilates, misure, MODELLI, STANZA, SUL_LORO_CARRELLO, type Elemento } from '../lib/studio';
+import { TIPI } from '../lib/piano';
 
 const prodotti = await prodottiPubblicati();
 const catalogo: Elemento[] = [
-  // le foto scontornate stanno in public/uploads/studio/<id>.webp; a un prodotto nuovo che non l'ha basta la foto del catalogo
+  // i modelli si fanno con scripts/modelli/apparecchiature.py; un prodotto nuovo che non l'ha usa un disegno generico
   ...prodotti
     .filter((p) => p.data.categoria.id === 'apparecchiature')
     .map((p) => {
       const ritaglio = `/uploads/studio/${p.id}.webp`;
-      const scontornata = existsSync(`public${ritaglio}`);
-      const immagine = scontornata ? ritaglio : p.data.immagini[0];
+      const immagine = existsSync(`public${ritaglio}`) ? ritaglio : p.data.immagini[0];
       return {
-        id: p.id, nome: p.data.titolo, forma: 'carrello' as const, l: 0.5, p: 0.5, h: 1.3, gruppo: p.data.sottocategoria ?? 'Apparecchiature',
-        ...(immagine && { immagine, figura: { file: immagine, scontornata } }),
+        id: p.id, nome: p.data.titolo, forma: 'carrello' as const, l: 0.5, p: 0.5, h: SUL_LORO_CARRELLO[p.id] ?? 1.25, gruppo: p.data.sottocategoria ?? 'Apparecchiature',
+        ...(existsSync(`public/modelli/${p.id}.glb`) && { modello: true }),
+        ...(immagine && { immagine }),
       };
     }),
   ...prodotti
@@ -33,10 +34,10 @@ const pavimenti = [['rovere', 'Rovere'], ['chiaro', 'Legno chiaro'], ['grigio', 
 const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia'], ['azzurro', 'Azzurro']];
 ---
 
-<Base titolo="Progetta il tuo studio in 3D" descrizione="Carica la piantina o una foto della stanza e metti lettini, apparecchiature e attrezzi Pilates in misura reale. Gratis, dal browser.">
+<Base titolo="Progetta il tuo studio in 3D" descrizione="Carica la piantina: diventa uno studio in 3D con le tue stanze. Poi metti lettini, apparecchiature e attrezzi Pilates in misura reale. Gratis, dal browser.">
   <TestataPagina
     titolo="Progetta il tuo studio"
-    testo="Metti lettini, apparecchiature e attrezzi in misura reale: nella tua stanza, sulla piantina o sopra una foto."
+    testo="Carica la piantina e cammina fra le stanze del tuo studio, con lettini, apparecchiature e attrezzi in misura reale."
     briciole={[{ href: '/progetta-studio/', testo: 'Progetta il tuo studio' }]}
   />
 
@@ -48,9 +49,18 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
         <button type="button" data-vista="alto" aria-pressed="false">Dall’alto</button>
         <button type="button" data-vista="foto" aria-pressed="false">Sulla mia foto</button>
       </div>
+      <div class="stanze" role="group" aria-label="Stanze" data-stanze hidden></div>
       <div class="palco" data-palco>
         <img class="palco__foto" alt="La foto della tua stanza" data-foto hidden />
+        <img class="palco__foto" alt="La piantina caricata" data-immagine-pianta hidden />
         <canvas tabindex="0" aria-label="Il tuo studio in 3D. Con un oggetto scelto: frecce per spostarlo, R per girarlo, Canc per toglierlo. Nella vista Entra, senza oggetti scelti, le frecce servono per camminare e girarsi." data-tela></canvas>
+        <div class="mappina" aria-hidden="true" data-mappina hidden><svg></svg></div>
+        <div class="editor" data-editor hidden>
+          <div class="editor__attrezzi" role="group" aria-label="Cosa vuoi fare">
+            {[['sposta', 'Sposta'], ['muro', '+ Muro'], ['porta', '+ Porta'], ['finestra', '+ Finestra'], ['togli', 'Cancella']].map(([v, n]) => <button type="button" data-attrezzo={v} aria-pressed={v === 'sposta' ? 'true' : 'false'}>{n}</button>)}
+          </div>
+          <svg class="pianta" role="img" aria-label="Pianta dello studio con muri, porte e finestre" data-pianta></svg>
+        </div>
         <div class="palco__punti" data-punti hidden>
           <svg aria-hidden="true"><polygon data-poligono></polygon></svg>
           {['davanti a sinistra', 'davanti a destra', 'in fondo a destra', 'in fondo a sinistra'].map((n, i) => (
@@ -74,13 +84,35 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
       <div class="progetto__sotto">
         <button type="button" class="pulsante pulsante--contorno" data-annulla disabled>Annulla</button>
         <button type="button" class="pulsante pulsante--contorno" data-prima-dopo aria-pressed="false" hidden>Vedi com’è ora</button>
-        <button type="button" class="pulsante pulsante--contorno" data-scarica>Scarica l’immagine</button>
-        <label class="spunta"><input type="checkbox" checked data-nomi /> Nomi dei prodotti</label>
+        <button type="button" class="pulsante pulsante--contorno" data-durante data-scarica>Scarica l’immagine</button>
+        <label class="spunta" data-durante><input type="checkbox" checked data-nomi /> Nomi dei prodotti</label>
       </div>
       <p class="progetto__aiuto" data-aiuto>Trascina un oggetto per spostarlo. Trascina lo sfondo per girare la stanza.</p>
     </div>
 
     <div class="progetto__pannello">
+      <fieldset data-scheda-angoli hidden>
+        <legend>Quanto è grande?</legend>
+        <p>Trascina i quattro punti sugli <strong>angoli esterni dello studio</strong>, poi scrivi quanto misura. Se la pianta non è un rettangolo, immagina il rettangolo che la contiene.</p>
+        <div class="misure">
+          <label>Larghezza totale (m)<input type="number" inputmode="decimal" min="2" max="40" step="0.1" data-totale="l" /></label>
+          <label>Profondità totale (m)<input type="number" inputmode="decimal" min="2" max="40" step="0.1" data-totale="p" /></label>
+        </div>
+        <p class="suggerimento" data-suggerimento></p>
+        <p class="errore" role="alert" data-errore-angoli hidden>Scrivi la larghezza totale in metri: serve per avere le stanze nelle misure vere.</p>
+        <button type="button" class="pulsante pulsante--primario" data-crea>Crea lo studio</button>
+        <button type="button" class="link" data-rinuncia>Lascia perdere</button>
+      </fieldset>
+
+      <fieldset data-scheda-editor hidden>
+        <legend>Controlla le stanze</legend>
+        <p data-aiuto-editor></p>
+        <div class="misure">
+          <label>Larghezza totale (m)<input type="number" inputmode="decimal" min="2" max="40" step="0.1" data-scala /></label>
+        </div>
+        <button type="button" class="pulsante pulsante--primario" data-fine-editor>Fatto, vedi in 3D</button>
+      </fieldset>
+
       <fieldset data-calibra hidden>
         <legend>Dimmi dov’è il pavimento</legend>
         <p>Trascina i quattro punti sugli angoli di un <strong>rettangolo del pavimento</strong> di cui conosci le misure: tutta la stanza, un tappeto, un gruppo di piastrelle.</p>
@@ -96,29 +128,44 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
         <label class="link">Cambia foto<input type="file" accept="image/*" data-carica-foto /></label>
       </div>
 
-      <fieldset data-scheda-stanza>
-        <legend>La stanza</legend>
-        <div class="misure">
+      <fieldset data-durante data-scheda-stanza>
+        <legend>Il tuo studio</legend>
+        <div class="piantina">
+          <label class="pulsante pulsante--primario"><span data-testo-pianta>Carica la piantina</span><input type="file" accept="image/*" data-carica-pianta /></label>
+          <small>Foto o immagine (JPG, PNG), anche uno schizzo a mano. Resta sul tuo dispositivo: non viene inviata a nessuno.</small>
+        </div>
+        <ul class="vani" data-vani hidden></ul>
+        <div class="misure" data-misure-stanza>
           <label>Larghezza (m)<input type="number" inputmode="decimal" min="1.5" max="30" step="0.1" value={STANZA.l} data-misura="l" /></label>
           <label>Profondità (m)<input type="number" inputmode="decimal" min="1.5" max="30" step="0.1" value={STANZA.p} data-misura="p" /></label>
-          <label>Altezza (m)<input type="number" inputmode="decimal" min="2" max="6" step="0.1" value={STANZA.h} data-misura="h" /></label>
         </div>
-        <div class="misure misure--due">
-          <label>Pavimento<select data-aspetto="pavimento">{pavimenti.map(([v, n]) => <option value={v}>{n}</option>)}</select></label>
-          <label>Pareti<select data-aspetto="pareti">{pareti.map(([v, n]) => <option value={v}>{n}</option>)}</select></label>
+        <div class="azioni">
+          <button type="button" class="pulsante pulsante--contorno" data-apri-nuova aria-expanded="false">Aggiungi una stanza</button>
+          <button type="button" class="pulsante pulsante--contorno" data-modifica hidden>Muri e porte</button>
         </div>
-        <div class="spunte">
-          <label class="spunta"><input type="checkbox" checked data-pareti /> Mostra le pareti</label>
-          <label class="spunta"><input type="checkbox" checked data-finestra /> Finestra</label>
+        <div class="nuova" data-nuova hidden>
+          <div class="misure">
+            <label class="tutta">Che stanza è<select data-nuovo-tipo>{TIPI.map((x) => <option selected={x === 'Palestra'}>{x}</option>)}</select></label>
+            <label>Larghezza (m)<input type="number" inputmode="decimal" min="1" max="30" step="0.1" value="5" data-nuova-l /></label>
+            <label>Profondità (m)<input type="number" inputmode="decimal" min="1" max="30" step="0.1" value="4" data-nuova-p /></label>
+          </div>
+          <button type="button" class="pulsante pulsante--primario" data-aggiungi-stanza>Aggiungi</button>
         </div>
-        <div class="piantina">
-          <label class="pulsante pulsante--contorno">Carica la piantina<input type="file" accept="image/*" data-carica-pianta /></label>
-          <button type="button" class="link" data-togli-pianta hidden>Togli la piantina</button>
-          <small data-nota-pianta>Foto o immagine (JPG, PNG). Resta sul tuo dispositivo.</small>
-        </div>
+        <details>
+          <summary>Aspetto</summary>
+          <div class="misure">
+            <label data-solo-una>Pavimento<select data-aspetto="pavimento">{pavimenti.map(([v, n]) => <option value={v}>{n}</option>)}</select></label>
+            <label>Pareti<select data-aspetto="pareti">{pareti.map(([v, n]) => <option value={v}>{n}</option>)}</select></label>
+            <label>Altezza (m)<input type="number" inputmode="decimal" min="2" max="6" step="0.1" value={STANZA.h} data-misura="h" /></label>
+          </div>
+          <div class="spunte" data-solo-una>
+            <label class="spunta"><input type="checkbox" checked data-pareti /> Mostra le pareti</label>
+            <label class="spunta"><input type="checkbox" checked data-finestra /> Finestra</label>
+          </div>
+        </details>
       </fieldset>
 
-      <fieldset>
+      <fieldset data-durante>
         <legend>Aggiungi</legend>
         <div class="modelli">
           <span>Parti da un esempio:</span>
@@ -149,7 +196,7 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
         </div>
       </fieldset>
 
-      <fieldset>
+      <fieldset data-durante>
         <legend>Il tuo progetto</legend>
         <ul class="elenco" data-elenco></ul>
         <p class="elenco__vuoto" data-elenco-vuoto>Ancora vuoto: aggiungi qualcosa o parti da un esempio.</p>
@@ -157,9 +204,11 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
         <button type="button" class="link" data-svuota hidden>Svuota tutto</button>
       </fieldset>
     </div>
+    <datalist id="tipi-stanza">{TIPI.map((x) => <option value={x}></option>)}</datalist>
     <p class="progetto__nota">
-      È una simulazione per farsi un’idea degli spazi. Gli attrezzi Pilates sono nelle misure del catalogo; le apparecchiature sono foto
-      in grandezza indicativa, quelle da tavolo appoggiate su un carrello generico. Prima dei lavori verifica misure, impianti e requisiti dei locali con un tecnico.
+      È una simulazione per farsi un’idea degli spazi. Gli attrezzi Pilates sono nelle misure del catalogo; le apparecchiature sono
+      ricostruzioni fatte dalle foto, in grandezza indicativa, e quelle da tavolo stanno su un carrello generico. Dalla piantina si leggono i muri dritti:
+      controlla sempre stanze e misure. Prima dei lavori verifica misure, impianti e requisiti dei locali con un tecnico.
     </p>
   </section>
 </Base>
@@ -169,6 +218,9 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     ARREDI, leggiProgetto, misuraStanza, MODELLI, riepilogo, STANZA, testoRichiesta, vistaDaFoto,
     type Elemento, type Oggetto, type Stanza, type Vista,
   } from '../lib/studio';
+  import { aggiungiStanza, ingrandisci, pianoDaStanza, suoloDi, type Piano, type Vano } from '../lib/piano';
+  import { angoliProposti, leggiPianta, raddrizza, type Grigi, type Quattro } from '../lib/leggi-pianta';
+  import { disegna, EditorPianta, type Attrezzo } from '../lib/editor-pianta';
   import type { ModoVista, Studio3D } from '../lib/studio3d';
 
   const CHIAVE = 'fgitalia-studio';
@@ -185,6 +237,11 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
   let vista: Vista | null = null;
   let calibra = false;
   let punti: [number, number][] = [[0.15, 0.92], [0.85, 0.92], [0.7, 0.6], [0.3, 0.6]];
+  /** piantina in arrivo: si mettono gli angoli e si scrivono le misure */
+  let pianta: { tela: HTMLCanvasElement; grigi: Grigi; url: string; punti: Quattro } | null = null;
+  let inEditor = false;
+  let editor: EditorPianta;
+  let stanzaAttiva: number | null = null;
   let storia: string[] = [];
   let studio: Studio3D;
 
@@ -212,7 +269,7 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
 
   function aggiornaPannello() {
     const o = scelto();
-    $('comandi').hidden = !o || calibra;
+    $('comandi').hidden = !o || calibra || !!pianta || inEditor;
     if (o) $('nome-scelto').textContent = elementi.get(o.id)!.nome + (studio.tocca(o) ? ' · si sovrappone' : '');
     const { prodotti, arredi } = riepilogo(studio.oggetti, elementi);
     $('elenco').replaceChildren(
@@ -252,7 +309,81 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     salva();
   }
 
+  const NOMI_PAVIMENTI = { rovere: 'Rovere', chiaro: 'Legno chiaro', grigio: 'Gres grigio', blu: 'Gomma blu' };
+  const mq = (v: Vano) => `${v.l.toLocaleString('it-IT', { maximumFractionDigits: 1 })} × ${v.p.toLocaleString('it-IT', { maximumFractionDigits: 1 })} m · ${v.area.toLocaleString('it-IT', { maximumFractionDigits: v.area < 10 ? 1 : 0 })} m²`;
+
+  /** Cambia nome o pavimento di una stanza */
+  function cambiaVano(v: Vano, nuovo: { nome?: string; pavimento?: Stanza['pavimento'] }) {
+    const piano = stanza.piano!;
+    ricorda();
+    const nome = nuovo.nome ?? v.nome;
+    // cambiando tipo di stanza cambia anche il pavimento, se non era stato scelto apposta
+    const scelto = nuovo.pavimento ?? (v.pavimento !== suoloDi(v.nome, stanza.pavimento) ? v.pavimento : undefined);
+    const altri = piano.nomi.filter((q) => studio.mappa!.vanoIn(q.x, q.z)?.n !== v.n);
+    nuovoPiano({ ...piano, nomi: [...altri, { x: v.x, z: v.z, nome, ...(scelto && { pavimento: scelto }) }] });
+  }
+
+  function nuovoPiano(piano: Piano) {
+    stanza = { ...stanza, piano };
+    studio.mostraStanza(stanza);
+    campiStanza();
+    if (inEditor) editor.apri(piano);
+    dopo();
+  }
+
+  function elencoStanze() {
+    const vani = studio.mappa?.vani ?? [];
+    const barra = $('stanze');
+    if (stanzaAttiva && !vani.some((v) => v.n === stanzaAttiva)) stanzaAttiva = null;
+    barra.hidden = vani.length < 2 || modo === 'foto' || inEditor || !!pianta;
+    const voce = (n: number | null, testo: string) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = testo;
+      b.setAttribute('aria-pressed', String(stanzaAttiva === n));
+      b.addEventListener('click', () => vaiAllaStanza(n));
+      return b;
+    };
+    barra.replaceChildren(...(modo === 'dentro' ? [] : [voce(null, 'Tutto')]), ...vani.map((v) => voce(v.n, v.nome)));
+    $('vani').hidden = !vani.length;
+    $('vani').replaceChildren(
+      ...vani.map((v) => {
+        const riga = document.createElement('li');
+        riga.dataset.vano = String(v.n);
+        const nome = document.createElement('input');
+        nome.value = v.nome;
+        nome.maxLength = 40;
+        nome.setAttribute('list', 'tipi-stanza');
+        nome.setAttribute('aria-label', `Nome della stanza (${v.nome})`);
+        nome.addEventListener('change', () => cambiaVano(v, { nome: nome.value.trim() || v.nome }));
+        const suolo = document.createElement('select');
+        suolo.setAttribute('aria-label', `Pavimento: ${v.nome}`);
+        suolo.append(...Object.entries(NOMI_PAVIMENTI).map(([k, n]) => new Option(n, k, false, k === v.pavimento)));
+        suolo.addEventListener('change', () => cambiaVano(v, { pavimento: suolo.value as Stanza['pavimento'] }));
+        const misura = document.createElement('small');
+        misura.textContent = mq(v);
+        riga.append(nome, suolo, misura);
+        return riga;
+      }),
+    );
+    const mini = $('mappina');
+    mini.hidden = modo !== 'dentro' || vani.length < 2;
+    if (!mini.hidden) disegna(mini.querySelector('svg')!, stanza.piano!, studio.mappa!, false, []);
+  }
+
+  function vaiAllaStanza(n: number | null) {
+    stanzaAttiva = n;
+    studio.vaiIn(n);
+    elencoStanze();
+  }
+
   function campiStanza() {
+    const piano = !!stanza.piano;
+    $('misure-stanza').hidden = piano;
+    $('modifica').hidden = !piano;
+    $('testo-pianta').textContent = piano ? 'Carica un’altra piantina' : 'Carica la piantina';
+    radice.querySelectorAll<HTMLElement>('[data-solo-una]').forEach((e) => (e.hidden = piano));
+    elencoStanze();
     for (const k of ['l', 'p', 'h'] as const) radice.querySelector<HTMLInputElement>(`[data-misura="${k}"]`)!.value = String(stanza[k]);
     for (const k of ['pavimento', 'pareti'] as const) radice.querySelector<HTMLSelectElement>(`[data-aspetto="${k}"]`)!.value = stanza[k];
     $<HTMLInputElement>('pareti').checked = stanza.conPareti;
@@ -263,9 +394,28 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     stanza = p.stanza;
     studio.scelto = null;
     studio.oggetti = p.oggetti.map((o) => ({ ...o, n: prossimo++ }));
-    campiStanza();
+    stanzaAttiva = null;
     studio.mostraStanza(stanza);
+    campiStanza();
     dopo();
+  }
+
+  /** Spalliere, specchi e armadi si mettono da soli con le spalle al muro della stanza scelta */
+  function controMuro(e: Elemento, n: number): Oggetto | undefined {
+    const m = studio.mappa;
+    if (!m || !['spalliera', 'specchio', 'armadio', 'lavabo', 'pannello'].includes(e.forma)) return undefined;
+    for (const q of m.pezzi) {
+      if (q.tipo !== 'pieno' || q.l < e.l + 0.2) continue;
+      const a = (q.r * Math.PI) / 180;
+      for (const v of [1, -1])
+        for (let k = 0; k <= (q.l - e.l) / 2; k += 0.25)
+          for (const s of k ? [1, -1] : [1]) {
+            const via = q.p / 2 + e.p / 2 + 0.02;
+            const o = { n: prossimo, id: e.id, x: q.x + Math.cos(a) * k * s + Math.sin(a) * v * via, z: q.z - Math.sin(a) * k * s + Math.cos(a) * v * via, r: (q.r + (v < 0 ? 180 : 0) + 360) % 360 };
+            if (m.vanoIn(o.x, o.z)?.n === n && m.ciSta({ ...o, l: e.l, p: e.p }) && !studio.tocca(o)) return o;
+          }
+    }
+    return undefined;
   }
 
   function aggiungi(id: string) {
@@ -275,13 +425,16 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     // il primo posto libero partendo dal centro, così non finiscono tutti uno sull'altro
     const prove = [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1].flatMap((z) => [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1].map((x) => [x, z]));
     prove.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
-    const prova = ([x, z]: number[]) => studio.sistema({ n: prossimo, id, x, z, r: 0 });
-    const o = prove.map(prova).find((c) => !studio.tocca(c)) ?? prova([0, 0]);
+    // con più stanze si parte da quella scelta, altrimenti dalla più grande
+    const vani = studio.mappa?.vani ?? [];
+    const qui = vani.find((v) => v.n === stanzaAttiva) ?? [...vani].sort((a, b) => b.area - a.area)[0] ?? { x: 0, z: 0 };
+    const prova = ([x, z]: number[]) => studio.sistema({ n: prossimo, id, x: qui.x + x, z: qui.z + z, r: 0 });
+    const o = controMuro(e, 'n' in qui ? qui.n : 0) ?? prove.map(prova).find((c) => !studio.tocca(c)) ?? prova([0, 0]);
     prossimo++;
     studio.oggetti.push(o);
     studio.scelto = o.n;
     dopo();
-    avviso(`${e.nome} aggiunto`);
+    avviso(`Aggiunto: ${e.nome}`);
   }
 
   function sposta(cambia: Partial<Oggetto>) {
@@ -307,12 +460,16 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
   // ——— viste ———
   function mostra(nuovo: ModoVista) {
     modo = nuovo;
+    if (pianta) URL.revokeObjectURL(pianta.url);
+    pianta = null;
+    inEditor = false;
     const suFoto = modo === 'foto';
     const haFoto = !!foto.src;
     calibra = suFoto && haFoto && (calibra || !vista);
     radice.querySelectorAll<HTMLElement>('[data-vista]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.vista === modo)));
     $('chiedi-foto').hidden = !suFoto || haFoto;
     foto.hidden = !suFoto || !haFoto;
+    schede();
     $('punti').hidden = !calibra;
     $('calibra').hidden = !calibra;
     $('foto-pronta').hidden = !suFoto || !haFoto || calibra;
@@ -327,13 +484,31 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     $('aiuto').textContent = suFoto
       ? 'Trascina gli oggetti sulla foto. “Vedi com’è ora” li nasconde per confrontare prima e dopo.'
       : modo === 'dentro'
-        ? 'Sei nella stanza. Trascina per guardarti intorno, tocca il pavimento per camminare fin lì. Per spostare un oggetto toccalo, poi trascinalo.'
+        ? 'Trascina per guardarti intorno, tocca il pavimento per camminare fin lì; da una stanza all’altra si passa dalle porte. Per spostare un oggetto toccalo, poi trascinalo.'
         : 'Trascina un oggetto per spostarlo. Trascina lo sfondo per girare la stanza.';
     studio.mostraOggetti(true);
     if (!suFoto || (vista && !calibra)) studio.guarda(modo, vista, { l: foto.naturalWidth, h: foto.naturalHeight });
+    if (stanzaAttiva !== null && !suFoto) studio.vaiIn(stanzaAttiva);
+    elencoStanze();
     studio.aggiorna();
     aggiornaPannello();
     disegnaPunti();
+  }
+
+  /** Pezzi di pagina che cambiano mentre si carica o si corregge la piantina */
+  function schede() {
+    const occupato = !!pianta || inEditor;
+    $('scheda-angoli').hidden = !pianta;
+    $('scheda-editor').hidden = !inEditor;
+    $('editor').hidden = !inEditor;
+    $('immagine-pianta').hidden = !pianta;
+    $('punti').hidden = !pianta;
+    radice.querySelectorAll<HTMLElement>('[data-durante]').forEach((e) => (e.hidden = occupato));
+    $('tela').hidden = occupato;
+    radice.classList.toggle('progetto--pianta', occupato);
+    palco.style.aspectRatio = pianta ? `${pianta.tela.width} / ${pianta.tela.height}` : '';
+    palco.classList.toggle('palco--foto', !!pianta);
+    if (occupato) for (const k of ['stanze', 'comandi', 'mappina', 'chiedi-foto', 'calibra', 'foto-pronta'] as const) $(k).hidden = true;
   }
 
   /** Riduce le foto grandi e raddrizza quelle scattate in verticale */
@@ -378,7 +553,9 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
 
   // ——— i quattro punti sul pavimento ———
   const bottoni = [...radice.querySelectorAll<HTMLButtonElement>('[data-punto]')];
+  const attivi = () => pianta?.punti ?? punti;
   function disegnaPunti() {
+    const punti = attivi();
     bottoni.forEach((b, i) => {
       b.style.left = `${punti[i][0] * 100}%`;
       b.style.top = `${punti[i][1] * 100}%`;
@@ -388,7 +565,8 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
   }
   bottoni.forEach((b, i) => {
     const metti = (x: number, y: number) => {
-      punti[i] = [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))];
+      attivi()[i] = [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))];
+      if (pianta) proponiProfondita();
       $('errore-punti').hidden = true;
       disegnaPunti();
     };
@@ -402,7 +580,7 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
       const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
       if (!d) return;
       e.preventDefault();
-      metti(punti[i][0] + d[0] * 0.005, punti[i][1] + d[1] * 0.005);
+      metti(attivi()[i][0] + d[0] * 0.005, attivi()[i][1] + d[1] * 0.005);
     });
   });
   new ResizeObserver(disegnaPunti).observe(palco);
@@ -428,6 +606,119 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     studio.mostraOggetti(!nascosti);
   });
 
+  // ——— dalla piantina allo studio ———
+  const totale = (k: 'l' | 'p') => radice.querySelector<HTMLInputElement>(`[data-totale="${k}"]`)!;
+  let profonditaScritta = false;
+  /** Finché non la si scrive, la profondità segue le proporzioni del disegno */
+  function proponiProfondita() {
+    if (!pianta || profonditaScritta) return;
+    const { width: w, height: h } = pianta.tela;
+    const [a, b, c, d] = pianta.punti.map(([x, y]) => [x * w, y * h]);
+    const dist = (p: number[], q: number[]) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+    const l = Number(totale('l').value);
+    totale('p').value = l > 0 ? String(Math.round((l * (dist(b, c) + dist(a, d)) * 10) / (dist(a, b) + dist(d, c))) / 10) : '';
+  }
+  totale('l').addEventListener('input', () => {
+    $('errore-angoli').hidden = true;
+    proponiProfondita();
+  });
+  totale('p').addEventListener('input', () => (profonditaScritta = totale('p').value !== ''));
+
+  async function arrivaPianta(file: File) {
+    const tela = await leggiImmagine(file);
+    const { data } = tela.getContext('2d')!.getImageData(0, 0, tela.width, tela.height);
+    const px = new Uint8Array(tela.width * tela.height);
+    for (let i = 0; i < px.length; i++) {
+      // i PNG trasparenti hanno lo sfondo bianco
+      const a = data[i * 4 + 3] / 255;
+      px[i] = (data[i * 4] * 0.3 + data[i * 4 + 1] * 0.59 + data[i * 4 + 2] * 0.11) * a + 255 * (1 - a);
+    }
+    const grigi = { px, w: tela.width, h: tela.height };
+    const blob = await new Promise<Blob | null>((r) => tela.toBlob(r, 'image/jpeg', 0.88));
+    mostra(modo === 'foto' ? '3d' : modo);
+    pianta = { tela, grigi, url: URL.createObjectURL(blob!), punti: angoliProposti(grigi) };
+    $<HTMLImageElement>('immagine-pianta').src = pianta.url;
+    profonditaScritta = false;
+    totale('l').value = '';
+    totale('p').value = '';
+    $('errore-angoli').hidden = true;
+    $('suggerimento').textContent = 'Non sai la misura? Una porta interna è larga di solito 80–90 cm: usala per farti un’idea.';
+    $('aiuto').textContent = 'Metti i punti sugli angoli esterni dello studio, non sul bordo del foglio.';
+    schede();
+    disegnaPunti();
+    palco.scrollIntoView({ block: 'nearest' });
+    totale('l').focus({ preventScroll: true });
+  }
+
+  function creaStudio() {
+    if (!pianta) return;
+    const misura = (v: string) => Math.min(40, Math.max(2, Number(v)));
+    const [l, p] = [misura(totale('l').value), misura(totale('p').value || totale('l').value)];
+    const margine = 0.35;
+    const k = Math.min(100, 1500 / Math.max(l, p));
+    const dritta = raddrizza(pianta.grigi, pianta.punti, l, p, margine, k);
+    const piano = leggiPianta(dritta, l, p, margine);
+    // il disegno raddrizzato resta sotto i muri, per confrontare
+    const c = document.createElement('canvas');
+    [c.width, c.height] = [dritta.w, dritta.h];
+    const x = c.getContext('2d')!;
+    const img = x.createImageData(dritta.w, dritta.h);
+    for (let i = 0; i < dritta.px.length; i++) img.data.set([dritta.px[i], dritta.px[i], dritta.px[i], 255], i * 4);
+    x.putImageData(img, 0, 0);
+    ricorda();
+    // uno studio nuovo parte vuoto: gli oggetti di prima finirebbero nei muri. "Annulla" li riporta
+    studio.oggetti = [];
+    studio.scelto = null;
+    stanzaAttiva = null;
+    URL.revokeObjectURL(pianta.url);
+    pianta = null;
+    editor.sfondo = { url: c.toDataURL('image/jpeg', 0.8), x: 0, z: 0, l: l + 2 * margine, p: p + 2 * margine };
+    nuovoPiano(piano);
+    apriEditor(true);
+  }
+
+  function apriEditor(nuovo = false) {
+    if (!stanza.piano) return;
+    inEditor = true;
+    studio.scelto = null;
+    schede();
+    editor.apri(stanza.piano);
+    const n = studio.mappa!.vani.length;
+    $('aiuto-editor').textContent = `${nuovo ? `Ho trovato ${n === 1 ? 'una stanza' : `${n} stanze`}. ` : ''}Se manca un muro o ce n’è uno di troppo, correggilo sul disegno. Tocca una stanza per darle il nome.`;
+    $('aiuto').textContent = 'Sposta: trascina un muro o una porta. + Muro: tira una linea. + Porta e + Finestra: tocca un muro. Cancella: tocca quello che non serve.';
+    $<HTMLInputElement>('scala').value = String(Math.round(stanza.piano.l * 10) / 10);
+    // le stanze si rinominano anche da qui
+    $('scheda-editor').append($('vani'));
+    $('scheda-editor').insertBefore($('vani'), $('fine-editor'));
+    elencoStanze();
+    scegliAttrezzo('sposta');
+    palco.scrollIntoView({ block: 'nearest' });
+  }
+
+  function chiudiEditor() {
+    $('scheda-stanza').querySelector('.piantina')!.after($('vani'));
+    stanzaAttiva = null;
+    mostra('3d');
+    palco.scrollIntoView({ block: 'nearest' });
+    if (!studio.oggetti.length) avviso('Ora aggiungi lettini e apparecchiature: scegli una stanza e tocca un prodotto.', 6000);
+  }
+
+  function scegliAttrezzo(a: Attrezzo) {
+    editor.attrezzo = a;
+    radice.querySelectorAll<HTMLElement>('[data-attrezzo]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.attrezzo === a)));
+    $('pianta').setAttribute('data-uso', a);
+  }
+
+  /** Il piano è cambiato e forse si è spostata l'origine: gli oggetti restano nella loro stanza */
+  function pianoCorretto(piano: Piano, dx = 0, dz = 0) {
+    studio.oggetti = studio.oggetti.map((o) => ({ ...o, x: o.x + dx, z: o.z + dz }));
+    stanza = { ...stanza, piano };
+    studio.mostraStanza(stanza);
+    studio.oggetti = studio.oggetti.map((o) => studio.sistema(o));
+    campiStanza();
+    dopo();
+  }
+
   // ——— ricerca nella vetrina ———
   const semplice = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const cerca = $<HTMLInputElement>('cerca');
@@ -448,8 +739,39 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
   gruppo.addEventListener('change', filtra);
 
   async function avvia() {
-    const { Studio3D, comeTrama } = await import('../lib/studio3d');
-    studio = new Studio3D($<HTMLCanvasElement>('tela'), elementi, { scelta: aggiornaPannello, inizio: ricorda, mosso: dopo });
+    const { Studio3D } = await import('../lib/studio3d');
+    studio = new Studio3D($<HTMLCanvasElement>('tela'), elementi, {
+      scelta: aggiornaPannello,
+      inizio: ricorda,
+      mosso: dopo,
+      posizione: ([x, z], verso) => {
+        // dove sono e dove guardo, sulla minimappa
+        const svg = $('mappina').querySelector('svg')!;
+        let io = svg.querySelector('.io');
+        if (!io) {
+          io = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          io.setAttribute('class', 'io');
+          io.setAttribute('d', 'M0 .62 L.36 -.34 L0 -.14 L-.36 -.34Z');
+          svg.append(io);
+        }
+        io.setAttribute('transform', `translate(${x} ${z}) rotate(${(-verso * 180) / Math.PI}) scale(${Math.max(0.8, stanza.piano!.l / 11)})`);
+        const n = studio.mappa?.vanoIn(x, z)?.n;
+        if (n && n !== stanzaAttiva ) {
+          stanzaAttiva = n;
+          $('stanze').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(studio.mappa!.vani[i]?.n === n)));
+        }
+      },
+    });
+    editor = new EditorPianta(radice.querySelector<SVGSVGElement>('[data-pianta]')!, {
+      prima: ricorda,
+      cambiato: pianoCorretto,
+      stanza: (n) => {
+        const campo = radice.querySelector<HTMLInputElement>(`[data-vani] [data-vano="${n}"] input`);
+        campo?.focus();
+        campo?.select();
+      },
+      messaggio: (t) => avviso(t),
+    });
     let testo: string | null = null;
     try {
       testo = localStorage.getItem(CHIAVE);
@@ -458,7 +780,7 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     }
     const p = leggiProgetto(testo, elementi);
     const esempio = (m: (typeof MODELLI)[string]) => ({ stanza: { ...STANZA, ...m.stanza }, oggetti: m.oggetti.filter((o) => elementi.has(o.id)) });
-    carica(p ?? esempio(MODELLI.base));
+    carica(p ?? esempio(MODELLI.completo));
     mostra('3d');
     stato.textContent = '';
 
@@ -473,7 +795,6 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     radice.querySelectorAll<HTMLElement>('[data-modello]').forEach((b) =>
       b.addEventListener('click', () => {
         ricorda();
-        togliPianta();
         carica(esempio(MODELLI[b.dataset.modello!]));
         if (modo !== 'foto') mostra(modo);
       }),
@@ -498,36 +819,72 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
 
     $<HTMLInputElement>('finestra').addEventListener('change', (e) => cambiaStanza({ finestra: (e.target as HTMLInputElement).checked }));
 
-    function togliPianta() {
-      studio.mostraStanza(stanza, null);
-      $('togli-pianta').hidden = true;
-      $('nota-pianta').textContent = 'Foto o immagine (JPG, PNG). Resta sul tuo dispositivo.';
-    }
-    const pianta = $<HTMLInputElement>('carica-pianta');
-    pianta.addEventListener('change', async () => {
-      const file = pianta.files?.[0];
-      pianta.value = '';
-      if (!file) return;
+    const file = $<HTMLInputElement>('carica-pianta');
+    file.addEventListener('change', async () => {
+      const f = file.files?.[0];
+      file.value = '';
+      if (!f) return;
+      avviso('Leggo la piantina…', 20_000);
       try {
-        const c = await leggiImmagine(file);
-        // si tiene la larghezza e si ricava la profondità dalle proporzioni; i muri sono già sul disegno
-        cambiaStanza({ p: misuraStanza.p(Math.round((stanza.l * c.height * 10) / c.width) / 10), conPareti: false });
-        studio.mostraStanza(stanza, comeTrama(c));
-        $('togli-pianta').hidden = false;
-        $('nota-pianta').textContent = 'Scrivi in “Larghezza” quanti metri è larga tutta l’immagine e poi controlla la profondità.';
-        mostra('alto');
+        await arrivaPianta(f);
+        stato.textContent = '';
       } catch {
         avviso(nonLetta, 8000);
       }
     });
-    $('togli-pianta').addEventListener('click', () => {
-      togliPianta();
-      cambiaStanza({ conPareti: true });
+    $('crea').addEventListener('click', () => {
+      if (!(Number(totale('l').value) > 0)) {
+        $('errore-angoli').hidden = false;
+        return totale('l').focus();
+      }
+      avviso('Cerco muri, porte e finestre…', 20_000);
+      // un attimo per far vedere il messaggio prima del conto
+      setTimeout(() => {
+        creaStudio();
+        stato.textContent = '';
+      }, 30);
+    });
+    $('rinuncia').addEventListener('click', () => mostra('3d'));
+    $('fine-editor').addEventListener('click', chiudiEditor);
+    $('modifica').addEventListener('click', () => apriEditor());
+    radice.querySelectorAll<HTMLElement>('[data-attrezzo]').forEach((b) => b.addEventListener('click', () => scegliAttrezzo(b.dataset.attrezzo as Attrezzo)));
+    $<HTMLInputElement>('scala').addEventListener('change', (e) => {
+      const l = Number((e.target as HTMLInputElement).value);
+      if (!(l >= 2 && l <= 40) || !stanza.piano) return;
+      ricorda();
+      const k = l / stanza.piano.l;
+      if (editor.sfondo) editor.sfondo = { ...editor.sfondo, x: editor.sfondo.x * k, z: editor.sfondo.z * k, l: editor.sfondo.l * k, p: editor.sfondo.p * k };
+      studio.oggetti = studio.oggetti.map((o) => ({ ...o, x: o.x * k, z: o.z * k }));
+      pianoCorretto(ingrandisci(stanza.piano, k));
+      editor.apri(stanza.piano!);
+    });
+    $('apri-nuova').addEventListener('click', () => {
+      const b = $('apri-nuova');
+      $('nuova').hidden = !$('nuova').hidden;
+      b.setAttribute('aria-expanded', String(!$('nuova').hidden));
+    });
+    $('aggiungi-stanza').addEventListener('click', () => {
+      const m = (k: string) => Math.min(30, Math.max(1, Number($<HTMLInputElement>(k).value) || 4));
+      ricorda();
+      const nome = $<HTMLSelectElement>('nuovo-tipo').value;
+      const { piano, dx, dz } = aggiungiStanza(stanza.piano ?? pianoDaStanza(stanza), nome, m('nuova-l'), m('nuova-p'));
+      editor.sfondo = null;
+      pianoCorretto(piano, dx, dz);
+      $('nuova').hidden = true;
+      $('apri-nuova').setAttribute('aria-expanded', 'false');
+      mostra(modo === 'dentro' ? '3d' : modo);
+      avviso(`Stanza aggiunta: ${nome}`);
+    });
+    $('mappina').addEventListener('click', (e) => {
+      const n = Number((e.target as Element).getAttribute('data-vano'));
+      if (n) vaiAllaStanza(n);
     });
 
     $('annulla').addEventListener('click', () => {
       const prima = leggiProgetto(storia.pop() ?? null, elementi);
       if (prima) carica(prima);
+      if (inEditor) stanza.piano ? editor.apri(stanza.piano) : chiudiEditor();
+      else if (!pianta) mostra(modo);
       $<HTMLButtonElement>('annulla').disabled = !storia.length;
     });
     $('svuota').addEventListener('click', () => {
@@ -609,6 +966,11 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     top: 92px;
   }
 
+  /* con la scheda corta accanto, scivolerebbe sopra la nota in fondo */
+  .progetto--pianta .progetto__scena {
+    position: static;
+  }
+
   .viste {
     display: inline-flex;
     gap: 4px;
@@ -635,8 +997,251 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     color: var(--bianco);
   }
 
+  .stanze {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding-bottom: 2px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .stanze :global(button) {
+    flex-shrink: 0;
+    padding: 7px 15px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: 999px;
+    background: var(--bianco);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--blu-900);
+    cursor: pointer;
+  }
+
+  .stanze :global(button[aria-pressed='true']) {
+    border-color: var(--accento);
+    background: var(--accento);
+    color: #0f2138;
+  }
+
+  .mappina {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    width: clamp(110px, 21%, 170px);
+    padding: 7px;
+    border: 0;
+    border-radius: 14px;
+    background: rgb(255 255 255 / 0.92);
+    box-shadow: var(--ombra-forte);
+    cursor: pointer;
+  }
+
+  .mappina svg {
+    display: block;
+    width: 100%;
+    max-height: 150px;
+  }
+
+  .mappina :global(.vano) {
+    fill: #e3eaf1;
+  }
+
+  .mappina :global(.vano:hover) {
+    fill: #f6e3bd;
+  }
+
+  .mappina :global(.pieno),
+  .pianta :global(.pieno) {
+    fill: #0f2138;
+  }
+
+  .mappina :global(.porta),
+  .mappina :global(.varco) {
+    fill: #e3eaf1;
+  }
+
+  .mappina :global(.finestra),
+  .pianta :global(.finestra) {
+    fill: #7fb6d9;
+  }
+
+  .mappina :global(.io) {
+    fill: #e0a030;
+    stroke: #0f2138;
+    stroke-width: 0.09;
+    pointer-events: none;
+  }
+
+  .editor {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+  }
+
+  .editor__attrezzi {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+    padding: 12px 12px 4px;
+  }
+
+  .editor__attrezzi button {
+    padding: 8px 15px;
+    border: 0;
+    border-radius: 999px;
+    background: #e3eaf1;
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #0f2138;
+    cursor: pointer;
+  }
+
+  .editor__attrezzi button[aria-pressed='true'] {
+    background: #0f2138;
+    color: #fff;
+  }
+
+  .pianta {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    touch-action: none;
+    user-select: none;
+    cursor: move;
+  }
+
+  .pianta:not([data-uso='sposta']) {
+    cursor: crosshair;
+  }
+
+  .pianta :global(.vano) {
+    fill: rgb(224 160 48 / 0.14);
+  }
+
+  .pianta :global(.porta) {
+    fill: #e0a030;
+  }
+
+  .pianta :global(.varco) {
+    fill: #f0d6a5;
+  }
+
+  .pianta :global(.nuovo) {
+    stroke: #e0a030;
+    stroke-width: 0.12;
+  }
+
+  .pianta :global(text) {
+    fill: #0f2138;
+    font-weight: 800;
+    text-anchor: middle;
+    paint-order: stroke;
+    stroke: #fff;
+    stroke-width: 0.07;
+    pointer-events: none;
+  }
+
+  /* con la pagina scurita anche l'alone diventerebbe chiaro come le lettere */
+  :global(html[data-scuro]) .pianta :global(text) {
+    stroke: none;
+  }
+
+  .pianta :global(.misura) {
+    font-weight: 600;
+  }
+
+  .vani {
+    display: grid;
+    gap: 10px;
+    max-height: 300px;
+    margin: 14px 0;
+    padding: 0 4px 0 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .vani :global(li) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 138px;
+    gap: 2px 8px;
+  }
+
+  .vani :global(input),
+  .vani :global(select) {
+    width: 100%;
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: var(--raggio-campo);
+    background: var(--bianco);
+    font: inherit;
+    font-size: 0.95rem;
+    color: var(--grigio-900);
+  }
+
+  .vani :global(select) {
+    padding-inline: 8px 2px;
+  }
+
+  .vani :global(input) {
+    font-weight: 700;
+  }
+
+  .vani :global(small) {
+    grid-column: 1 / -1;
+    font-size: 0.85rem;
+    color: var(--grigio-500);
+  }
+
+  .azioni {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .azioni .pulsante {
+    padding: 9px 16px;
+    font-size: 0.92rem;
+  }
+
+  .nuova {
+    margin-top: 14px;
+  }
+
+  .tutta {
+    grid-column: 1 / -1;
+  }
+
+  details {
+    margin-top: 16px;
+  }
+
+  summary {
+    margin-bottom: 10px;
+    font-weight: 700;
+    color: var(--blu-900);
+    cursor: pointer;
+  }
+
+  .suggerimento {
+    margin: 0 0 14px;
+    font-size: 0.9rem;
+  }
+
+  [data-rinuncia] {
+    display: block;
+    margin-top: 12px;
+  }
+
   .palco {
     position: relative;
+    scroll-margin-top: 150px;
     height: min(62vh, 620px);
     overflow: hidden;
     border-radius: var(--raggio-grande);
@@ -744,6 +1349,13 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     font-weight: 600;
     transform: translateX(-50%);
     pointer-events: none;
+  }
+
+  /* sopra ci sono gli attrezzi */
+  .progetto--pianta .palco__stato {
+    top: auto;
+    bottom: 14px;
+    border: 1px solid var(--bordo);
   }
 
   .palco__stato:empty {
@@ -895,7 +1507,7 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     flex-wrap: wrap;
     gap: 8px 14px;
     align-items: center;
-    margin-top: 14px;
+    margin: 0 0 14px;
   }
 
   .piantina .pulsante {

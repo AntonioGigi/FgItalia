@@ -2,6 +2,8 @@
  * "Progetta il tuo studio": misure, sovrapposizioni e prospettiva della foto. Nessuna dipendenza dalla grafica 3D
  * (quella è in studio3d.ts). Lunghezze in metri: x = larghezza, z = profondità, origine al centro della stanza.
  */
+import { leggiPiano, Mappa, type Piano } from './piano';
+
 export type Forma =
   | 'lettino' | 'sgabello' | 'scrivania' | 'sedia' | 'armadio' | 'spalliera' | 'specchio' | 'divisorio' | 'lavabo' | 'pianta' | 'palla' | 'tappetino' | 'porta'
   | 'carrello' | 'reformer' | 'halftower' | 'cadillac' | 'chair' | 'barrel' | 'corrector' | 'pannello';
@@ -17,13 +19,13 @@ export interface Elemento {
   gruppo?: string;
   /** immagine per riconoscerlo negli elenchi */
   immagine?: string;
-  /** foto da mettere nella stanza: scontornata, oppure così com'è su un cartoncino */
-  figura?: { file: string; scontornata: boolean };
+  /** c'è il modello 3D in public/modelli/<id>.glb; senza, si usa un disegno generico */
+  modello?: boolean;
 }
 
-/** Apparecchiature che nella foto hanno già il loro carrello: altezza indicativa in metri. Le altre vanno sul carrello generico */
+/** Apparecchiature che hanno già il loro carrello: altezza in metri. Le altre poggiano sul carrello generico */
 export const SUL_LORO_CARRELLO: Record<string, number> = {
-  'back-3-tx': 1.45, 'back-4-tx': 1.45, 'magnetomed-8400': 1.15, 'pressomed-2900': 1.15, magrex: 1.55, 'pr999-4-w': 1.9, 'pr999-8-w': 1.9, 'radarmed-2500-cp': 1.75,
+  'back-3-tx': 1.6, 'back-4-tx': 1.6, 'magnetomed-8400': 1, 'pressomed-2900': 1, magrex: 1.45, 'pr999-4-w': 1.9, 'pr999-8-w': 1.9, 'radarmed-2500-cp': 1.8,
 };
 
 export const ARREDI: Elemento[] = [
@@ -78,6 +80,8 @@ export interface Stanza {
   pareti: 'bianco' | 'sabbia' | 'salvia' | 'azzurro';
   conPareti: boolean;
   finestra: boolean;
+  /** più stanze, dalla piantina o aggiunte a mano: se c'è, vale al posto di l × p */
+  piano?: Piano;
 }
 
 export const STANZA: Stanza = { l: 5, p: 4, h: 2.8, pavimento: 'rovere', pareti: 'bianco', conPareti: true, finestra: true };
@@ -133,6 +137,38 @@ export interface Modello {
 }
 
 export const MODELLI: Record<string, Modello> = {
+  completo: {
+    nome: 'Studio con palestra',
+    stanza: {
+      pavimento: 'rovere', pareti: 'bianco',
+      piano: {
+        l: 12, p: 8,
+        muri: [
+          { a: [-5.875, -3.875], b: [5.875, -3.875], s: 0.25 }, { a: [5.875, -3.875], b: [5.875, 3.875], s: 0.25 },
+          { a: [-5.875, 3.875], b: [5.875, 3.875], s: 0.25 }, { a: [-5.875, -3.875], b: [-5.875, 3.875], s: 0.25 },
+          { a: [1.5, -3.875], b: [1.5, 3.875], s: 0.12 }, { a: [-5.875, -0.3], b: [1.5, -0.3], s: 0.1 }, { a: [-2.2, -3.875], b: [-2.2, -0.3], s: 0.1 },
+          { a: [-0.9, 1.6], b: [1.5, 1.6], s: 0.1 }, { a: [-0.9, 1.6], b: [-0.9, 3.875], s: 0.1 },
+        ],
+        aperture: [
+          { muro: 0, da: 1.1, l: 1.4, tipo: 'finestra' }, { muro: 0, da: 4.8, l: 1.4, tipo: 'finestra' }, { muro: 0, da: 8.4, l: 2.4, tipo: 'finestra' },
+          { muro: 1, da: 2.4, l: 2.6, tipo: 'finestra' }, { muro: 2, da: 2.6, l: 1.1, tipo: 'porta' }, { muro: 2, da: 5.8, l: 0.8, tipo: 'finestra' },
+          { muro: 3, da: 5, l: 1.4, tipo: 'finestra' }, { muro: 4, da: 4, l: 1.2, tipo: 'varco' },
+          { muro: 5, da: 1.2, l: 0.9, tipo: 'porta' }, { muro: 5, da: 4.9, l: 0.9, tipo: 'porta' }, { muro: 8, da: 0.5, l: 0.8, tipo: 'porta' },
+        ],
+        nomi: [
+          { x: -4, z: -2, nome: 'Sala 1' }, { x: -0.4, z: -2, nome: 'Sala 2' }, { x: 3.7, z: 0, nome: 'Palestra' }, { x: -3.5, z: 1.8, nome: 'Reception', pavimento: 'chiaro' }, { x: 0.3, z: 2.8, nome: 'Bagno' },
+        ],
+      },
+    },
+    oggetti: [
+      { id: 'lettino', x: -3.9, z: -2.3, r: 0 }, { id: 'back-4-tx', x: -2.9, z: -2.7, r: 0 }, { id: 'sgabello', x: -2.95, z: -1.7, r: 0 }, { id: 'armadio', x: -5.45, z: -2.6, r: 90 },
+      { id: 'lettino', x: -0.3, z: -2.3, r: 0 }, { id: 'physiolaser-12-0-pro', x: 0.8, z: -2.7, r: 0 }, { id: 'electra', x: -1.4, z: -2.7, r: 0 }, { id: 'sgabello', x: 0.7, z: -1.7, r: 0 },
+      { id: 'scrivania', x: -4.6, z: 1, r: 90 }, { id: 'sedia', x: -5.2, z: 1, r: 90 }, { id: 'sedia', x: -1.35, z: 2.7, r: 270 }, { id: 'sedia', x: -1.35, z: 3.35, r: 270 }, { id: 'pianta', x: -5.4, z: 3.4, r: 0 },
+      { id: 'lavabo', x: 1.15, z: 2.2, r: 270 },
+      { id: 'classic-reformer', x: 3, z: 1.9, r: 90 }, { id: 'classic-reformer', x: 4.4, z: 1.9, r: 90 }, { id: 'spalliera', x: 2.4, z: -3.62, r: 0 }, { id: 'specchio', x: 5.7, z: 2.2, r: 270 },
+      { id: 'specchio', x: 5.7, z: 3.2, r: 270 }, { id: 'tappetino', x: 2.5, z: -1.9, r: 0 }, { id: 'tappetino', x: 3.4, z: -1.9, r: 0 }, { id: 'palla', x: 5.2, z: -3.2, r: 0 }, { id: 'pianta', x: 1.95, z: 3.4, r: 0 },
+    ],
+  },
   base: {
     nome: 'Studio singolo',
     stanza: { l: 5, p: 4, pavimento: 'rovere', pareti: 'bianco' },
@@ -193,7 +229,7 @@ export function testoRichiesta(stanza: Stanza, oggetti: Pick<Oggetto, 'id'>[], e
   const righe = (voci: typeof prodotti) => voci.map((v) => `- ${v.n} × ${v.elemento.nome}`).join('\n');
   const n = (v: number) => v.toLocaleString('it-IT', { maximumFractionDigits: 2 });
   return [
-    `Buongiorno, ho progettato il mio studio sul vostro sito e vorrei un preventivo.\nStanza: ${n(stanza.l)} × ${n(stanza.p)} m.`,
+    `Buongiorno, ho progettato il mio studio sul vostro sito e vorrei un preventivo.\n${stanza.piano ? `Lo studio è di ${n(stanza.piano.l)} × ${n(stanza.piano.p)} m:\n${new Mappa(stanza.piano).vani.map((v) => `- ${v.nome}: circa ${n(Math.round(v.area))} m²`).join('\n')}` : `Stanza: ${n(stanza.l)} × ${n(stanza.p)} m.`}`,
     prodotti.length && `Dal catalogo:\n${righe(prodotti)}`,
     arredi.length && `Arredi (indicativi):\n${righe(arredi)}`,
   ]
@@ -207,8 +243,10 @@ export function leggiProgetto(testo: string | null, elementi: Map<string, Elemen
     const d = JSON.parse(testo ?? '');
     const s = d.stanza ?? {};
     const uno = <T extends string>(v: unknown, tra: readonly T[]): T => (tra.includes(v as T) ? (v as T) : tra[0]);
+    const piano = leggiPiano(s.piano);
     return {
       stanza: {
+        ...(piano && { piano }),
         l: misuraStanza.l(s.l),
         p: misuraStanza.p(s.p),
         h: misuraStanza.h(s.h),
@@ -242,7 +280,7 @@ const croce = (a: Vettore, b: Vettore): Vettore => [a[1] * b[2] - a[2] * b[1], a
 const unita = (v: Vettore) => scala(v, 1 / Math.hypot(...v));
 
 /** Sistema lineare con eliminazione di Gauss; undefined se i punti sono allineati */
-function risolvi(m: number[][]): number[] | undefined {
+export function risolvi(m: number[][]): number[] | undefined {
   const n = m.length;
   for (let i = 0; i < n; i++) {
     let perno = i;

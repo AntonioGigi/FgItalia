@@ -8,7 +8,10 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { dentro, siToccano, SUL_LORO_CARRELLO, type Elemento, type Oggetto, type Stanza, type Vista } from './studio';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { Mappa, type Punto, type Vano } from './piano';
+import { costruisciPiano, type Piano3D } from './piano3d';
+import { angoli, dentro, siToccano, SUL_LORO_CARRELLO, type Elemento, type Oggetto, type Stanza, type Vista } from './studio';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { inMetri, MODULO, rilievoGrana, tramaAppoggio, tramaFuori, tramaLegno, tramaPavimento, tramaSpigolo, tramaVetri } from './trame3d';
 
@@ -17,7 +20,7 @@ const legno = tramaLegno();
 const pelle = rilievoGrana(11, 5200, 1.6);
 const stoffa = rilievoGrana(4, 9000, 0.8);
 const similpelle = (color: string) => new MeshStandardMaterial({ color, roughness: 0.48, bumpMap: pelle, bumpScale: 0.6 });
-const M = {
+export const M = {
   blu: similpelle('#24466f'),
   notte: similpelle('#0f2138'),
   oro: mat('#e0a030', 0.4),
@@ -41,7 +44,7 @@ const conGrana = (geo: BufferGeometry, m: MeshStandardMaterial) => (m.map ? inMe
 type Mat = MeshStandardMaterial;
 
 /** Scatola con la base alla quota y */
-function scatola(g: Group, m: Mat, l: number, h: number, p: number, x = 0, y = 0, z = 0, tondo = 0) {
+export function scatola(g: Group, m: Mat, l: number, h: number, p: number, x = 0, y = 0, z = 0, tondo = 0) {
   const r = Math.min(tondo, l / 2.01, h / 2.01, p / 2.01);
   const o = new Mesh(conGrana(r > 0 ? new RoundedBoxGeometry(l, h, p, 4, r) : new BoxGeometry(l, h, p), m), m);
   o.position.set(x, y + h / 2, z);
@@ -128,60 +131,51 @@ function carrello(g: Group, l: number, p: number) {
   scatola(g, M.bianco, l, 0.035, p * 0.9, 0, 0.86, 0, 0.015);
 }
 
-/** Foto del prodotto in piedi nella stanza: gira da sola verso chi guarda, così si riconosce da ogni lato */
-interface Figura {
-  perno: Group;
-  foglio: Mesh;
-  base: number;
-  l: number;
-  h: number;
-}
-const trame = new Map<string, Promise<Texture>>();
-function trama(file: string): Promise<Texture> {
-  let t = trame.get(file);
-  if (!t) {
-    t = new TextureLoader().loadAsync(file).then((x) => {
-      x.colorSpace = SRGBColorSpace;
-      x.anisotropy = 8;
-      return x;
+/** I modelli sono file .glb fatti con Blender (scripts/modelli/apparecchiature.py): si scaricano solo quando servono */
+const caricatore = new GLTFLoader();
+// le immagini dentro i file passano da <img>: con fetch(blob:) le fermerebbe la politica di sicurezza del sito
+caricatore.register((parser) => {
+  parser.textureLoader = new TextureLoader();
+  return { name: 'immagini' };
+});
+const scaricati = new Map<string, Promise<Group>>();
+function scarica(id: string): Promise<Group> {
+  let p = scaricati.get(id);
+  if (!p) {
+    p = caricatore.loadAsync(`/modelli/${id}.glb`).then(({ scene }) => {
+      scene.traverse((o) => {
+        if (!(o instanceof Mesh)) return;
+        o.castShadow = o.receiveShadow = true;
+        const map = (o.material as MeshStandardMaterial).map;
+        if (map) map.anisotropy = 8;
+      });
+      return scene;
     });
-    trame.set(file, t);
+    // se la rete cade si riprova al prossimo inserimento
+    p.catch(() => scaricati.delete(id));
+    scaricati.set(id, p);
   }
-  return t;
+  return p;
 }
 
-function figura(g: Group, e: Elemento, pronta: () => void): boolean {
-  if (!e.figura) return false;
-  const { file, scontornata } = e.figura;
-  const propria = scontornata ? SUL_LORO_CARRELLO[e.id] : undefined;
-  if (!propria) carrello(g, e.l, e.p);
-  const perno = new Group();
-  // prima si gira verso chi guarda, poi si inclina
-  perno.rotation.order = 'YXZ';
-  g.add(perno);
-  trama(file).then(
-    (map) => {
-      const { width, height } = map.image as HTMLImageElement;
-      const forma = width / height;
-      // sul carrello generico le misure sono un po' generose, altrimenti i dispositivi tascabili non si riconoscono
-      const h = propria ?? Math.min(0.36, 0.52 / forma);
-      const foglio = new Mesh(new PlaneGeometry(h * forma, h), new MeshBasicMaterial({ map, side: DoubleSide, toneMapped: false, transparent: scontornata, alphaTest: scontornata ? 0.35 : 0 }));
-      foglio.castShadow = true;
-      if (!scontornata) {
-        const bordo = new Mesh(new PlaneGeometry(h * forma + 0.03, h + 0.03), new MeshBasicMaterial({ color: '#ffffff', side: DoubleSide }));
-        bordo.position.z = -0.004;
-        foglio.add(bordo);
+function apparecchio(g: Group, e: Elemento, pronta: () => void): boolean {
+  if (!e.modello) return false;
+  const daSolo = e.id in SUL_LORO_CARRELLO;
+  Promise.all([scarica(e.id), daSolo ? null : scarica('carrello')])
+    .then(([macchina, sotto]) => {
+      const m = macchina.clone();
+      if (sotto) {
+        g.add(sotto.clone());
+        m.position.y = PIANO;
       }
-      perno.add(foglio);
-      g.userData.figura = { perno, foglio, base: propria ? 0 : PIANO, l: h * forma, h } satisfies Figura;
-      pronta();
-    },
-    () => {
-      // foto non raggiungibile: resta il disegno generico
-      if (propria) carrello(g, e.l, e.p);
-      pronta();
-    },
-  );
+      g.add(m);
+    })
+    .catch(() => {
+      const d = new Group();
+      disegni.carrello(d, e.l, e.p, e.h, e.nome);
+      g.add(d);
+    })
+    .finally(pronta);
   return true;
 }
 
@@ -441,7 +435,7 @@ const SPIGOLO = velo(tramaSpigolo(), 0.75);
 
 function modello(e: Elemento, pronta: () => void): Group {
   const g = new Group();
-  if (e.forma !== 'carrello' || !figura(g, e, pronta)) disegni[e.forma](g, e.l, e.p, e.h, e.nome);
+  if (e.forma !== 'carrello' || !apparecchio(g, e, pronta)) disegni[e.forma](g, e.l, e.p, e.h, e.nome);
   g.traverse((o) => {
     if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
   });
@@ -457,10 +451,10 @@ function modello(e: Elemento, pronta: () => void): Group {
   return g;
 }
 
-const PARETI: Record<Stanza['pareti'], string> = { bianco: '#f3f4f3', sabbia: '#e9dcc6', salvia: '#cfdac9', azzurro: '#cfdeea' };
+export const PARETI: Record<Stanza['pareti'], string> = { bianco: '#f3f4f3', sabbia: '#e9dcc6', salvia: '#cfdac9', azzurro: '#cfdeea' };
 
 const pavimenti = new Map<Stanza['pavimento'], MeshStandardMaterial>();
-function pavimento(tipo: Stanza['pavimento']): MeshStandardMaterial {
+export function pavimento(tipo: Stanza['pavimento']): MeshStandardMaterial {
   let m = pavimenti.get(tipo);
   if (!m) {
     const { colore, rilievo, lucido } = tramaPavimento(tipo);
@@ -469,11 +463,14 @@ function pavimento(tipo: Stanza['pavimento']): MeshStandardMaterial {
   }
   return m;
 }
-const intonaco = rilievoGrana(9, 6500, 1.4);
-const fuori = tramaFuori();
+export const intonaco = rilievoGrana(9, 6500, 1.4);
+export const fuori = tramaFuori();
 const OCCHI = 1.6;
 
 export type ModoVista = '3d' | 'dentro' | 'alto' | 'foto';
+
+/** Da dove si guarda lo studio intero */
+const DA_FUORI = new Vector3(0.42, 0.72, 0.92).normalize();
 
 export class Studio3D {
   private renderer: WebGLRenderer;
@@ -485,7 +482,10 @@ export class Studio3D {
   private contorno: LineLoop;
   private terra: Mesh;
   private stanza!: Stanza;
-  private planimetria: Texture | null = null;
+  /** solo con più stanze */
+  mappa: Mappa | null = null;
+  private piano3d: Piano3D | null = null;
+  private piedi: Punto = [0, 0];
   private inAttesa = false;
   private raggio = new Raycaster();
   private pavimento = new Plane(new Vector3(0, 1, 0), 0);
@@ -503,7 +503,7 @@ export class Studio3D {
   constructor(
     private tela: HTMLCanvasElement,
     private elementi: Map<string, Elemento>,
-    private avvisa: { scelta: () => void; inizio: () => void; mosso: () => void },
+    private avvisa: { scelta: () => void; inizio: () => void; mosso: () => void; posizione: (dove: Punto, verso: number) => void },
   ) {
     this.renderer = new WebGLRenderer({ canvas: tela, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -556,36 +556,28 @@ export class Studio3D {
     this.inAttesa = true;
     requestAnimationFrame(() => {
       this.inAttesa = false;
-      this.disegna();
+      // mentre si corregge la piantina il 3D è nascosto: disegnarlo lo stesso intasa la scheda grafica
+      if (this.tela.clientWidth) this.disegna();
     });
   }
 
-  /** Prima di ogni fotogramma le foto si girano verso chi guarda e le targhette tengono la stessa grandezza */
+  /** Prima di ogni fotogramma le targhette tengono la stessa grandezza */
   private disegna() {
-    const { x, y, z } = this.camera.position;
+    const { x } = this.camera.position;
     const alto = this.modo === 'alto';
     if (this.modo === 'dentro') this.restaDentro();
     const punto = (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, this.tela.clientHeight);
+    const qui = this.modo === 'dentro' ? this.mappa?.vanoIn(...this.piedi) : undefined;
     for (const g of this.visti.values()) {
-      const f = g.userData.figura as Figura | undefined;
       const e = this.elementi.get(g.userData.id)!;
-      if (f) {
-        const piano = Math.hypot(x - g.position.x, z - g.position.z);
-        const su = Math.atan2(Math.max(0, y - f.base - f.h / 2), piano);
-        f.perno.rotation.y = (alto ? 0 : Math.atan2(x - g.position.x, z - g.position.z)) - g.rotation.y;
-        f.perno.rotation.x = alto ? -Math.PI / 2 : -su * 0.45;
-        f.perno.position.y = alto ? 1.4 : f.base;
-        // dall'alto la foto sta sdraiata sul suo ingombro
-        f.foglio.position.y = alto ? 0 : f.h / 2;
-        f.foglio.scale.setScalar(alto ? 0.6 / Math.max(f.l, f.h) : 1);
-      }
       const t = g.userData.targhetta as Sprite | undefined;
       if (t) {
-        t.visible = this.nomi;
+        // da dentro si leggono solo i nomi di quello che c'è nella stanza, non attraverso i muri
+        t.visible = this.nomi && (!qui || this.mappa!.vanoIn(g.position.x, g.position.z) === qui);
         const h = 20 * punto;
         t.scale.set(h * t.userData.forma, h, 1);
         if (alto) t.position.set(0, 1.5, 0).applyAxisAngle(new Vector3(0, 1, 0), -g.rotation.y);
-        else t.position.set(0, (f ? f.base + f.h : e.h) + 0.06, 0);
+        else t.position.set(0, e.h + 0.06, 0);
         t.center.set(0.5, alto ? 2.4 : 0);
       }
     }
@@ -593,6 +585,10 @@ export class Studio3D {
     if (this.infisso) this.infisso.visible = x > -this.stanza.l / 2;
     if (this.nomi) this.separaTarghette(alto ? 2.4 : 0);
     this.renderer.render(this.scena, this.camera);
+    if (this.mappa && this.modo === 'dentro') {
+      const v = this.controlli.target;
+      this.avvisa.posizione(this.piedi, Math.atan2(v.x - this.camera.position.x, v.z - this.camera.position.z));
+    }
   }
 
   /** Se due nomi si coprono, quello più lontano sale finché si leggono entrambi */
@@ -603,7 +599,7 @@ export class Studio3D {
     const messe: { x: number; y: number; largo: number }[] = [];
     const tutte = [...this.visti.values()]
       .map((g) => g.userData.targhetta as Sprite | undefined)
-      .filter((t) => !!t)
+      .filter((t): t is Sprite => !!t?.visible)
       .map((t) => ({ t, p: t.getWorldPosition(new Vector3()).project(this.camera) }))
       .filter(({ p }) => p.z < 1)
       .sort((m, n) => m.p.z - n.p.z);
@@ -630,19 +626,18 @@ export class Studio3D {
     this.chiedi();
   }
 
-  mostraStanza(stanza: Stanza, planimetria: Texture | null = this.planimetria) {
+  mostraStanza(stanza: Stanza) {
     this.stanza = stanza;
-    this.planimetria = planimetria;
     this.ambiente.traverse((o) => o instanceof Mesh && o.geometry.dispose());
     this.ambiente.clear();
     this.infisso = null;
+    this.mappa = this.piano3d = null;
+    if (stanza.piano) return this.mostraPiano(stanza);
     const { l, p, h } = stanza;
     const piano = new PlaneGeometry(l, p);
-    if (!planimetria) {
-      const uv = piano.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * l) / MODULO, (uv.getY(i) * p) / MODULO);
-    }
-    const suolo = new Mesh(piano, planimetria ? new MeshStandardMaterial({ map: planimetria, roughness: 0.8 }) : pavimento(stanza.pavimento));
+    const uv = piano.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * l) / MODULO, (uv.getY(i) * p) / MODULO);
+    const suolo = new Mesh(piano, pavimento(stanza.pavimento));
     suolo.rotation.x = -Math.PI / 2;
     suolo.receiveShadow = true;
     this.ambiente.add(suolo);
@@ -707,17 +702,7 @@ export class Studio3D {
         scatola(f, M.metallo, 0.018, 0.12, 0.03, 0.05, centroF - 0.06, 0, 0.006);
         sinistra.add(f);
         this.infisso = f;
-        const da = new Vector3(-l / 2 - 5.2, centroF + 4.1, 1.7);
-        const a2 = new Vector3(-l / 2, centroF, 0);
-        const distanza = da.distanceTo(a2);
-        this.raggi.position.copy(da);
-        this.raggi.target.position.copy(a2);
-        this.raggi.angle = Math.atan((Math.hypot(largaF, altaF) / 2 / distanza) * (1 / 0.68));
-        this.raggi.map?.dispose();
-        this.raggi.map = tramaVetri(largaF / altaF);
-        this.raggi.shadow.camera.near = distanza + 0.4;
-        this.raggi.shadow.camera.far = distanza + 14;
-        this.raggi.shadow.camera.updateProjectionMatrix();
+        this.puntaSole(new Vector3(-l / 2, centroF, 0), new Vector3(-1, 0, 0), largaF, altaF);
       }
       // soffitto con i pannelli luminosi: si vede solo stando dentro
       const soffitto = new Mesh(new PlaneGeometry(l, p), new MeshStandardMaterial({ color: '#ffffff', roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.42 }));
@@ -732,12 +717,52 @@ export class Studio3D {
         this.ambiente.add(luce);
       }
     }
-    this.raggi.visible = finestra && this.modo !== 'foto';
+    this.conSole = finestra;
+    this.luci(l, p);
+  }
+
+  private conSole = false;
+
+  /** Il sole entra da questa finestra; verso = direzione che esce dall'edificio */
+  private puntaSole(centro: Vector3, verso: Vector3, largo: number, alto: number) {
+    const da = centro.clone().addScaledVector(verso, 5.2).add(new Vector3(-verso.z * 1.7, 4.1, -verso.x * 1.7));
+    const distanza = da.distanceTo(centro);
+    this.raggi.position.copy(da);
+    this.raggi.target.position.copy(centro);
+    this.raggi.angle = Math.atan((Math.hypot(largo, alto) / 2 / distanza) * (1 / 0.68));
+    this.raggi.map?.dispose();
+    this.raggi.map = tramaVetri(largo / alto);
+    this.raggi.shadow.camera.near = distanza + 0.4;
+    this.raggi.shadow.camera.far = distanza + 14;
+    this.raggi.shadow.camera.updateProjectionMatrix();
+  }
+
+  private luci(l: number, p: number) {
+    this.raggi.visible = this.conSole && this.modo !== 'foto';
     const raggio = Math.max(l, p) * 0.75 + 1;
     this.sole.position.set(l * 0.06, 7 + raggio * 0.4, p * 0.45);
-    Object.assign(this.sole.shadow.camera, { left: -raggio, right: raggio, top: raggio, bottom: -raggio, near: 0.5, far: 40 });
+    Object.assign(this.sole.shadow.camera, { left: -raggio, right: raggio, top: raggio, bottom: -raggio, near: 0.5, far: 60 });
     this.sole.shadow.camera.updateProjectionMatrix();
     this.chiedi();
+  }
+
+  private mostraPiano(stanza: Stanza) {
+    this.mappa = new Mappa(stanza.piano!, stanza.pavimento);
+    const p = (this.piano3d = costruisciPiano(this.mappa, stanza));
+    this.ambiente.add(p.suolo, p.nomi, p.basso, p.alto);
+    this.conSole = !!p.sole;
+    if (p.sole) this.puntaSole(p.sole.centro, p.sole.verso, p.sole.largo, p.sole.alto);
+    this.muriPerVista();
+    this.luci(stanza.piano!.l, stanza.piano!.p);
+    if (this.modo === 'dentro') this.piedi = this.mappa.inPiedi(...this.piedi);
+  }
+
+  /** Da fuori i muri sono tagliati per guardare nelle stanze; da dentro sono interi */
+  private muriPerVista() {
+    if (!this.piano3d) return;
+    const dentro = this.modo === 'dentro';
+    this.piano3d.alto.visible = dentro;
+    this.piano3d.basso.visible = this.piano3d.nomi.visible = !dentro;
   }
 
   /** Allinea la scena all'elenco degli oggetti */
@@ -792,6 +817,11 @@ export class Studio3D {
   /** Sulla foto non si conoscono i muri: basta non perdere gli oggetti */
   sistema(o: Oggetto): Oggetto {
     const e = this.elementi.get(o.id)!;
+    if (this.mappa && this.modo !== 'foto') {
+      const prima = this.oggetti.find((a) => a.n === o.n);
+      const { x, z } = this.mappa.sistema({ ...o, l: e.l, p: e.p }, prima && [prima.x, prima.z]);
+      return { ...o, x, z };
+    }
     const { x, z } = dentro({ ...o, l: e.l, p: e.p }, this.modo === 'foto' ? { l: 24, p: 24 } : this.stanza);
     return { ...o, x, z };
   }
@@ -799,6 +829,11 @@ export class Studio3D {
   private daPuntatore(ev: PointerEvent) {
     const r = this.tela.getBoundingClientRect();
     this.raggio.setFromCamera(new Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, 1 - ((ev.clientY - r.top) / r.height) * 2), this.camera);
+  }
+
+  private muroDavanti() {
+    const m = this.piano3d;
+    return m ? this.raggio.intersectObject(this.modo === 'dentro' ? m.alto : m.basso, true)[0] : undefined;
   }
 
   private trascinamento() {
@@ -813,7 +848,8 @@ export class Studio3D {
         if (!ev.isPrimary || ev.button) return;
         this.daPuntatore(ev);
         const colpo = this.raggio.intersectObjects(this.pezzi.children, true)[0];
-        let g: Object3D | null = colpo?.object ?? null;
+        const muro = colpo && this.muroDavanti();
+        let g: Object3D | null = colpo && !(muro && muro.distance < colpo.distance) ? colpo.object : null;
         while (g && g.userData.n === undefined) g = g.parent;
         // da dentro gli oggetti riempiono la vista: si spostano solo dopo averli scelti con un tocco
         const giaScelto = !!g && g.userData.n === this.scelto;
@@ -850,8 +886,15 @@ export class Studio3D {
       // dentro la stanza: un tocco sul pavimento e ci si va
       if (tocco && Math.hypot(ev.clientX - tocco.x, ev.clientY - tocco.y) < 6) {
         this.daPuntatore(ev);
+        // toccando un muro si va ai suoi piedi, non nella stanza dietro
+        const muro = this.muroDavanti();
         const p = suolo();
-        if (p) this.vai(p.x, p.z);
+        const c = this.camera.position;
+        if (muro && (!p || muro.distance < c.distanceTo(p))) {
+          const verso = muro.point.clone().sub(c).setY(0);
+          muro.point.addScaledVector(verso.normalize(), -0.35);
+          this.vai(muro.point.x, muro.point.z);
+        } else if (p) this.vai(p.x, p.z);
       }
       tocco = null;
       fine();
@@ -863,6 +906,13 @@ export class Studio3D {
   private restaDentro() {
     const { l, p, h } = this.stanza;
     const c = this.camera.position;
+    if (this.mappa) {
+      const d = new Vector3(this.piedi[0] - c.x, Math.min(OCCHI, h - 0.3) - c.y, this.piedi[1] - c.z);
+      if (d.lengthSq() < 1e-10) return;
+      c.add(d);
+      this.controlli.target.add(d);
+      return this.camera.updateMatrixWorld();
+    }
     const x = Math.min(Math.max(c.x, -l / 2 + 0.3), l / 2 - 0.3);
     const z = Math.min(Math.max(c.z, -p / 2 + 0.3), p / 2 - 0.3);
     const y = Math.min(OCCHI, h - 0.3);
@@ -873,7 +923,114 @@ export class Studio3D {
     this.camera.updateMatrixWorld();
   }
 
+  private ingombri() {
+    return this.oggetti.filter((o) => this.elementi.get(o.id)!.forma !== 'tappetino').map((o) => ({ ...this.elementi.get(o.id)!, x: o.x, z: o.z, r: o.r }));
+  }
+
+  /** Cammina fino al punto passando dalle porte. Se la strada gira, gira anche la testa; alla fine guarda verso `poi` */
+  private percorri(meta: Punto, poi?: Punto) {
+    const strada = [this.piedi, ...this.mappa!.percorso(this.piedi, meta, this.ingombri())];
+    if (strada.length < 2) return poi ? this.gira(poi) : undefined;
+    const giro = ++this.passeggiata;
+    const tratti = strada.slice(1).map((b, i) => ({ a: strada[i], b, n: Math.hypot(b[0] - strada[i][0], b[1] - strada[i][1]) }));
+    const totale = tratti.reduce((s, t) => s + t.n, 0);
+    const dura = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : Math.min(6000, 450 + totale * 480);
+    const guarda = tratti.length > 1 || !!poi;
+    const inizio = performance.now();
+    let prima = inizio;
+    const dove = (d: number): Punto => {
+      for (const t of tratti) {
+        if (d <= t.n) return [t.a[0] + ((t.b[0] - t.a[0]) * d) / (t.n || 1), t.a[1] + ((t.b[1] - t.a[1]) * d) / (t.n || 1)];
+        d -= t.n;
+      }
+      return strada[strada.length - 1];
+    };
+    const passo = (ora: number) => {
+      if (giro !== this.passeggiata || this.modo !== 'dentro' || !this.mappa) return;
+      const t = Math.min(1, Math.max(0, (ora - inizio) / dura));
+      const fatti = t * t * (3 - 2 * t) * totale;
+      this.piedi = dove(fatti);
+      if (guarda) {
+        const [x, z] = poi && totale - fatti < 1.2 ? poi : dove(Math.min(totale, fatti + 1));
+        if (Math.hypot(x - this.piedi[0], z - this.piedi[1]) > 0.3) this.versoDi(Math.atan2(x - this.piedi[0], z - this.piedi[1]), dura === 1 ? 1 : 1 - Math.exp(-(ora - prima) / 220));
+      }
+      prima = ora;
+      this.chiedi();
+      if (t < 1) requestAnimationFrame(passo);
+      else if (poi) this.gira(poi);
+    };
+    requestAnimationFrame(passo);
+  }
+
+  /** Volta la testa verso l'angolo dato, di una parte k del cammino che manca */
+  private versoDi(angolo: number, k: number): number {
+    const v = this.controlli.target.clone().sub(this.camera.position);
+    const ora = Math.atan2(v.x, v.z);
+    const manca = Math.atan2(Math.sin(angolo - ora), Math.cos(angolo - ora));
+    v.applyAxisAngle(new Vector3(0, 1, 0), manca * k);
+    // e lo sguardo torna quasi orizzontale
+    v.y += (-0.018 - v.y) * k;
+    this.controlli.target.copy(this.camera.position).add(v.normalize().multiplyScalar(0.1));
+    this.camera.lookAt(this.controlli.target);
+    return Math.abs(manca * (1 - k));
+  }
+
+  private gira(verso: Punto) {
+    const giro = ++this.passeggiata;
+    const angolo = Math.atan2(verso[0] - this.piedi[0], verso[1] - this.piedi[1]);
+    const subito = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const passo = () => {
+      if (giro !== this.passeggiata || this.modo !== 'dentro') return;
+      const manca = this.versoDi(angolo, subito ? 1 : 0.12);
+      this.chiedi();
+      if (manca > 0.01) requestAnimationFrame(passo);
+    };
+    requestAnimationFrame(passo);
+  }
+
+  /** Punto della stanza da cui si vede meglio: lontano dal centro e dagli oggetti */
+  private belPosto(v: Vano): Punto {
+    const ingombri = this.ingombri();
+    // non dietro una porta aperta
+    const porte = this.mappa!.pezzi.filter((q) => q.tipo === 'porta');
+    const posti: { p: Punto; voto: number }[] = [];
+    for (const [x0, z0, x1, z1] of this.mappa!.rettangoli(v.n))
+      for (let x = x0 + 0.1; x < x1; x += 0.3) for (let z = z0 + 0.1; z < z1; z += 0.3) {
+        if (!this.mappa!.libero(x, z)) continue;
+        const vicino = Math.min(1.2, ...ingombri.map((o) => Math.min(...angoli(o).map(([a, b]) => Math.hypot(a - x, b - z)), Math.hypot(o.x - x, o.z - z) - 0.3)));
+        const q = Math.min(4, Math.hypot(x - v.x, z - v.z)) + vicino * 1.8 - (porte.some((q) => Math.hypot(q.x - x, q.z - z) < q.l * 1.35) ? 3 : 0) + (z - v.z) * 0.05;
+        posti.push({ p: [x, z], voto: q });
+      }
+    posti.sort((a, b) => b.voto - a.voto);
+    // si scarta chi avrebbe davanti agli occhi un'anta o uno spigolo
+    this.piano3d!.alto.updateMatrixWorld(true);
+    const sgombro = ({ p: [x, z] }: { p: Punto }) => {
+      const verso = Math.atan2(v.x - x, v.z - z);
+      return [-0.45, -0.2, 0, 0.2, 0.45].every((a) => {
+        this.raggio.set(new Vector3(x, 1.4, z), new Vector3(Math.sin(verso + a), 0, Math.cos(verso + a)));
+        return (this.raggio.intersectObject(this.piano3d!.alto, true)[0]?.distance ?? 9) > Math.min(1.6, Math.min(v.l, v.p) * 0.6);
+      });
+    };
+    return (posti.slice(0, 60).find(sgombro) ?? posti[0])?.p ?? [v.x, v.z];
+  }
+
+  /** Porta l'attenzione su una stanza: dentro ci si cammina, da fuori la si inquadra. null = tutto lo studio */
+  vaiIn(n: number | null) {
+    const v = this.mappa?.vani.find((x) => x.n === n);
+    if (!v) return this.guarda(this.modo);
+    if (this.modo === 'dentro') return this.percorri(this.belPosto(v), [v.x, v.z]);
+    this.guarda(this.modo);
+    const largo = Math.max(0.6, this.camera.aspect);
+    const d = this.modo === '3d' ? (Math.max(v.l / largo, v.p) * 1.1 + 2.2) * (largo < 1 ? 1.12 : 1) : Math.max(v.l / largo, v.p) * 8.2 + 3;
+    this.controlli.target.set(v.x, this.modo === '3d' ? 0.5 : 0, v.z);
+    if (this.modo === '3d') this.camera.position.set(v.x + d * 0.3, d * 0.86, v.z + d * 0.82);
+    else this.camera.position.set(v.x, d, v.z + 0.001);
+    this.controlli.update();
+    this.chiedi();
+  }
+
   private vai(x: number, z: number) {
+    if (this.mappa) return this.percorri([x, z]);
     const giro = ++this.passeggiata;
     const da = this.camera.position.clone();
     const { l, p } = this.stanza;
@@ -901,18 +1058,26 @@ export class Studio3D {
       return this.chiedi();
     }
     verso.setY(0).normalize().multiplyScalar(avanti);
+    if (this.mappa) {
+      // si avanza finché non c'è un muro; di sbieco ci si scivola lungo
+      const [x, z] = this.piedi;
+      const meta = [[verso.x, verso.z], [verso.x, 0], [0, verso.z]].find(([a, b]) => Math.hypot(a, b) > 0.1 && [0.34, 0.67, 1].every((t) => this.mappa!.libero(x + a * t, z + b * t)));
+      if (meta) this.vai(x + meta[0], z + meta[1]);
+      return;
+    }
     this.vai(this.camera.position.x + verso.x, this.camera.position.z + verso.z);
   }
 
   guarda(modo: ModoVista, vista: Vista | null = this.vista, foto?: { l: number; h: number }) {
     this.modo = modo;
     this.vista = vista;
-    const { l, p } = this.stanza;
+    const { l, p } = this.stanza.piano ?? this.stanza;
     const sullaFoto = modo === 'foto' && !!vista && !!foto;
     this.ambiente.visible = !sullaFoto;
     this.terra.visible = sullaFoto;
     this.controlli.enabled = !sullaFoto;
-    this.raggi.visible = !sullaFoto && this.stanza.conPareti && this.stanza.finestra;
+    this.raggi.visible = !sullaFoto && this.conSole;
+    this.muriPerVista();
     const dentro = modo === 'dentro';
     this.passeggiata++;
     this.controlli.enableZoom = this.controlli.enablePan = !dentro;
@@ -927,6 +1092,19 @@ export class Studio3D {
       this.camera.fov = (2 * Math.atan(foto.h / 2 / vista.f) * 180) / Math.PI;
       this.camera.updateProjectionMatrix();
       this.camera.updateMatrixWorld();
+      return this.chiedi();
+    }
+    if (dentro && this.mappa) {
+      // si parte dalla stanza con più cose, altrimenti dalla più grande
+      const quante = (v: Vano) => this.oggetti.filter((o) => this.mappa!.vanoIn(o.x, o.z) === v).length;
+      const v = [...this.mappa.vani].sort((a, b) => quante(b) - quante(a) || b.area - a.area)[0];
+      if (!v) return this.chiedi();
+      this.camera.fov = this.camera.aspect < 1 ? 78 : 66;
+      this.piedi = this.belPosto(v);
+      this.camera.position.set(this.piedi[0], OCCHI, this.piedi[1]);
+      this.controlli.target.copy(this.camera.position).add(new Vector3(v.x - this.piedi[0], 0, v.z - this.piedi[1]).normalize().multiplyScalar(0.1)).add(new Vector3(0, -0.018, 0));
+      this.camera.updateProjectionMatrix();
+      this.controlli.update();
       return this.chiedi();
     }
     if (dentro) {
@@ -949,6 +1127,7 @@ export class Studio3D {
     if (modo === '3d') {
       const d = (Math.max(l / largo, p) * 1.12 + 2.4) * (largo < 1 ? 1.12 : 1);
       this.camera.position.set(d * 0.42, d * 0.72, d * 0.92);
+      if (this.mappa) this.camera.position.copy(this.controlli.target).addScaledVector(DA_FUORI, this.quantoLontano(l, p));
     } else this.camera.position.set(0, Math.max(l / largo, p) * 7.9 + 3, 0.001);
     this.camera.updateProjectionMatrix();
     this.controlli.update();
@@ -959,6 +1138,21 @@ export class Studio3D {
     this.pezzi.visible = si;
     this.contorno.visible = si && this.scelto !== null;
     this.chiedi();
+  }
+
+  /** Quanto stare lontani perché tutto lo studio, spigolo per spigolo, stia nel riquadro */
+  private quantoLontano(l: number, p: number): number {
+    const destra = new Vector3(0, 1, 0).cross(DA_FUORI).normalize();
+    const su = new Vector3().crossVectors(DA_FUORI, destra);
+    const t = Math.tan((this.camera.fov * Math.PI) / 360) * 0.92;
+    let d = 0;
+    for (const x of [-l / 2, l / 2])
+      for (const z of [-p / 2, p / 2])
+        for (const y of [0, 2.1]) {
+          const q = new Vector3(x, y, z).sub(this.controlli.target);
+          d = Math.max(d, q.dot(DA_FUORI) + Math.max(Math.abs(q.dot(destra)) / (t * this.camera.aspect), Math.abs(q.dot(su)) / t));
+        }
+    return d;
   }
 
   /** Immagine da scaricare; con la foto della stanza sotto, se c'è */
@@ -978,11 +1172,4 @@ export class Studio3D {
     this.chiedi();
     return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92));
   }
-}
-
-export function comeTrama(immagine: HTMLCanvasElement): Texture {
-  const t = new CanvasTexture(immagine);
-  t.colorSpace = SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
 }
