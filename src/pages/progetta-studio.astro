@@ -61,6 +61,7 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
           </div>
           <svg class="pianta" role="img" aria-label="Pianta dello studio con muri, porte e finestre" data-pianta></svg>
         </div>
+        <div class="lente" aria-hidden="true" data-lente hidden></div>
         <div class="palco__punti" data-punti hidden>
           <svg aria-hidden="true"><polygon data-poligono></polygon></svg>
           {['davanti a sinistra', 'davanti a destra', 'in fondo a destra', 'in fondo a sinistra'].map((n, i) => (
@@ -93,6 +94,10 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     <div class="progetto__pannello">
       <fieldset data-scheda-angoli hidden>
         <legend>Quanto è grande?</legend>
+        <div class="quale" data-quale hidden>
+          <p data-quale-testo></p>
+          <div class="azioni" role="group" aria-label="Quale disegno usare" data-quale-scelte></div>
+        </div>
         <p>Trascina i quattro punti sugli <strong>angoli esterni dello studio</strong>, poi scrivi quanto misura. Se la pianta non è un rettangolo, immagina il rettangolo che la contiene.</p>
         <div class="misure">
           <label>Larghezza totale (m)<input type="number" inputmode="decimal" min="2" max="40" step="0.1" data-totale="l" /></label>
@@ -219,7 +224,7 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     type Elemento, type Oggetto, type Stanza, type Vista,
   } from '../lib/studio';
   import { aggiungiStanza, ingrandisci, pianoDaStanza, suoloDi, type Piano, type Vano } from '../lib/piano';
-  import { angoliProposti, leggiPianta, raddrizza, type Grigi, type Quattro } from '../lib/leggi-pianta';
+  import { angoliProposti, disegni, leggiPianta, raddrizza, type Grigi, type Quattro } from '../lib/leggi-pianta';
   import { disegna, EditorPianta, type Attrezzo } from '../lib/editor-pianta';
   import type { ModoVista, Studio3D } from '../lib/studio3d';
 
@@ -570,11 +575,26 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
       $('errore-punti').hidden = true;
       disegnaPunti();
     };
-    b.addEventListener('pointerdown', (e) => b.setPointerCapture(e.pointerId));
+    // sotto il dito non si vede niente: una lente mostra l'angolo ingrandito
+    const lente = $('lente');
+    const ingrandisce = () => {
+      if (!pianta) return;
+      const [x, y] = pianta.punti[i];
+      const { clientWidth: l, clientHeight: h } = palco;
+      lente.hidden = false;
+      lente.classList.toggle('lente--sotto', y * h < 170);
+      Object.assign(lente.style, { left: `${x * l}px`, top: `${y * h}px`, backgroundImage: `url(${pianta.url})`, backgroundSize: `${l * 3}px ${h * 3}px`, backgroundPosition: `${63 - x * l * 3}px ${63 - y * h * 3}px` });
+    };
+    b.addEventListener('pointerdown', (e) => {
+      b.setPointerCapture(e.pointerId);
+      ingrandisce();
+    });
+    for (const fine of ['pointerup', 'pointercancel'] as const) b.addEventListener(fine, () => (lente.hidden = true));
     b.addEventListener('pointermove', (e) => {
       if (!b.hasPointerCapture(e.pointerId)) return;
       const r = palco.getBoundingClientRect();
       metti((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+      ingrandisce();
     });
     b.addEventListener('keydown', (e) => {
       const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
@@ -624,6 +644,27 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
   });
   totale('p').addEventListener('input', () => (profonditaScritta = totale('p').value !== ''));
 
+  /** Più disegni sullo stesso foglio (per esempio due piani): si sceglie quale usare */
+  function scegliDisegno(trovati: Quattro[], i: number) {
+    pianta!.punti = trovati[i].map((p) => [...p]) as Quattro;
+    $('quale').hidden = trovati.length < 2;
+    $('quale-testo').textContent = `Sul foglio ci sono ${trovati.length} disegni. Quale usiamo?`;
+    $('quale-scelte').replaceChildren(
+      ...trovati.map((_, n) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = trovati.length === 2 ? ['A sinistra', 'A destra'][n] : `Disegno ${n + 1}`;
+        b.setAttribute('aria-pressed', String(n === i));
+        b.addEventListener('click', () => {
+          scegliDisegno(trovati, n);
+          proponiProfondita();
+        });
+        return b;
+      }),
+    );
+    disegnaPunti();
+  }
+
   async function arrivaPianta(file: File) {
     const tela = await leggiImmagine(file);
     const { data } = tela.getContext('2d')!.getImageData(0, 0, tela.width, tela.height);
@@ -636,7 +677,9 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     const grigi = { px, w: tela.width, h: tela.height };
     const blob = await new Promise<Blob | null>((r) => tela.toBlob(r, 'image/jpeg', 0.88));
     mostra(modo === 'foto' ? '3d' : modo);
-    pianta = { tela, grigi, url: URL.createObjectURL(blob!), punti: angoliProposti(grigi) };
+    const trovati = disegni(grigi);
+    if (!trovati.length) trovati.push(angoliProposti(grigi));
+    pianta = { tela, grigi, url: URL.createObjectURL(blob!), punti: trovati[0] };
     $<HTMLImageElement>('immagine-pianta').src = pianta.url;
     profonditaScritta = false;
     totale('l').value = '';
@@ -645,7 +688,7 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     $('suggerimento').textContent = 'Non sai la misura? Una porta interna è larga di solito 80–90 cm: usala per farti un’idea.';
     $('aiuto').textContent = 'Metti i punti sugli angoli esterni dello studio, non sul bordo del foglio.';
     schede();
-    disegnaPunti();
+    scegliDisegno(trovati, 0);
     palco.scrollIntoView({ block: 'nearest' });
     totale('l').focus({ preventScroll: true });
   }
@@ -1246,6 +1289,65 @@ const pareti = [['bianco', 'Bianco'], ['sabbia', 'Sabbia'], ['salvia', 'Salvia']
     overflow: hidden;
     border-radius: var(--raggio-grande);
     background: linear-gradient(180deg, #e9eff5, #f6f8fa);
+  }
+
+  /* i punti vicino al bordo della foto devono restare afferrabili */
+  .progetto--pianta .palco--foto {
+    overflow: visible;
+  }
+
+  .progetto--pianta .palco__foto {
+    border-radius: var(--raggio-grande);
+  }
+
+  .lente {
+    position: absolute;
+    z-index: 2;
+    width: 132px;
+    height: 132px;
+    margin: -178px 0 0 -66px;
+    border: 3px solid var(--bianco);
+    border-radius: 50%;
+    background-color: var(--bianco);
+    background-repeat: no-repeat;
+    box-shadow: var(--ombra-forte);
+    pointer-events: none;
+  }
+
+  .lente--sotto {
+    margin-top: 46px;
+  }
+
+  .lente::after {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: 16px;
+    height: 16px;
+    margin: -8px 0 0 -8px;
+    border: 2px solid var(--accento);
+    border-radius: 50%;
+  }
+
+  .quale {
+    margin-bottom: 18px;
+  }
+
+  .quale :global(button) {
+    padding: 8px 16px;
+    border: 1px solid var(--bordo-campo);
+    border-radius: 999px;
+    background: var(--bianco);
+    font: inherit;
+    font-weight: 700;
+    color: var(--blu-900);
+    cursor: pointer;
+  }
+
+  .quale :global(button[aria-pressed='true']) {
+    border-color: var(--accento);
+    background: var(--accento);
+    color: #0f2138;
   }
 
   .palco--foto {
