@@ -81,6 +81,26 @@ const giraMaschera = (m: Uint8Array, w: number, h: number) => {
   return t;
 };
 
+/** Toglie le macchie piccole: lettere, numeri, puntini */
+function senzaScritte(m: Uint8Array, w: number, h: number, minimo: number): Uint8Array {
+  const f = new Uint8Array(m.length);
+  const visti = new Uint8Array(m.length);
+  for (let i = 0; i < m.length; i++) {
+    if (!m[i] || visti[i]) continue;
+    const pezzo = [i];
+    visti[i] = 1;
+    let [x0, x1, y0, y1] = [w, 0, h, 0];
+    for (let n = 0; n < pezzo.length; n++) {
+      const x = pezzo[n] % w;
+      const y = (pezzo[n] - x) / w;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      for (let v = Math.max(0, y - 1); v <= Math.min(h - 1, y + 1); v++) for (let u = Math.max(0, x - 1); u <= Math.min(w - 1, x + 1); u++) if (m[v * w + u] && !visti[v * w + u]) { visti[v * w + u] = 1; pezzo.push(v * w + u); }
+    }
+    if (Math.max(x1 - x0, y1 - y0) >= minimo) for (const j of pezzo) f[j] = 1;
+  }
+  return f;
+}
+
 /** Lunghezza del tratto orizzontale che passa da ogni pixel */
 function tratti(m: Uint8Array, w: number, h: number, buco = 0): Uint16Array {
   const t = new Uint16Array(m.length);
@@ -124,7 +144,7 @@ function barre(m: Uint8Array, w: number, h: number, minimo: number): Barra[] {
 const comune = (p: Barra, q: Barra) => Math.min(p.a, q.a) - Math.max(p.da, q.da);
 
 /** Muri disegnati con due linee parallele; una terza linea in mezzo è una finestra */
-function doppie(linee: Barra[], sottili = linee): { muri: Barra[]; vetri: Barra[] } {
+function doppie(linee: Barra[], sottili = linee): { muri: Barra[]; vetri: Barra[]; sole: Barra[] } {
   // i gradini di una scala sono tante linee uguali in fila
   const buone = linee.filter((q) => linee.filter((r) => Math.abs(r.c - q.c) < 1.7 && Math.abs(r.da - q.da) < 0.15 && Math.abs(r.a - q.a) < 0.15).length < 5);
   const coppie = buone.flatMap((p, i) => buone.slice(i + 1).map((q) => ({ p, q, d: Math.abs(p.c - q.c), n: comune(p, q) }))).filter((k) => k.d >= 0.06 && k.d <= 0.5 && k.n >= 0.35);
@@ -147,15 +167,19 @@ function doppie(linee: Barra[], sottili = linee): { muri: Barra[]; vetri: Barra[
     muri.push({ c, da, a, s: d });
     for (const r of sottili === linee ? buone : sottili) if (r !== p && r !== q && Math.abs(r.c - c) < d / 2 - 0.02 && comune(r, { c, da, a, s: d }) >= 0.4) vetri.push(r);
   }
-  return { muri, vetri };
+  const sole = linee.filter((q) => {
+    const usata = (usate.get(q) ?? []).reduce((s, [u, v]) => s + v - u, 0);
+    return q.a - q.da > 0.6 && usata < (q.a - q.da) * 0.3 && !muri.some((m) => Math.abs(m.c - q.c) < m.s / 2 + 0.08 && comune(m, q) > (q.a - q.da) * 0.5);
+  });
+  return { muri, vetri, sole };
 }
 
 /** Tratti allineati e quasi attaccati diventano uno solo */
-function unisci(b: Barra[], scarto = 0.07): Barra[] {
+function unisci(b: Barra[], scarto = 0.07, buco = 0.14): Barra[] {
   const tutte = [...b].sort((p, q) => p.da - q.da);
   const fuori: Barra[] = [];
   for (const q of tutte) {
-    const p = fuori.find((r) => Math.abs(r.c - q.c) < Math.max(scarto, (r.s + q.s) / 4) && q.da - r.a < 0.14);
+    const p = fuori.find((r) => Math.abs(r.c - q.c) < Math.max(scarto, (r.s + q.s) / 4) && q.da - r.a < buco);
     if (!p) { fuori.push({ ...q }); continue; }
     const [n, m] = [p.a - p.da, q.a - q.da];
     p.c = (p.c * n + q.c * m) / (n + m);
@@ -251,56 +275,95 @@ export function leggiPianta(img: Grigi, l: number, p: number, margine: number): 
   };
   const [X, Z] = [nelVerso('x'), nelVerso('z')];
   const somma = (b: Barra[]) => b.reduce((s, q) => s + q.a - q.da, 0);
-  let [mx, mz, vx, vz]: Barra[][] = [X.muri, Z.muri, [], []];
-  if (somma(mx) + somma(mz) < (l + p) * 1.1) {
-    // non ci sono muri pieni: doppia linea, oppure uno schizzo a linea singola
-    const [dx, dz] = [doppie(X.linee), doppie(Z.linee)];
-    if (somma(dx.muri) + somma(dz.muri) > (l + p) * 1.1) [mx, mz, vx, vz] = [[...mx, ...unisci(dx.muri)], [...mz, ...unisci(dz.muri)], dx.vetri, dz.vetri];
-    else {
-      // linee ingrossate: il tremolio della mano sparisce e si leggono come muri pieni
-      const grosse = ingrossa(nero, w, h, Math.round(0.07 * k));
-      const singole = (b: Barra[]) => unisci(b.filter((q) => q.s < 0.32 && q.a - q.da > 0.6).map((q) => ({ ...q, da: q.da + 0.07, a: q.a - 0.07, s: 0.1 })), 0.16);
-      [mx, mz] = [singole(nelVerso('x', grosse).muri), singole(nelVerso('z', grosse).muri)];
+  type Lettura = { mx: Barra[]; mz: Barra[]; vx: Barra[]; vz: Barra[]; soglie: boolean; tratto?: number; forti?: [Barra[], Barra[]]; lx?: Barra[]; lz?: Barra[] };
+  const sottile = (linee: Barra[], m: Barra[]) => [...linee, ...m.filter((q) => q.s < 0.11)];
+  const tutti = [...X.muri, ...Z.muri].sort((a, b) => a.s - b.s);
+  // la linea più sottile fra quelle marcate
+  const trattoA = (parte: number) => {
+    let conto = 0;
+    return tutti.find((q) => (conto += q.a - q.da) > somma(tutti) * parte)?.s ?? 1;
+  };
+
+  const aPieno = (): Lettura => ({ mx: X.muri, mz: Z.muri, vx: [], vz: [], soglie: false });
+  const aDoppiaLinea = (): Lettura => {
+    const [dx, dz] = [doppie(X.linee, sottile(X.linee, X.muri)), doppie(Z.linee, sottile(Z.linee, Z.muri))];
+    const fuori = (m: Barra[], d: Barra[]) => m.filter((q) => !d.some((v) => Math.abs(v.c - q.c) < v.s / 2 && comune(v, q) > 0));
+    return { mx: [...fuori(X.muri, dx.muri), ...unisci(dx.muri)], mz: [...fuori(Z.muri, dz.muri), ...unisci(dz.muri)], vx: dx.vetri, vz: dz.vetri, soglie: false };
+  };
+  // dove la linea a mano si sdoppia per un tratto c'è una finestra
+  const sdoppiate = (b: Barra[], orizzontali: boolean): Barra[] => b.flatMap((q) => {
+    const [cu, cv] = orizzontali ? [l / 2, p / 2] : [p / 2, l / 2];
+    const passo = 0.04;
+    const due = Array.from({ length: Math.floor((q.a - q.da) / passo) }, (_, i) => {
+      const u = Math.round((q.da + i * passo + margine + cu) * k);
+      let [righe, vuoto, prima] = [0, 99, 0];
+      for (let v = Math.round((q.c - 0.2 + margine + cv) * k); v <= (q.c + 0.2 + margine + cv) * k; v++) {
+        const [x, y] = orizzontali ? [u, v] : [v, u];
+        const n = x >= 0 && y >= 0 && x < w && y < h ? nero[y * w + x] : 0;
+        if (n && !prima && vuoto >= 0.045 * k) righe++;
+        vuoto = n ? 0 : vuoto + 1;
+        prima = n;
+      }
+      return righe === 2;
+    });
+    const fuori: Barra[] = [];
+    for (let i = 0; i < due.length; i++) {
+      if (!due[i]) continue;
+      let [fine, no] = [i, 0];
+      for (let j = i + 1; j < due.length && no < 5; j++) if (due[j]) [fine, no] = [j, 0]; else no++;
+      if ((fine - i) * passo > 0.6) fuori.push({ c: q.c, da: q.da + i * passo, a: q.da + fine * passo, s: 0.03 });
+      i = fine;
     }
-  }
-  // muri a doppia linea marcata: ogni linea sembra un muro sottile, il muro vero è lo spazio fra le due
-  let soglie = false;
-  const tutti = [...mx, ...mz].sort((a, b) => a.s - b.s);
-  let conto = 0;
-  const tratto = tutti.find((q) => (conto += q.a - q.da) > somma(tutti) * 0.4)?.s ?? 1;
-  if (!vx.length && !vz.length && tratto < 0.1) {
+    return fuori;
+  });
+  // linee ingrossate: il tremolio della mano sparisce e si leggono come muri pieni
+  const aMano = (): Lettura => {
+    const grosse = ingrossa(senzaScritte(nero, w, h, 0.5 * k), w, h, Math.round(0.07 * k));
+    const singole = (b: Barra[]) => unisci(b.filter((q) => q.s < 0.4 && q.a - q.da > 0.25).map((q) => ({ ...q, da: q.da + 0.07, a: q.a - 0.07, s: 0.1 })), 0.24, 0.45).filter((q) => q.a - q.da > 0.3);
+    const [sx, sz] = [singole(nelVerso('x', grosse).muri), singole(nelVerso('z', grosse).muri)];
+    return { mx: sx, mz: sz, vx: sdoppiate(sx, true), vz: sdoppiate(sz, false), soglie: false };
+  };
+  // doppia linea marcata: ogni linea sembra un muro sottile, il muro vero è lo spazio fra le due
+  const aLineaMarcata = (tratto: number, conSole: boolean) => (): Lettura => {
     const fini = (b: Barra[]) => b.filter((q) => q.s < tratto * 1.6);
     const vicine = (b: Barra[]) => b.filter((q) => q.s < tratto * 2.2);
-    const [lx, lz] = [[...X.linee, ...vicine(mx)], [...Z.linee, ...vicine(mz)]].map((b) => b.filter((q) => q.s >= 0.02));
-    const [dx, dz] = [doppie(fini(mx), lx), doppie(fini(mz), lz)];
-    if (somma(dx.muri) + somma(dz.muri) > (l + p) * 0.9) {
-      soglie = true;
-      // resta anche chi è già pieno: due linee così vicine che in foto si toccano
-      const insieme = (b: Barra[], d: Barra[]) => unisci([...d.map((q) => ({ ...q, s: q.s + tratto })), ...b.filter((q) => q.s >= tratto * 1.6)]);
-      [mx, mz, vx, vz] = [insieme(mx, dx.muri), insieme(mz, dz.muri), dx.vetri, dz.vetri];
-      // vetrine e soglie hanno le stesse due linee ma sottili: valgono se continuano un muro spesso uguale o ne uniscono due
-      const spessori = [...dx.muri, ...dz.muri].map((q) => q.s);
-      const aggiunte = (linee: Barra[], miei: Barra[], altri: Barra[]) => {
-        const lunghe = unisciLinee(linee, 0.035, 0.7).filter((q) => q.a - q.da > 0.5);
-        const nuovi: Barra[] = [];
-        const coppie = lunghe.flatMap((a, i) => lunghe.slice(i + 1).map((b) => ({ c: (a.c + b.c) / 2, da: Math.max(a.da, b.da), a: Math.min(a.a, b.a), s: Math.abs(a.c - b.c) }))).filter((q) => q.a - q.da > 0.5 && q.s >= 0.06 && spessori.some((s) => Math.abs(s - q.s) < 0.05));
-        for (const q of coppie.sort((a, b) => (b.a - b.da) * b.s - (a.a - a.da) * a.s)) {
-          if ([...miei, ...nuovi].some((m) => Math.abs(m.c - q.c) < (m.s + q.s) / 2 + 0.05 && comune(m, q) > 0.4 * (q.a - q.da))) continue;
-          const tiene = (e: number) => altri.some((v) => Math.abs(v.c - e) < 0.6 && v.da - 0.25 <= q.c && v.a + 0.25 >= q.c) || miei.some((m) => Math.abs(m.c - q.c) < 0.1 && Math.min(Math.abs(m.da - e), Math.abs(m.a - e)) < 0.3);
-          if (tiene(q.da) && tiene(q.a)) nuovi.push({ ...q, s: q.s + tratto });
-        }
-        const vetri = linee.filter((r) => r.a - r.da > 0.35 && nuovi.some((q) => Math.abs(r.c - q.c) < q.s / 2 - 0.06 && comune(r, q) > 0.35));
-        // fin contro il muro che incontrano: in mezzo ci sono solo gli stipiti
-        for (const q of nuovi) for (const v of altri) if (v.da - 0.25 <= q.c && v.a + 0.25 >= q.c) {
-          if (Math.abs(v.c - q.da) < 0.6) q.da = v.c;
-          else if (Math.abs(v.c - q.a) < 0.6) q.a = v.c;
-        }
-        return { nuovi, vetri };
-      };
-      const [ax, az] = [aggiunte(lx, mx, mz), aggiunte(lz, mz, mx)];
-      [mx, mz, vx, vz] = [unisci([...mx, ...ax.nuovi]), unisci([...mz, ...az.nuovi]), [...vx, ...ax.vetri], [...vz, ...az.vetri]];
-    }
-  }
+    const [lx, lz] = [[...X.linee, ...vicine(X.muri)], [...Z.linee, ...vicine(Z.muri)]].map((b) => b.filter((q) => q.s >= 0.02));
+    const [dx, dz] = [doppie(fini(X.muri), lx), doppie(fini(Z.muri), lz)];
+    // resta anche chi è già pieno: due linee così vicine che in foto si toccano
+    const insieme = (b: Barra[], d: ReturnType<typeof doppie>) => unisci([...d.muri.map((q) => ({ ...q, s: q.s + tratto })), ...b.filter((q) => q.s >= tratto * 1.6)]);
+    let [mx, mz, vx, vz] = [insieme(X.muri, dx), insieme(Z.muri, dz), dx.vetri, dz.vetri];
+    // vetrine e soglie hanno le stesse due linee ma sottili: valgono se continuano un muro spesso uguale o ne uniscono due
+    const spessori = [...dx.muri, ...dz.muri].map((q) => q.s);
+    const aggiunte = (linee: Barra[], miei: Barra[], altri: Barra[]) => {
+      const lunghe = unisciLinee(linee, 0.035, 0.7).filter((q) => q.a - q.da > 0.5);
+      const nuovi: Barra[] = [];
+      const coppie = lunghe.flatMap((a, i) => lunghe.slice(i + 1).map((b) => ({ c: (a.c + b.c) / 2, da: Math.max(a.da, b.da), a: Math.min(a.a, b.a), s: Math.abs(a.c - b.c) }))).filter((q) => q.a - q.da > 0.5 && q.s >= 0.06 && spessori.some((s) => Math.abs(s - q.s) < 0.05));
+      for (const q of coppie.sort((a, b) => (b.a - b.da) * b.s - (a.a - a.da) * a.s)) {
+        if ([...miei, ...nuovi].some((m) => Math.abs(m.c - q.c) < (m.s + q.s) / 2 + 0.05 && comune(m, q) > 0.4 * (q.a - q.da))) continue;
+        const tiene = (e: number) => altri.some((v) => Math.abs(v.c - e) < 0.8 && v.da - 0.25 <= q.c && v.a + 0.25 >= q.c) || miei.some((m) => Math.abs(m.c - q.c) < 0.1 && Math.min(Math.abs(m.da - e), Math.abs(m.a - e)) < 0.3);
+        if (tiene(q.da) && tiene(q.a)) nuovi.push({ ...q, s: q.s + tratto });
+      }
+      const vetri = linee.filter((r) => r.a - r.da > 0.35 && nuovi.some((q) => Math.abs(r.c - q.c) < q.s / 2 - 0.06 && comune(r, q) > 0.35));
+      // fin contro il muro che incontrano: in mezzo ci sono solo gli stipiti
+      for (const q of nuovi) for (const v of altri) if (v.da - 0.25 <= q.c && v.a + 0.25 >= q.c) {
+        if (Math.abs(v.c - q.da) < 0.8) q.da = v.c;
+        else if (Math.abs(v.c - q.a) < 0.8) q.a = v.c;
+      }
+      return { nuovi, vetri };
+    };
+    const [ax, az] = [aggiunte(lx, mx, mz), aggiunte(lz, mz, mx)];
+    [mx, mz, vx, vz] = [unisci([...mx, ...ax.nuovi]), unisci([...mz, ...az.nuovi]), [...vx, ...ax.vetri], [...vz, ...az.vetri]];
+    // linee marcate rimaste sole: un tramezzo disegnato con un tratto unico, se non c'è già un muro lì
+    const resto = (sole: Barra[], m: Barra[]) => sole.filter((q) => !m.some((v) => Math.abs(v.c - q.c) < v.s / 2 + 0.12 && comune(v, q) > (q.a - q.da) * 0.3));
+    if (conSole) [mx, mz] = [unisci([...mx, ...resto(dx.sole, mx)]), unisci([...mz, ...resto(dz.sole, mz)])];
+    return { mx, mz, vx, vz, soglie: true, lx, lz, tratto, forti: [dx.muri, dz.muri] };
+  };
+  // ogni pianta è disegnata a modo suo: si legge in tutti i modi e si tiene quella che ha più senso
+  const marcate = [...new Set([0.25, 0.4].map(trattoA))].filter((v) => v < 0.1).flatMap((v) => [aLineaMarcata(v, true), aLineaMarcata(v, false)]);
+  const letture = [aPieno, aDoppiaLinea, aMano, ...marcate].map((f) => componi(f()));
+  return letture.reduce((a, b) => (b.voto > a.voto ? b : a)).piano;
+
+  function componi({ mx, mz, vx, vz, soglie, tratto = 0, forti = [[], []], lx = X.linee, lz = Z.linee }: Lettura): { piano: Piano; voto: number } {
   // sbavature: doppioni appiccicati a un muro più lungo e pezzetti che non toccano niente (lettere, archi delle porte)
   const puliti = (b: Barra[], altri: Barra[]) => b.filter((q) => {
     if (b.some((m) => m !== q && m.a - m.da > (q.a - q.da) * 1.3 && Math.abs(m.c - q.c) < (m.s + q.s) / 2 + 0.06 && comune(m, q) > (q.a - q.da) * 0.7)) return false;
@@ -308,8 +371,8 @@ export function leggiPianta(img: Grigi, l: number, p: number, margine: number): 
     return attaccato || q.a - q.da > 0.55 || b.some((m) => m !== q && m.s > 0.6 * q.s && m.s < 1.7 * q.s && Math.abs(m.c - q.c) < 0.06 && m.a - m.da > 0.6 && Math.max(m.da - q.a, q.da - m.a) < 3);
   });
   [mx, mz] = [puliti(mx, mz), puliti(mz, mx)];
-  const tx = collega(mx, mz, X.linee, vx, [-p / 2, p / 2], soglie);
-  const tz = collega(mz, mx, Z.linee, vz, [-l / 2, l / 2], soglie);
+  const tx = collega(mx, mz, lx, vx, [-p / 2, p / 2], soglie);
+  const tz = collega(mz, mx, lz, vz, [-l / 2, l / 2], soglie);
   // simbolo del catasto: una lineetta che attraversa il muro segna la porta
   const croci = (t: Tratto[], orizzontali: boolean) => {
     const [cu, cv] = orizzontali ? [l / 2, p / 2] : [p / 2, l / 2];
@@ -352,7 +415,40 @@ export function leggiPianta(img: Grigi, l: number, p: number, margine: number): 
       }
     }
   };
+  // il vetro: una linea che corre in mezzo allo spessore del muro
+  const inMezzo = (t: Tratto[], orizzontali: boolean) => {
+    const [cu, cv] = orizzontali ? [l / 2, p / 2] : [p / 2, l / 2];
+    const passo = 0.04;
+    for (const q of t) {
+      if (q.s < 0.17) continue;
+      const largo = Math.max(0.02, q.s / 2 - tratto - 0.035);
+      const si = Array.from({ length: Math.floor((q.a - q.da) / passo) }, (_, i) => {
+        const u = Math.round((q.da + i * passo + margine + cu) * k);
+        for (let v = Math.round((q.c - largo + margine + cv) * k); v <= (q.c + largo + margine + cv) * k; v++) {
+          const [x, y] = orizzontali ? [u, v] : [v, u];
+          if (x >= 0 && y >= 0 && x < w && y < h && nero[y * w + x]) return true;
+        }
+        return false;
+      });
+      for (let i = 0; i < si.length; i++) {
+        if (!si[i]) continue;
+        let [fine, no] = [i, 0];
+        for (let j = i + 1; j < si.length && no < 3; j++) if (si[j]) [fine, no] = [j, 0]; else no++;
+        const [da, a] = [q.da + i * passo, q.da + fine * passo];
+        i = fine;
+        // troppo lungo: non è un vetro, è un muro pieno
+        if (a - da < 0.55 || a - da > 4) continue;
+        // dove ci sono le due linee marcate c'è il muro, non il vetro
+        if (forti[orizzontali ? 0 : 1].some((m) => Math.abs(m.c - q.c) < 0.12 && comune(m, { ...q, da, a }) > (a - da) * 0.4)) continue;
+        const sopra = q.buchi.filter((b) => Math.min(b.a, a) - Math.max(b.da, da) > 0.1);
+        if (sopra.some((b) => b.tipo === 'porta' && b.a - b.da < (a - da) * 0.5)) continue;
+        q.buchi = [...q.buchi.filter((b) => !sopra.includes(b)), { da, a, tipo: 'finestra' }];
+      }
+    }
+  };
   if (soglie) {
+    inMezzo(tx, true);
+    inMezzo(tz, false);
     croci(tx, true);
     croci(tz, false);
   }
@@ -366,7 +462,9 @@ export function leggiPianta(img: Grigi, l: number, p: number, margine: number): 
       for (const b of q.buchi) if (b.a - b.da >= (soglie ? 0.5 : 0.4)) aperture.push({ muro: muri.length, da: n(b.da - q.da), l: n(b.a - b.da), tipo: b.tipo });
       muri.push({ a: orizzontale ? [n(q.da), n(q.c)] : [n(q.c), n(q.da)], b: orizzontale ? [n(q.a), n(q.c)] : [n(q.c), n(q.a)], s: n(Math.min(0.5, Math.max(0.06, q.s))) });
     }
+  chiudiAngoli(muri, aperture);
   let piano: Piano = { l, p, muri, aperture, nomi: [] };
+  let tagliati = 0;
   // se il contorno non si chiude le stanze "scappano" fuori: si aggiunge il perimetro
   const area = new Mappa(piano).vani.reduce((s, v) => s + v.area, 0);
   if (area < l * p * 0.45) {
@@ -385,16 +483,59 @@ export function leggiPianta(img: Grigi, l: number, p: number, margine: number): 
     const con = (x: Muro[][]): Piano => ({ ...piano, muri: [...muri, ...x.flat()] });
     const scelti = (prove.find((x) => x.length && new Mappa(con(x)).vani.reduce((s, v) => s + v.area, 0) >= l * p * 0.45) ?? lati).flat();
     // un lato aggiunto si ferma all'ultimo muro che tocca: oltre sarebbe un moncone nel vuoto
-    const tagliati = scelti.map((m): Muro => {
+    const nuovi = scelti.map((m): Muro => {
       const k = m.a[0] === m.b[0] ? 1 : 0;
       const tocchi = [...muri, ...scelti].filter((v) => v !== m && Math.min(v.a[1 - k], v.b[1 - k]) - 0.35 < m.a[1 - k] && Math.max(v.a[1 - k], v.b[1 - k]) + 0.35 > m.a[1 - k]).flatMap((v) => [v.a[k], v.b[k]]);
       if (tocchi.length < 2) return m;
       const [da, al] = [Math.max(m.a[k], Math.min(...tocchi)), Math.min(m.b[k], Math.max(...tocchi))];
       return k ? { ...m, a: [m.a[0], da], b: [m.b[0], al] } : { ...m, a: [da, m.a[1]], b: [al, m.b[1]] };
     });
-    piano = con([tagliati]);
+    piano = con([nuovi]);
+    tagliati = nuovi.reduce((s, m) => s + Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]), 0);
   }
-  return ricentra(piano).piano;
+  piano = ricentra(piano).piano;
+  return { piano, voto: sensata(piano, tagliati) };
+  }
+}
+
+/** Due muri che si fermano poco prima dello stesso angolo si allungano fino a toccarsi */
+function chiudiAngoli(muri: Muro[], aperture: Apertura[]) {
+  const liberi = muri.flatMap((m) => {
+    const k = m.a[0] === m.b[0] ? 1 : 0;
+    return (['a', 'b'] as const).filter((e) => !muri.some((v) => v !== m && (v.a[0] === v.b[0] ? 1 : 0) !== k && Math.abs(v.a[k] - m[e][k]) < 0.3 && Math.min(v.a[1 - k], v.b[1 - k]) - 0.3 < m[e][1 - k] && Math.max(v.a[1 - k], v.b[1 - k]) + 0.3 > m[e][1 - k])).map((e) => ({ m, e, k }));
+  });
+  for (const o of liberi.filter((q) => !q.k)) {
+    const verso = (q: { m: Muro; e: 'a' | 'b' }) => (q.e === 'b' ? 1 : -1);
+    const v = liberi.find((q) => {
+      const [dx, dz] = [(q.m.a[0] - o.m[o.e][0]) * verso(o), (o.m.a[1] - q.m[q.e][1]) * verso(q)];
+      return q.k && dx > -0.3 && dx < 1.3 && dz > -0.3 && dz < 1.3;
+    });
+    if (!v) continue;
+    const angolo: [number, number] = [v.m.a[0], o.m.a[1]];
+    for (const q of [o, v]) {
+      // porte e finestre si misurano dall'inizio del muro: se si sposta quello, si spostano anche loro
+      if (q.e === 'a') for (const f of aperture) if (muri[f.muro] === q.m) f.da += q.m.a[q.k] - angolo[q.k];
+      q.m[q.e] = [...angolo];
+    }
+  }
+}
+
+/** Quanto una lettura somiglia a una pianta vera: stanze chiuse che riempiono lo spazio, niente muri nel vuoto né doppioni */
+function sensata(piano: Piano, aggiunti: number): number {
+  if (!piano.muri.length) return -9;
+  const { vani } = new Mappa(piano);
+  const lungo = (m: Muro) => Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]);
+  const totale = piano.muri.reduce((s, m) => s + lungo(m), 0);
+  const verso = (m: Muro) => (m.a[0] === m.b[0] ? 1 : 0);
+  let [vuoto, doppi] = [0, 0];
+  for (const m of piano.muri) {
+    const k = verso(m);
+    for (const e of [m.a, m.b]) if (!piano.muri.some((v) => v !== m && verso(v) !== k && Math.abs(v.a[k] - e[k]) < v.s / 2 + 0.15 && Math.min(v.a[1 - k], v.b[1 - k]) - 0.2 < e[1 - k] && Math.max(v.a[1 - k], v.b[1 - k]) + 0.2 > e[1 - k])) vuoto++;
+    if (piano.muri.some((v) => v !== m && verso(v) === k && Math.abs(v.a[1 - k] - m.a[1 - k]) < 0.7 && Math.min(v.b[k], m.b[k]) - Math.max(v.a[k], m.a[k]) > lungo(m) * 0.5)) doppi += lungo(m);
+  }
+  const piccoli = vani.filter((v) => v.area < 1.5 || Math.min(v.l, v.p) < 0.8).length;
+  const buchi = piano.aperture.filter((q) => q.tipo === 'varco').length;
+  return Math.min(0.8, vani.reduce((s, v) => s + v.area, 0) / (piano.l * piano.p)) + Math.min(6, vani.length) * 0.02 - (vuoto / piano.muri.length) * 0.5 - (doppi / totale) * 0.8 - piccoli * 0.06 - buchi * 0.03 - (aggiunti / totale) * 0.6;
 }
 
 const giraMaschera2 = (m: Uint16Array, w: number, h: number) => {
@@ -476,13 +617,25 @@ export function disegni(img: Grigi): Quattro[] {
     return m.map((x, i) => Number(x && Math.max(o[i], v[i]) > minimo)) as Uint8Array;
   };
   // via le scritte, poi si riempie lo spazio fra due linee vicine e si tolgono le linee singole: restano i muri, pieni o a doppia linea
-  const r = Math.round(lato * 0.005);
+  const r = Math.round(lato * 0.011);
   const chiuso = ingrossa(ingrossa(lunghi(nero, lato * 0.018, 0), w, h, r).map((v) => 1 - v) as Uint8Array, w, h, r).map((v) => 1 - v) as Uint8Array;
-  const pieni = apri(chiuso, w, h, Math.max(4, Math.round(lato * 0.0042)));
-  const muri = lunghi(pieni, lato * 0.03);
+  const grossi = gruppiDi(lunghi(apri(chiuso, w, h, Math.max(4, Math.round(lato * 0.0042))), lato * 0.03), w, h);
+  // linee sottili o a mano: un filo più grosse, così il tremolio non le spezza
+  const sottili = gruppiDi(lunghi(ingrossa(nero, w, h, Math.max(1, Math.round(lato * 0.0016))), lato * 0.035), w, h);
+  const copre = (g: Gruppo[]) => g.reduce((s, q) => s + (q.x1 - q.x0) * (q.y1 - q.y0), 0);
+  // se i muri grossi sono solo un pezzetto del disegno, il disegno è fatto di linee
+  const scelti = copre(grossi) > copre(sottili) * 0.75 ? grossi : sottili;
+  return scelti.map((g) => quattroLati(g, w, h, lato));
+}
+
+interface Gruppo { punti: number[]; x0: number; x1: number; y0: number; y1: number }
+
+/** Le macchie di muri staccate fra loro, da sinistra a destra, senza pezzetti e senza quello che tocca il bordo */
+function gruppiDi(muri: Uint8Array, w: number, h: number): Gruppo[] {
+  const lato = Math.max(w, h);
   const isole = ingrossa(muri, w, h, Math.round(lato * 0.018));
   const visti = new Uint8Array(isole.length);
-  let gruppi: { punti: number[]; x0: number; x1: number; y0: number; y1: number }[] = [];
+  let gruppi: Gruppo[] = [];
   for (let i = 0; i < isole.length; i++) {
     if (!isole[i] || visti[i]) continue;
     const punti: number[] = [];
@@ -512,33 +665,35 @@ export function disegni(img: Grigi): Quattro[] {
     i = -1;
   }
   gruppi = gruppi.filter((g) => g.x1 - g.x0 > w * 0.12 && g.y1 - g.y0 > h * 0.12 && g.punti.length > lato);
-  const area = (g: (typeof gruppi)[number]) => (g.x1 - g.x0) * (g.y1 - g.y0);
+  const area = (g: Gruppo) => (g.x1 - g.x0) * (g.y1 - g.y0);
   const grande = Math.max(0, ...gruppi.map(area));
   return gruppi
     .filter((g) => area(g) > grande * 0.25)
-    .sort((a, b) => a.x0 - b.x0)
-    .map((g) => {
-      const { x0, x1, y0, y1 } = g;
-      // il primo e l'ultimo pixel di ogni riga e di ogni colonna
-      const [sx, dx] = [new Map<number, number>(), new Map<number, number>()];
-      const [su, giu] = [new Map<number, number>(), new Map<number, number>()];
-      for (const j of g.punti) {
-        const x = j % w;
-        const y = (j - x) / w;
-        sx.set(y, Math.min(sx.get(y) ?? x, x));
-        dx.set(y, Math.max(dx.get(y) ?? x, x));
-        su.set(x, Math.min(su.get(x) ?? y, y));
-        giu.set(x, Math.max(giu.get(x) ?? y, y));
-      }
-      const [s, d] = [lato4(sx, -1, y0, y1, lato), lato4(dx, 1, y0, y1, lato)];
-      const [a, b] = [lato4(su, -1, x0, x1, lato), lato4(giu, 1, x0, x1, lato)];
-      // x = m·y + q dei lati, y = n·x + r di sopra e sotto
-      const angolo = (v: Retta, o: Retta): [number, number] => {
-        const y = (o.m * v.q + o.q) / (1 - o.m * v.m);
-        return [Math.min(1, Math.max(0, (v.m * y + v.q) / w)), Math.min(1, Math.max(0, y / h))];
-      };
-      return [angolo(s, b), angolo(d, b), angolo(d, a), angolo(s, a)] as Quattro;
-    });
+    .sort((a, b) => a.x0 - b.x0);
+}
+
+/** I quattro lati del disegno e dove si incrociano */
+function quattroLati(g: Gruppo, w: number, h: number, lato: number): Quattro {
+  const { x0, x1, y0, y1 } = g;
+  // il primo e l'ultimo pixel di ogni riga e di ogni colonna
+  const [sx, dx] = [new Map<number, number>(), new Map<number, number>()];
+  const [su, giu] = [new Map<number, number>(), new Map<number, number>()];
+  for (const j of g.punti) {
+    const x = j % w;
+    const y = (j - x) / w;
+    sx.set(y, Math.min(sx.get(y) ?? x, x));
+    dx.set(y, Math.max(dx.get(y) ?? x, x));
+    su.set(x, Math.min(su.get(x) ?? y, y));
+    giu.set(x, Math.max(giu.get(x) ?? y, y));
+  }
+  const [s, d] = [lato4(sx, -1, y0, y1, lato), lato4(dx, 1, y0, y1, lato)];
+  const [a, b] = [lato4(su, -1, x0, x1, lato), lato4(giu, 1, x0, x1, lato)];
+  // x = m·y + q dei lati, y = n·x + r di sopra e sotto
+  const angolo = (v: Retta, o: Retta): [number, number] => {
+    const y = (o.m * v.q + o.q) / (1 - o.m * v.m);
+    return [Math.min(1, Math.max(0, (v.m * y + v.q) / w)), Math.min(1, Math.max(0, y / h))];
+  };
+  return [angolo(s, b), angolo(d, b), angolo(d, a), angolo(s, a)] as Quattro;
 }
 
 interface Retta { m: number; q: number }

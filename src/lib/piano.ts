@@ -184,15 +184,22 @@ export class Mappa {
   private distanze(pieno: Uint8Array): Float32Array {
     const { nx, nz } = this;
     const d = Float32Array.from(pieno, (v) => (v ? 0 : 1e6));
-    const giu = [[-1, 0, 1], [0, -1, 1], [-1, -1, Math.SQRT2], [1, -1, Math.SQRT2]];
-    for (const verso of [1, -1])
-      for (let q = 0; q < d.length; q++) {
-        const i = verso > 0 ? q : d.length - 1 - q;
-        const [x, z] = [i % nx, Math.floor(i / nx)];
-        for (const [a, b, c] of giu) {
-          const [u, v] = [x + a * verso, z + b * verso];
-          if (u >= 0 && u < nx && v >= 0 && v < nz) d[i] = Math.min(d[i], d[v * nx + u] + c);
-        }
+    const r2 = Math.SQRT2;
+    for (let z = 0, i = 0; z < nz; z++)
+      for (let x = 0; x < nx; x++, i++) {
+        let v = d[i];
+        if (!v) continue;
+        if (x) v = Math.min(v, d[i - 1] + 1);
+        if (z) v = Math.min(v, d[i - nx] + 1, x ? d[i - nx - 1] + r2 : 1e6, x < nx - 1 ? d[i - nx + 1] + r2 : 1e6);
+        d[i] = v;
+      }
+    for (let z = nz - 1, i = d.length - 1; z >= 0; z--)
+      for (let x = nx - 1; x >= 0; x--, i--) {
+        let v = d[i];
+        if (!v) continue;
+        if (x < nx - 1) v = Math.min(v, d[i + 1] + 1);
+        if (z < nz - 1) v = Math.min(v, d[i + nx] + 1, x < nx - 1 ? d[i + nx + 1] + r2 : 1e6, x ? d[i + nx - 1] + r2 : 1e6);
+        d[i] = v;
       }
     return d;
   }
