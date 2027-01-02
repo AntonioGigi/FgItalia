@@ -24,7 +24,10 @@ Riferimento, 60 piante mai viste (da = 100): stanze 0,94 · aperture 0,96 · ang
 ## Modelli delle apparecchiature (`scripts/modelli/apparecchiature.py`)
 
 - Blender genera `public/modelli/<id>.glb`: dritti, appoggiati a terra, in metri veri, ognuno sotto 750 KB.
-- Confronta ogni modello con la foto del prodotto, di fronte e di tre quarti, prima di consegnarlo.
+- Prima e dopo ogni modifica: `node scripts/confronta-modelli.mjs <cartella> [id ...]` mette ogni modello accanto alla foto
+  dalla stessa angolazione, con la luce del sito, e dà un voto. Guarda i fogli: il voto serve a vedere i peggioramenti,
+  non a dire se è bello (foto di fronte, cavi e accessori lo abbassano). Riferimento: media 0,623 su 63 modelli.
+- Errori tipici: colori troppo chiari (la foto ha già la sua luce, vedi `LUCE_FOTO`) e pezzi aggiunti che nella foto non ci sono.
 
 ## Prima di consegnare
 

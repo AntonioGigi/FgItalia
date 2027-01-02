@@ -55,15 +55,18 @@ def raddrizza(im, quad, l, h):
 def lin(c):
     v = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
     return [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in v] + [1]
+# una foto ha già dentro la sua luce: nella stanza se ne aggiunge altra, quindi si parte più scuri
+LUCE_FOTO = .8
+scurisci = lambda im, k=LUCE_FOTO: im.convert('RGB').point(lambda v: 255 * (v / 255) ** 1.12 * k)
 MATI = {}
-def mat(colore='#ffffff', ruvido=.45, metallo=0., img=None, luce=0., vetro=0.):
+def mat(colore='#ffffff', ruvido=.45, metallo=0., img=None, luce=0., vetro=0., foto_k=LUCE_FOTO):
     k = (colore, ruvido, metallo, id(img), luce, vetro)
     if k in MATI: return MATI[k]
     m = bpy.data.materials.new('m'); m.use_nodes = True
     p = m.node_tree.nodes['Principled BSDF']
     p.inputs['Base Color'].default_value = lin(colore); p.inputs['Roughness'].default_value = ruvido; p.inputs['Metallic'].default_value = metallo
     if img is not None:
-        f = f'{TMP}/t{len(MATI)}.png'; img.convert('RGB').save(f)
+        f = f'{TMP}/t{len(MATI)}.png'; (img if luce else scurisci(img, foto_k)).convert('RGB').save(f)
         t = m.node_tree.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(f)
         m.node_tree.links.new(t.outputs['Color'], p.inputs['Base Color'])
         if luce:
@@ -75,7 +78,7 @@ def mat(colore='#ffffff', ruvido=.45, metallo=0., img=None, luce=0., vetro=0.):
     MATI[k] = m
     return m
 BIANCO = lambda: mat('#eef0f1', .38); GRIGIO = lambda: mat('#9ea4aa', .45, .15); CHIARO = lambda: mat('#c9ced2', .42, .1); ANTRA = lambda: mat('#34383f', .42)
-NERO = lambda: mat('#15171a', .4); CROMO = lambda: mat('#cfd4d8', .2, 1.); GOMMA = lambda: mat('#1b1d20', .8); BLU = lambda: mat('#141d33', .32)
+NERO = lambda: mat('#15171a', .4); CROMO = lambda: mat('#cfd4d8', .2, 1.); GOMMA = lambda: mat('#1b1d20', .8); BLU = lambda: mat('#18223a', .32); ACCIAIO = lambda: mat('#85898e', .42, .2)
 
 # ——— solidi ———
 def oggetto(bm, m, liscio=True, bisello=0, seg=3):
@@ -94,7 +97,7 @@ def metti(o, x=0, y=0, z=0, rx=0, ry=0, rz=0):
 def scatola(m, l, p, h, x=0, y=0, z=0, r=.006, **g):
     """larga l, profonda p, alta h, base alla quota z"""
     bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bmesh.ops.scale(bm, vec=(l, p, h), verts=bm.verts); bmesh.ops.translate(bm, vec=(0, 0, h / 2), verts=bm.verts)
-    return metti(oggetto(bm, m, bisello=min(r, l / 2.1, p / 2.1, h / 2.1)), x, y, z, **g)
+    return metti(oggetto(bm, m, bisello=0 if r < .001 else min(r, l / 2.1, p / 2.1, h / 2.1), seg=2 if r < .005 else 3), x, y, z, **g)
 def profilo(m, punti, l, x=0, r=.008):
     """profilo (y, z) visto di lato, esteso per la larghezza l"""
     bm = bmesh.new()
@@ -105,7 +108,7 @@ def profilo(m, punti, l, x=0, r=.008):
 def cilindro(m, r, h, x=0, y=0, z=0, r2=None, lati=28, bis=0, **g):
     bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=lati, radius1=r, radius2=r if r2 is None else r2, depth=h)
     bmesh.ops.translate(bm, vec=(0, 0, h / 2), verts=bm.verts)
-    return metti(oggetto(bm, m, bisello=bis), x, y, z, **g)
+    return metti(oggetto(bm, m, bisello=bis, seg=2), x, y, z, **g)
 def sfera(m, r, x, y, z, s=(1, 1, 1)):
     bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=r); bmesh.ops.scale(bm, vec=s, verts=bm.verts)
     return metti(oggetto(bm, m), x, y, z)
@@ -179,9 +182,9 @@ def contorno(im, n=120):
     return [(cx + math.cos(2 * math.pi * i / n) * r[i], cy + math.sin(2 * math.pi * i / n) * r[i]) for i in range(n)]
 def rilievo(im, alto, spesso, inclina=62, bordo=.006, fianco=None, pt=None):
     """estrude la sagoma; davanti c'è la foto. inclina = gradi dal piano d'appoggio"""
-    k = alto / im.height; pt = pt or contorno(im); pieno = riempi(im); mf = mat(ruvido=.4, img=pieno)
+    k = alto / im.height; pt = pt or contorno(im); pieno = riempi(im); mf = mat(ruvido=.4, img=pieno, foto_k=.92)
     if not fianco:
-        q = np.array([pieno.getpixel((min(im.width - 1, max(0, int(x * .96 + im.width * .02))), min(im.height - 1, max(0, int(y * .96 + im.height * .02))))) for x, y in pt]); fianco = '#%02x%02x%02x' % tuple(int(v) for v in np.median(q, 0))
+        q = np.array([pieno.getpixel((min(im.width - 1, max(0, int(x * .96 + im.width * .02))), min(im.height - 1, max(0, int(y * .96 + im.height * .02))))) for x, y in pt]); fianco = '#%02x%02x%02x' % tuple(int(255 * (v / 255) ** 1.12 * .92) for v in np.median(q, 0))
     bm = bmesh.new(); uv = bm.loops.layers.uv.new('UVMap'); giri = []
     for dentro, y in ((bordo * 1.4, 0), (bordo * .45, bordo * .25), (0, bordo), (0, spesso - bordo), (bordo, spesso)):
         g = []
@@ -210,18 +213,34 @@ def frontale(i, alto, spesso, acc=None, da=None, inclina=58, supporto=True):
 # ——— 2. console EME con il pannello inclinato e i piedini ———
 VOLTO = {}
 def volto_eme():
-    return VOLTO.setdefault('v', mat(ruvido=.3, img=raddrizza(foto('ultrasonic-1300'), [(18, 13), (63.5, 1.5), (76.5, 42), (28.5, 56)], 520, 340)))
-def coperchio(l, p, z, dietro=.105, davanti=.028, volto=None):
-    """guscio antracite che scende verso chi lavora; ritorna i due estremi del piano inclinato"""
-    a, b = (-p / 2 + .012, z + davanti), (p / 2 - .03, z + dietro)
-    profilo(ANTRA(), [(-p / 2, z), (-p / 2, z + davanti * .75), a, b, (p / 2, z + dietro - .02), (p / 2, z)], l, r=.012)
-    pannello(volto or volto_eme(), l * .8, *a, *b, inizio=.1, fine=.93, su=.002); return a, b
+    return VOLTO.setdefault('v', mat(ruvido=.3, img=raddrizza(foto('ultrasonic-1300'), [(16.8, 6.5), (62.6, -4), (76.5, 42), (28.5, 56)], 520, 340)))
+def coperchio(l, p, z, dietro=.1, davanti=.03, volto=None, arco=.022):
+    """guscio antracite che scende verso chi lavora, con il bordo dietro ad arco"""
+    n = 16; prof = lambda x: [(-p / 2 + .01, z), (-p / 2, z + .008), (-p / 2, z + davanti * .7), (-p / 2 + .014, z + davanti), *[(y, alza(x, y)) for y in Y], (p / 2 - .012, alza(x, p / 2 - .03) - .005), (p / 2, alza(x, p / 2 - .03) - .022), (p / 2, z)]
+    Y = [-p / 2 + .014 + (p - .044) * k / 8 for k in range(1, 9)]
+    def alza(x, y):
+        s = (y + p / 2 - .014) / (p - .044); cima = dietro - arco * (2 * x / l) ** 2
+        return z + davanti + (cima - davanti) * (s + .18 * s * (1 - s))
+    bm = bmesh.new(); xs = [-l / 2 + l * k / n for k in range(n + 1)]; g = [[bm.verts.new((x, y, h)) for y, h in prof(x)] for x in xs]; m = len(g[0])
+    for a, b in zip(g, g[1:]):
+        for k in range(m): bm.faces.new((a[k], a[(k + 1) % m], b[(k + 1) % m], b[k]))
+    bm.faces.new(g[0]); bm.faces.new(g[-1][::-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); oggetto(bm, ANTRA(), bisello=.007)
+    # mascherina: una griglia appoggiata sulla curva
+    bm = bmesh.new(); uv = bm.loops.layers.uv.new('UVMap'); nu, nv = 14, 8; lm = l * .86; y0, y1 = -p / 2 + .045, p / 2 - .042; v = {}
+    for i in range(nu + 1):
+        for j in range(nv + 1): x, y = -lm / 2 + lm * i / nu, y0 + (y1 - y0) * j / nv; v[i, j] = bm.verts.new((x * (1 - .05 * j / nv), y, alza(x, y) + .0035))
+    for i in range(nu):
+        for j in range(nv):
+            f = bm.faces.new((v[i, j], v[i + 1, j], v[i + 1, j + 1], v[i, j + 1]))
+            for q, (a, b) in zip(f.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))): q[uv].uv = (a / nu, b / nv)
+    oggetto(bm, volto or volto_eme())
 def console(sonde=(), rosso=False, tamponi=0, fibra=False):
     l, p = .38, .32
     for x in (-1, 1):
-        for y in (-1, 1): cilindro(CHIARO(), .021, .075, x * (l / 2 - .035), y * (p / 2 - .035), 0, bis=.003)
-    scatola(CHIARO(), l - .07, p - .05, .055, 0, 0, .02, r=.004); scatola(GRIGIO(), .15, .004, .038, .07, -p / 2 + .024, .028, r=.001)
-    coperchio(l, p, .072); manopola = -.02
+        for y in (-1, 1): cilindro(ACCIAIO(), .019, .075, x * (l / 2 - .028), y * (p / 2 - .028), 0, bis=.003); cilindro(GOMMA(), .0195, .005, x * (l / 2 - .028), y * (p / 2 - .028), 0)
+    scatola(ACCIAIO(), l - .065, p - .06, .06, 0, 0, .014, r=.004); scatola(mat('#8b8f94', .45, .15), .15, .004, .038, .07, -p / 2 + .029, .024, r=.001)
+    for x in (-1, 1): [scatola(ANTRA(), .002, .004, .032, x * (l / 2 - .0322), -.03 + k * .012, .028, r=.0006) for k in range(6)]
+    coperchio(l, p, .072)
     for k in range(3):
         cilindro(NERO(), .006, .012, .04 + k * .03, -p / 2 + .024, .046, rx=90)
     cavo(CHIARO(), .003, [(.07, -p / 2 + .01, .046), (.07, -p / 2 - .03, .04), (.16, -p / 2 - .02, .003), (l / 2 + .03, -.04, .003), (l / 2 + .03, .06, .06)])
@@ -253,13 +272,14 @@ def medi(acc=None, da='medi-et2', l=.28, p=.31, h=.16):
 
 # ——— 4. serie blu notte ———
 def notte(da, quad, tipo):
-    l, p, h = .4, .46, .27; prof = [(-p / 2, .03), (-p / 2, .1), (-p / 2 + .05, .13), (p / 2 - .06, h), (p / 2, h - .02), (p / 2, .01), (-p / 2 + .06, .01)]
-    profilo(BLU(), prof, l - .03, r=.014)
+    l, p, h = .4, .48, .225; a, b = (-p / 2 + .045, .108), (p / 2 - .07, h - .004)
+    profilo(BLU(), [(-p / 2 + .012, .012), (-p / 2, .03), (-p / 2 + .004, .078), a, b, (p / 2 - .03, h), (p / 2 - .004, h - .03), (p / 2, .012)], l - .05, r=.014)
+    # fianchi bianchi che avvolgono il corpo, con le prese d'aria
     for x in (-1, 1):
-        profilo(mat('#e4e3ea', .35), [(-p / 2 + .03, .022), (-p / 2 + .03, .085), (-p / 2 + .075, .122), (p / 2 - .065, h - .018), (p / 2 - .004, h - .045), (p / 2 - .004, .014)], .024, x * (l / 2 - .01), r=.008)
-        for k in range(9): scatola(NERO(), .002, .006, .05 + .004 * k, x * (l / 2 + .0024), .03 + k * .013, .09, r=.0008)
-    pannello(mat(ruvido=.22, img=raddrizza(foto(da), quad, 480, 620)), l - .062, -p / 2 + .05, .13, p / 2 - .06, h, inizio=.03, fine=.96, su=.0016)
-    scatola(NERO(), .16, .006, .055, -.05, -p / 2 + .001, .035, r=.002); cavo(BLU(), .009, [(-.12, p / 2 - .02, h - .01), (-.12, p / 2 + .012, h + .02), (.12, p / 2 + .012, h + .02), (.12, p / 2 - .02, h - .01)])
+        profilo(mat('#dcdbe2', .35), [(-p / 2 + .05, .006), (-p / 2 + .032, .03), (-p / 2 + .075, .098), (p / 2 - .075, h - .016), (p / 2 - .02, h - .03), (p / 2 - .004, .09), (p / 2 - .004, .006)], .036, x * (l / 2 - .018), r=.012)
+        for k in range(9): scatola(NERO(), .002, .06 + .004 * k, .0035, x * (l / 2 + .0004), .1 - .003 * k, .085 + k * .011, r=.0006, rx=14)
+    pannello(mat(ruvido=.22, img=raddrizza(foto(da), quad, 480, 620)), l - .082, *a, *b, inizio=.02, fine=.97, su=.0016)
+    scatola(NERO(), .15, .006, .05, -.05, -p / 2 + .001, .024, r=.002); scatola(NERO(), .24, .03, .012, 0, p / 2 - .035, h - .004, r=.005)
     x = l / 2 + .03
     if tipo == 'laser':
         cilindro(mat('#d4231f', .35), .016, .018, -.11, -p / 2, .065, rx=90, bis=.004); scatola(NERO(), .03, .04, .03, x - .008, .06, .14, r=.006)
@@ -283,26 +303,29 @@ def physioled(i, acc):
 
 # ——— 6. carrelli EME ———
 def carrello_eme(volto=None, blu=False):
-    l, p, h = .44, .42, .9
+    l, p, h = .44, .42, .9; g, sc = mat('#8f9398', .45, .15), mat('#787c82', .5, .1)
     for x in (-1, 1):
-        for y in (-1, 1): ruota(x * (l / 2 - .035), y * (p / 2 - .035))
-    scatola(GRIGIO(), l + .03, p + .02, .05, z=.085, r=.012)
-    for x in (-1, 1): scatola(GRIGIO(), .045, p - .1, h - .15, x * (l / 2 - .05), .01, .13, r=.016); scatola(NERO(), .002, .06, .07, x * (l / 2 - .0268), .05, .5, r=.0005)
-    scatola(GRIGIO(), l - .1, .02, h - .15, 0, p / 2 - .06, .13, r=.004); scatola(GRIGIO(), l - .12, .02, .46, 0, -p / 2 + .075, .13, r=.004)
-    scatola(CHIARO(), l - .1, p - .02, .018, 0, -.03, .585, r=.006); scatola(CHIARO(), l - .05, p - .1, .02, 0, 0, h - .03, r=.004)
+        for y in (-1, 1): ruota(x * (l / 2 - .035), y * (p / 2 - .035), .034)
+    scatola(g, l + .03, p + .02, .045, z=.07, r=.014); profilo(g, [(-p / 2 + .02, .11), (-p / 2 + .05, .135), (p / 2 - .05, .135), (p / 2 - .02, .11)], l - .03, r=.004)
+    for x in (-1, 1):
+        for y in (-1, 1): scatola(g, .05, .06, h - .15, x * (l / 2 - .05), y * (p / 2 - .085) + .01, .13, r=.018)
+        scatola(sc, .02, p - .2, h - .17, x * (l / 2 - .062), .01, .13, r=.002)
+        for k in range(8): scatola(NERO(), .002, .05, .004, x * (l / 2 - .0515), .06, .5 + k * .009, r=.0005)
+    scatola(mat('#5a5e64', .6), l - .12, .02, h - .15, 0, p / 2 - .09, .13, r=.003); scatola(sc, l - .13, .02, .45, 0, -p / 2 + .085, .13, r=.003)
+    scatola(g, l - .1, p - .03, .016, 0, -.03, .585, r=.006); scatola(g, l - .05, p - .06, .02, 0, 0, h - .03, r=.004)
     if blu:
         im = Image.new('RGB', (520, 340), '#1d3f6e'); d = ImageDraw.Draw(im); d.rounded_rectangle((150, 40, 370, 200), 10, fill='#0a0d14'); d.rectangle((165, 55, 355, 185), fill='#1c2a3a'); d.ellipse((420, 200, 480, 260), fill='#15181d'); d.rectangle((110, 14, 410, 24), fill='#e8edf2')
         volto = mat(ruvido=.3, img=im)
-    coperchio(l + .05, p + .02, h - .01, volto=volto)
+    coperchio(l + .03, p + .01, h - .01, volto=volto)
 def pr999():
-    carrello_eme(blu=True); m = GRIGIO(); x, y = -.19, .17
-    cilindro(m, .017, .75, x, y, .9); sfera(CHIARO(), .036, x, y, 1.66); cilindro(NERO(), .012, .06, x + .02, y, 1.66, ry=90)
-    tubo(m, .016, (x, y, 1.66), (x - .3, y - .22, 1.83)); o = [scatola(CHIARO(), .3, .17, .05, r=.02), scatola(NERO(), .24, .13, .006, z=-.004, r=.002), scatola(NERO(), .27, .02, .01, z=.047, r=.004)]
+    carrello_eme(blu=True); m = GRIGIO(); x, y = -.17, .17
+    cilindro(m, .017, .75, x, y, .9); sfera(GRIGIO(), .036, x, y, 1.66); cilindro(NERO(), .012, .06, x + .02, y, 1.66, ry=90)
+    tubo(m, .016, (x, y, 1.66), (x - .3, y - .22, 1.83)); o = [scatola(GRIGIO(), .34, .19, .04, r=.018), scatola(GRIGIO(), .22, .15, .025, x=.03, z=.035, r=.012), scatola(NERO(), .24, .13, .006, z=-.004, r=.002), scatola(NERO(), .27, .02, .01, z=.047, r=.004)]
     for q in o: metti(q, x - .4, y - .29, 1.8, ry=-8, rz=36)
 def radarmed():
     carrello_eme(); m = GRIGIO(); x, y = -.27, .1
-    scatola(CHIARO(), .05, .07, .16, x, y, .74, r=.01); cilindro(m, .017, .82, x, y, .78); sfera(CHIARO(), .028, x, y, 1.18); sfera(CHIARO(), .028, x, y, 1.6)
-    cilindro(CHIARO(), .085, .07, x - .02, y - .1, 1.68, rx=68, bis=.02); cilindro(BIANCO(), .078, .01, x - .02, y - .165, 1.707, rx=68, bis=.004); tubo(m, .012, (x, y, 1.6), (x - .02, y - .08, 1.68))
+    scatola(GRIGIO(), .05, .07, .16, x, y, .74, r=.01); cilindro(m, .017, .82, x, y, .78); sfera(GRIGIO(), .028, x, y, 1.18); sfera(GRIGIO(), .028, x, y, 1.6)
+    cilindro(GRIGIO(), .085, .07, x - .02, y - .1, 1.68, rx=68, bis=.02); cilindro(mat('#b4b8bc', .4), .078, .01, x - .02, y - .165, 1.707, rx=68, bis=.004); tubo(m, .012, (x, y, 1.6), (x - .02, y - .08, 1.68))
     cavo(NERO(), .008, [(x, y - .03, 1.7), (x + .1, y + .12, 1.75), (x - .08, y + .2, 1.2), (x - .14, y + .1, .6), (x - .06, y + .04, .42), (x + .06, y + .02, .42)])
 
 # ——— 7. Winback ———
@@ -328,7 +351,7 @@ def winback(quattro):
     # barra con i manipoli
     scatola(g, .44, .05, .035, 0, .1, 1.24, r=.01); scatola(g, .1, .012, .2, 0, .11, 1.27, r=.003)
     for x in ((-.18, -.09, .16) if quattro else (-.18, .17)):
-        cilindro(NERO(), .018, .07, x, .075, 1.265, r2=.022, bis=.004); cilindro(NERO(), .036, .018, x, .06, 1.35, rx=78, bis=.004); cavo(NERO(), .0035, [(x, .07, 1.262), (x * 1.15, .03, 1.17), (x * 1.1, .03, 1.1), (x * .6, .12, 1.03)])
+        cilindro(NERO(), .02, .08, x, .075, 1.262, r2=.026, bis=.004); cilindro(BIANCO(), .03, .05, x, .1, 1.362, rx=82, bis=.006); cilindro(NERO(), .047, .026, x, .055, 1.368, rx=82, bis=.006); cavo(NERO(), .0035, [(x, .07, 1.262), (x * 1.15, .03, 1.17), (x * 1.1, .03, 1.1), (x * .6, .12, 1.03)])
 def magrex():
     g = BIANCO()
     for x in (-1, 1):
@@ -336,20 +359,20 @@ def magrex():
     scatola(NERO(), .36, .5, .02, z=.095, r=.008); scatola(g, .38, .52, .62, z=.11, r=.03); scatola(mat('#2e6fc0', .4), .384, .524, .006, z=.728, r=.002)
     profilo(NERO(), [(-.265, .735), (-.265, .78), (-.1, .81), (-.06, .865), (.14, .865), (.265, .82), (.265, .735)], .39, r=.016); scatola(CHIARO(), .17, .012, .03, 0, -.262, .68, r=.004)
     im = Image.new('RGB', (900, 200), '#eef0f1'); ImageDraw.Draw(im).text((450, 100), 'Mag Rex', '#9aa1a8', ImageFont.load_default(150), anchor='mm'); im = im.rotate(-90, expand=True)
-    cartello(mat(ruvido=.4, img=im), (.06, -.2612, .5), (.13, -.2612, .5), (.13, -.2612, .17), (.06, -.2612, .17))
+    cartello(mat(ruvido=.4, img=im), (.05, -.2612, .47), (.15, -.2612, .47), (.15, -.2612, .13), (.05, -.2612, .13))
     im = Image.new('RGB', (300, 120), '#0c1524'); d = ImageDraw.Draw(im); d.text((150, 50), 'MagRex', '#cfe2f6', ImageFont.load_default(36), anchor='mm'); d.rectangle((60, 85, 240, 95), fill='#3a7fc8')
     pannello(mat(ruvido=.12, img=im, luce=.5), .2, -.1, .812, -.06, .865, inizio=.08, fine=.95, su=.004)
     x, y = .08, .16; p1, p2, p3 = (x, y, 1.36), (-.04, .02, 1.42), (-.2, -.14, 1.18)
     cilindro(g, .024, .1, x, y, .85); tubo(g, .022, (x, y, .93), p1); tubo(g, .022, p1, p2); tubo(g, .018, p2, p3)
     for q in ((x, y, .95), p1, p2, p3): cilindro(CHIARO(), .032, .06, q[0] - .03, q[1], q[2], ry=90, bis=.006)
-    cilindro(g, .085, .045, -.24, -.2, 1.2, rx=62, bis=.018); cilindro(CHIARO(), .055, .006, -.24, -.243, 1.222, rx=62); cilindro(g, .018, .13, -.235, -.17, 1.02, bis=.004)
+    sfera(g, .105, -.24, -.2, 1.22, (1.15, .45, .85)); cilindro(CHIARO(), .03, .05, -.22, -.15, 1.19, rx=90, bis=.004); cilindro(g, .018, .13, -.235, -.17, 1.02, bis=.004)
     cavo(NERO(), .014, [(-.235, -.17, 1.02), (-.25, -.16, .85), (-.29, -.12, .45), (-.27, -.02, .3), (-.24, .05, .5), (-.24, .08, .84), (-.12, .08, .83)])
 
 # ——— 8. Medispec, DiaCare 7000, Shockwave, Vacuumed ———
 def medispec(i, quad, punta):
-    l, p = .3, .3; g = mat('#b9c3c8', .5); a, b = (-p / 2 + .002, .17), (p / 2 - .05, .3)
+    l, p = .3, .3; g = mat('#9aa6ab', .5); a, b = (-p / 2 + .002, .17), (p / 2 - .05, .3)
     profilo(g, [(-p / 2 + .03, 0), (-p / 2 + .02, .13), (-p / 2, .165), a, b, (p / 2 - .02, .29), (p / 2 - .01, 0)], l - .02, r=.006)
-    im = Image.new('RGB', (600, 200), '#b9c3c8'); d = ImageDraw.Draw(im)
+    im = Image.new('RGB', (600, 200), '#9aa6ab'); d = ImageDraw.Draw(im)
     for r in range(6):
         for c in range(26): d.ellipse((40 + c * 20 + (r % 2) * 10, 45 + r * 20, 47 + c * 20 + (r % 2) * 10, 52 + r * 20), fill='#2b3033')
     pannello(mat(ruvido=.5, img=im), l - .05, -p / 2 + .03, 0, -p / 2 + .02, .13, inizio=.08, fine=.92, su=.0015)
@@ -380,9 +403,9 @@ def shockwave():
 def vacuumed():
     l, p, h = .31, .3, .11; im = foto('vacuumed')
     for x in (-1, 1):
-        for y in (-1, 1): cilindro(CHIARO(), .024, h + .04, x * (l / 2 - .012), y * (p / 2 - .012), 0, bis=.004)
-    scatola(GRIGIO(), l - .02, p - .02, h, z=.02, r=.004); f = -p / 2 + .0085
-    im = Image.new('RGB', (620, 230), '#dfe4e7'); d = ImageDraw.Draw(im); d.rectangle((400, 0, 620, 230), fill='#a9cfe6'); d.text((60, 30), 'EME', '#20304a', ImageFont.load_default(34), anchor='mm')
+        for y in (-1, 1): cilindro(ACCIAIO(), .02, h + .032, x * (l / 2 - .012), y * (p / 2 - .012), 0, bis=.003); cilindro(ANTRA(), .0205, .004, x * (l / 2 - .012), y * (p / 2 - .012), h + .018)
+    scatola(mat('#7d7f80', .5, .2), l - .02, p - .02, h, z=.02, r=.004); f = -p / 2 + .0085
+    im = Image.new('RGB', (620, 230), '#c3c8cc'); d = ImageDraw.Draw(im); d.rectangle((400, 0, 620, 230), fill='#8fbcd8'); d.text((60, 30), 'EME', '#20304a', ImageFont.load_default(34), anchor='mm')
     for cx in (130, 300):
         for k in range(11):
             t = rad(150 + k * 24); d.rectangle((cx + 72 * math.cos(t) - 4, 130 + 72 * math.sin(t) - 4, cx + 72 * math.cos(t) + 4, 130 + 72 * math.sin(t) + 4), fill='#23282e')
