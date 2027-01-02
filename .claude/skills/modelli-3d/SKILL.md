@@ -27,6 +27,10 @@ Riferimento, 60 piante mai viste (da = 100): stanze 0,94 · aperture 0,96 · ang
 - Prima e dopo ogni modifica: `node scripts/confronta-modelli.mjs <cartella> [id ...]` mette ogni modello accanto alla foto
   dalla stessa angolazione, con la luce del sito, e dà un voto. Guarda i fogli: il voto serve a vedere i peggioramenti,
   non a dire se è bello (foto di fronte, cavi e accessori lo abbassano). Riferimento: media 0,623 su 63 modelli.
+- Prima di modellare cerca foto migliori del ritaglio: le schede PDF in `public/uploads/schede` hanno spesso fronte, fianco e
+  dettagli in grande (così sono nati BACK 3 e BACK 4). Il voto può restare quasi fermo anche con un modello molto migliore.
+- Giudica i colori due volte: accanto alla foto e dentro la stanza, dove il sole schiarisce i metalli chiari.
+- `compatta()` alleggerisce il file da sola; tieni ogni modello intorno ai 750 KB.
 - Errori tipici: colori troppo chiari (la foto ha già la sua luce, vedi `LUCE_FOTO`) e pezzi aggiunti che nella foto non ci sono.
 
 ## Prima di consegnare

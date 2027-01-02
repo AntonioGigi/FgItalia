@@ -9,7 +9,7 @@ Legge i ritagli in public/uploads/studio/<id>.webp e scrive public/modelli/<id>.
 la base poggia a quota 0. Quelle da tavolo poggiano sul carrello (carrello.glb), che è un file a parte.
 Dove il produttore non dà le misure sono stimate dalle foto.
 """
-import math, os, sys, tempfile
+import json, math, os, struct, sys, tempfile
 import warnings
 warnings.filterwarnings('ignore', category=DeprecationWarning)
 import bpy, bmesh
@@ -329,29 +329,196 @@ def radarmed():
     cavo(NERO(), .008, [(x, y - .03, 1.7), (x + .1, y + .12, 1.75), (x - .08, y + .2, 1.2), (x - .14, y + .1, .6), (x - .06, y + .04, .42), (x + .06, y + .02, .42)])
 
 # ——— 7. Winback ———
+# Winback: forme prese dalle schede BACK3-1.pdf e BACK4.pdf (fronte, fianco e retro)
+def scritta(m, testo, h, x, y, z, rx=0, rz=0, largo=None):
+    """testo piatto, centrato; rx = inclinazione della superficie (90 = verticale, rivolto verso chi guarda)"""
+    c = bpy.data.curves.new('t', 'FONT'); c.body = testo; c.size = 1; c.resolution_u = 2; c.align_x = 'CENTER'; c.align_y = 'CENTER'; c.offset = .012
+    o = bpy.data.objects.new('t', c); bpy.context.collection.objects.link(o)
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o)
+    xs = [v.co.x for v in me.vertices]; ys = [v.co.y for v in me.vertices]; k = h / (max(ys) - min(ys)); kx = largo / (max(xs) - min(xs)) if largo else k
+    me.transform(Matrix.Diagonal((kx, k, 1, 1)) @ Matrix.Translation((-(max(xs) + min(xs)) / 2, -(max(ys) + min(ys)) / 2, 0))); me.materials.clear(); me.materials.append(m)
+    o = bpy.data.objects.new('t', me); bpy.context.collection.objects.link(o); return metti(o, x, y, z, rx=rx, rz=rz)
+def marchio_w(m, h, x, y, z, rx=0, rz=0):
+    """il simbolo Winback: due barre inclinate e una punta"""
+    bm = bmesh.new(); b = .46
+    for p in ([(-1.75, .5), (-1.75 + b, .5), (-.55, -.5), (-.55 - b, -.5)], [(-.5, .5), (-.5 + b, .5), (.7, -.5), (.7 - b, -.5)], [(1.25, .5), (1.8, .5), (1.05, -.06), (.72, .06)], [(.72, .06), (1.05, -.06), (1.5, -.5), (1.1, -.5)]):
+        f = bm.faces.new([bm.verts.new((u * h * .82, v * h, 0)) for u, v in p])
+        if f.calc_center_median() and f.normal.z < 0: f.normal_flip()
+    bm.normal_update()
+    for f in bm.faces:
+        if f.normal.z < 0: f.normal_flip()
+    return metti(oggetto(bm, m, liscio=False), x, y, z, rx=rx, rz=rz)
+def unisci(anelli, mats, chiudi=(True, True), r=0., taglio=32):
+    """pelle tesa fra anelli con lo stesso numero di punti; mats = materiale di ogni tratto"""
+    bm = bmesh.new(); g = [[bm.verts.new(p) for p in a] for a in anelli]; n = len(g[0]); usati = []
+    def ind(m):
+        if m not in usati: usati.append(m)
+        return usati.index(m)
+    for a, b, m in zip(g, g[1:], mats):
+        for k in range(n):
+            mm = m[k] if isinstance(m, list) else m
+            bm.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k])).material_index = ind(mm)
+    for c, a, m in ((chiudi[0], g[0], mats[0]), (chiudi[1], g[-1], mats[-1])):
+        if c: bm.faces.new(a).material_index = ind(m[0] if isinstance(m, list) else m)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); o = oggetto(bm, usati[0], bisello=r, seg=2)
+    for m in usati[1:]: o.data.materials.append(m)
+    if not r: o.data.set_sharp_from_angle(angle=rad(taglio))
+    return o
+def curva(punti):
+    """interpolazione morbida fra (ascissa, valore)"""
+    xs, ys = np.array(punti, float).T; d = np.diff(ys) / np.diff(xs); m = np.concatenate(([d[0]], [0 if a * b <= 0 else 2 * a * b / (a + b) for a, b in zip(d, d[1:])], [d[-1]]))
+    def f(x):
+        x = min(max(x, xs[0]), xs[-1]); i = min(len(d) - 1, max(0, int(np.searchsorted(xs, x)) - 1)); h = xs[i + 1] - xs[i]; t = (x - xs[i]) / h
+        return float((1 + 2 * t) * (1 - t) ** 2 * ys[i] + t * (1 - t) ** 2 * h * m[i] + t * t * (3 - 2 * t) * ys[i + 1] + t * t * (t - 1) * h * m[i + 1])
+    return f
+def piega(punti, r, n=5):
+    """spezzata (y, z) con le pieghe arrotondate"""
+    o = [Vector(punti[0])]
+    for a, b, c in zip(punti, punti[1:], punti[2:]):
+        a, b, c = Vector(a), Vector(b), Vector(c); p, q = b + (a - b).normalized() * r, b + (c - b).normalized() * r
+        o += [p * (1 - t) ** 2 + b * 2 * t * (1 - t) + q * t * t for t in (k / n for k in range(n + 1))]
+    return o + [Vector(punti[-1])]
+def lamiera(m, righe, spesso, buco=None):
+    """foglio piegato: righe di (y, z, mezza larghezza); buco = (riga iniziale, riga finale, mezza larghezza)"""
+    bm = bmesh.new(); g = []
+    for y, z, w in righe:
+        q = min(buco[2], w * .8) if buco else w * .5; g.append([bm.verts.new((x, y, z)) for x in (-w, -q, 0, q, w)])
+    for i, (a, b) in enumerate(zip(g, g[1:])):
+        for k in range(4):
+            if buco and buco[0] <= i < buco[1] and k in (1, 2): continue
+            bm.faces.new((a[k], a[k + 1], b[k + 1], b[k]))
+    o = oggetto(bm, m, liscio=False); s = o.modifiers.new('s', 'SOLIDIFY'); s.thickness = spesso; s.offset = -1
+    for f in o.data.polygons: f.use_smooth = True
+    o.data.set_sharp_from_angle(angle=rad(40)); b = o.modifiers.new('b', 'BEVEL'); b.width = .0012; b.segments = 2; b.limit_method = 'ANGLE'; b.angle_limit = rad(60); return o
+
+def ruota_winback(x, y, rz=0):
+    o = []
+    for s in (-1, 1): o += [cilindro(mat('#3a3d42', .6), .05, .02, s * .0155 - .01, 0, .05, ry=90, bis=.005, lati=22), cilindro(mat('#c4c6c6', .45), .036, .0225, s * .0155 - .01125, 0, .05, ry=90, lati=20)]
+    o += [scatola(mat('#d3d3cf', .4), .012, .032, .07, 0, .004, .045, r=.004), cilindro(mat('#d3d3cf', .4), .017, .02, 0, .004, .1, lati=18, bis=.002)]
+    for q in o: metti(q, x, y, 0, rz=rz)
+def manipolo_tx(x, y, z, giro=0):
+    """manipolo TX nel suo portamanipolo, con il piattello verso chi guarda"""
+    b, l = mat('#f0f1f1', .3), mat('#a3a7b2', .4)
+    o = [scatola(l, .088, .066, .046, 0, .012, 0, r=.016), scatola(b, .062, .034, .1, 0, .016, .012, r=.012), scatola(b, .05, .03, .022, 0, -.006, .078, r=.008),
+         cilindro(b, .026, .03, 0, .002, .066, rx=82, lati=20), cilindro(mat('#1a1a1c', .28), .04, .013, 0, -.026, .07, rx=82, bis=.004, lati=28), cilindro(mat('#8d9096', .3, .4), .0415, .004, 0, -.0225, .0705, rx=82, lati=28),
+         cilindro(b, .02, .03, 0, .01, -.032, r2=.03, lati=18), cilindro(NERO(), .006, .03, 0, .01, -.06, lati=12)]
+    for q in o: metti(q, x, y, z, rz=giro)
+def crema(x, y, z):
+    b = mat('#f3f3f1', .35); cilindro(b, .043, .235, x, y, z, bis=.008, lati=36); cilindro(b, .024, .04, x, y, z + .235, bis=.003, lati=20)
+    im = Image.new('RGB', (360, 560), '#ffffff'); d = ImageDraw.Draw(im); f = lambda k: ImageFont.load_default(k)
+    v = Image.new('RGB', (400, 70), '#ffffff'); ImageDraw.Draw(v).text((200, 34), 'WINBACK', '#1c1c1e', f(66), anchor='mm', stroke_width=2, stroke_fill='#1c1c1e'); im.paste(v.rotate(90, expand=True), (30, 60))
+    d.polygon([(44, 500), (60, 500), (88, 530), (72, 530)], '#1c1c1e'); d.polygon([(70, 500), (86, 500), (100, 515), (88, 530), (74, 515)], '#e07a2c')
+    for k, t in enumerate(('ESSENTIAL', 'CONDUCTIVE', 'CREAM')): d.text((130, 80 + k * 42), t, '#3a3a3d' if not k else '#77777b', f(36), stroke_width=1 if not k else 0, stroke_fill='#3a3a3d')
+    for k in range(3): d.rectangle((130, 250 + k * 34, 280 - k * 14, 258 + k * 34), fill='#9a9a9e'); d.rectangle((116, 250 + k * 34, 122, 258 + k * 34), fill='#e07a2c')
+    bm = bmesh.new(); uv = bm.loops.layers.uv.new('UVMap'); n = 16; g = []
+    for k in range(n + 1):
+        a = rad(-90 - 62 + 124 * k / n); g.append([bm.verts.new((.0434 * math.cos(a), .0434 * math.sin(a), h)) for h in (.02, .215)])
+    for k in range(n):
+        fc = bm.faces.new((g[k][0], g[k + 1][0], g[k + 1][1], g[k][1]))
+        for l, c in zip(fc.loops, ((k / n, 0), ((k + 1) / n, 0), ((k + 1) / n, 1), (k / n, 1))): l[uv].uv = c
+    metti(oggetto(bm, mat(ruvido=.35, img=im, foto_k=.94)), x, y, z)
+
+def mascherina(quattro, z0):
+    """la lamiera d'alluminio piegata che porta lo schermo; fa anche da maniglia"""
+    al = mat('#918f8b', .38, .4); a, b, c, d = ((-.188, .012), (-.176, .1), (.118, .222), (.168, .118)) if quattro else ((-.2, .036), (-.19, .1), (.112, .215), (.146, .135))
+    pend = math.degrees(math.atan2(c[1] - b[1], c[0] - b[0])); u = lambda t: (b[0] + (c[0] - b[0]) * t, b[1] + (c[1] - b[1]) * t)
+    larghe = [(0, .083), (.24, .149), (.28, .152), (.74, .138), (.78, .134), (1, .088)] if quattro else [(0, .098), (.2, .126), (.24, .128), (.74, .124), (.78, .121), (1, .084)]
+    sch = (.33, .7); tt = sorted({.07, *[t for t, _ in larghe if 0 < t < 1], *sch, .93}); largo = lambda t: float(np.interp(t, *zip(*larghe)))
+    davanti = piega([a, b, u(.07)], .016)[:-1]; dietro = piega([u(.93), c, d], .016)[1:]; hb = .088 if quattro else .068
+    righe = [(a[0], a[1], hb - .012), (a[0] + (b[0] - a[0]) * .05, a[1] + .004, hb - .004), (a[0] + (b[0] - a[0]) * .14, a[1] + .012, hb)]
+    righe += [(p.x, p.y, hb + (largo(0) - hb) * (min(1, k / 3) if quattro else min(1, .8 + k / 15)) if k < 4 else largo(0) + .002 * (k - 3)) for k, p in enumerate(davanti[1:])]
+    i0 = len(righe); righe += [(*u(t), largo(t)) for t in tt]; righe += [(p.x, p.y, largo(1) - .0015 * k) for k, p in enumerate(dietro)]
+    righe = [(y, z + z0, w) for y, z, w in righe]; lamiera(al, righe, .007, (i0 + tt.index(sch[0]), i0 + tt.index(sch[1]), .102))
+    im = Image.open(f'{QUI}/public/uploads/prodotti/back4-schermo.webp').convert('RGB').crop((163, 172, 599, 464)); e = Image.new('RGB', (480, 330), '#07080b'); e.paste(im.resize((456, 306), Image.LANCZOS), (12, 12)); im = e.point(lambda v: 255 * (v / 255) ** 1.25)
+    (y0, za), (y1, zb) = u(sch[0] - .022), u(sch[1] + .022); pannello(mat(ruvido=.5, img=im, luce=.55), .214, y0, za + z0, y1, zb + z0, su=-.0055)
+    n = (-math.sin(rad(pend)), math.cos(rad(pend))); su = lambda t, h=.0006: (u(t)[0] + n[0] * h, u(t)[1] + n[1] * h + z0)
+    marchio_w(mat('#fbfcfd', .3, luce=.35), .0165, 0, *su(.19), rx=pend); inciso = mat('#4d4e51', .5)
+    scritta(inciso, 'BACK', .0145, -.012, *su(.845), rx=pend); scritta(inciso, '4' if quattro else '3', .019, .0235, *su(.85), rx=pend); scritta(inciso, 'WINBACK', .0048, -.0222, *su(.893), rx=pend)
+    # alloggiamento sotto lo schermo: dietro resta vuoto, è la maniglia
+    g = mat('#c5c6ca', .42); (ya, zc), (yb, zd) = u(.1), u(.72); k = .009
+    w = .098 if quattro else .088; h = [(ya, z0 + .05), (ya, zc + z0 - k), (yb, zd + z0 - k), (yb + .012, z0 + .1), (yb + .012, z0 + .05)]; unisci([[(x * q, y, z) for y, z in h] for x, q in ((-w, 1), (w, 1))], [g], r=.004)
+
+def corpo_back4(z0):
+    b, arg, nic = mat('#e3e5e9', .26), mat('#a2a5af', .34, .3), mat('#8b8d98', .5)
+    cima = curva([(-.18, .078), (-.1, .112), (0, .142), (.07, .15), (.17, .124)]); N = 14; ys = [-.18 + .35 * k / N for k in range(N + 1)]
+    # corpo centrale: più alto verso la mascherina, con la linea di giunzione che sale al centro
+    def sez(x):
+        q = 1 - (abs(x) / .192) ** 1.4; return [(x, -.172 - .006 * (1 - q), z0 + .012), (x, -.182 + .01 * q, z0 + .026), (x, -.182 + .01 * q, z0 + cima(-.18) - .008 + .016 * q), *[(x, y + (.01 if k == 0 else 0), z0 + cima(y) - .012 + .012 * q) for k, y in enumerate(ys)], (x, .172, z0 + .1), (x, .165, z0 + .012)]
+    unisci([sez(-.192 + .384 * k / 12) for k in range(13)], [b] * 12, r=.004)
+    for s in (-1, 1):
+        cavo(mat('#55585e', .5), .0009, [(s * x, -.1826 + .01 * (1 - (x / .192) ** 1.4), z0 + .066 + .02 * (1 - (x / .192) ** 1.4)) for x in (.188, .165, .14, .115, .09)], 4)
+        scatola(mat('#dddfe2', .3), .05, .05, .01, s * .125, -.095, z0 + .098, r=.005, rx=19, rz=s * 32)
+        # ali: fascia argento, fianco bianco smussato e incavo per la presa
+        def giro(x, d, gy, gz):
+            f, t = -.186 + gy, .172 - gy * .6; B = z0 + .006 + gz; T = lambda y: z0 + cima(y) + .008 - gz; n = 12
+            return [(s * x, f + (t - f) * k / n, B + .012 * math.sin(math.pi * k / n)) for k in range(n)] + [(s * x, t, B + (T(t) - B) * k / 4) for k in range(4)] + [(s * x, t + (f - t) * k / n, T(t + (f - t) * k / n)) for k in range(n)] + [(s * x, f, T(f) + (B - T(f)) * k / 4) for k in range(4)]
+        def incavo(x):
+            f, t = -.075, .135; B = z0 + .038; T = lambda y: z0 + cima(y) - .024; n = 12
+            return [(s * x, f + (t - f) * k / n, B + .006 * math.sin(math.pi * k / n)) for k in range(n)] + [(s * x, t, B + (T(t) - B) * k / 4) for k in range(4)] + [(s * x, t + (f - t) * k / n, T(t + (f - t) * k / n)) for k in range(n)] + [(s * x, f, T(f) + (B - T(f)) * k / 4) for k in range(4)]
+        unisci([giro(.186, 0, .004, .004), giro(.19, 0, 0, 0), giro(.208, 0, 0, 0), giro(.21, 0, .001, .001), giro(.236, 0, .03, .016), incavo(.236), incavo(.206)], [arg, arg, arg, b, b, nic], taglio=28)
+        for k in range(7): scatola(mat('#3b3d44', .6), .003, .028, .0035, s * .2075, .114, z0 + .046 + k * .0085, r=0)
+    cilindro(CROMO(), .0135, .004, .152, -.118, z0 + .0975, rx=18, lati=20); cilindro(mat('#e6e8ea', .2, .8), .0095, .0055, .152, -.118, z0 + .0975, rx=18, lati=20)
+    for x in (-.15, .15):
+        for y in (-.14, .13): cilindro(GOMMA(), .012, .014, x, y, z0, lati=16)
+def corpo_back3(z0):
+    b, arg, ar2 = mat('#e3e5e9', .26), mat('#a8abb5', .32, .35), mat('#c3c6ce', .28, .35)
+    L = curva([(-.19, .03), (-.13, .026), (-.05, .046), (.03, .078), (.1, .09), (.18, .086)]); T = curva([(-.19, .048), (-.13, .062), (-.06, .094), (.02, .122), (.09, .13), (.18, .122)]); B = curva([(-.19, .02), (-.13, .01), (0, .022), (.18, .024)])
+    W = lambda y: float(np.interp(y, [-.19, -.13, .13, .18], [.128, .174, .176, .15])); N = 24; ys = sorted({-.19, -.13, .18, *[-.19 + .37 * k / N for k in range(N + 1)]}); ys = [y for i, y in enumerate(ys) if i == 0 or y - ys[i - 1] > .004]; an, mm = [], []
+    for y in ys:
+        w = W(y); l, t, q = z0 + L(y), z0 + T(y), z0 + B(y); i = w - .05
+        an.append([(-w + .03, y, q), (-w + .004, y, q + .012), (-w + .003, y, l - .004), (-w, y, l), (-i, y, t), (-i + .008, y, t + .002), (-i + .016, y, t + .012), (i - .016, y, t + .012), (i - .008, y, t + .002), (i, y, t), (w, y, l), (w - .003, y, l - .004), (w - .004, y, q + .012), (w - .03, y, q)])
+        s = ar2 if y < -.085 else arg; mm.append([b, b, mat('#5d6068', .5), s, b, b, b, b, b, s, mat('#5d6068', .5), b, b, b])
+    unisci(an, mm[:-1], taglio=30)
+    # pulsante di accensione sulla faccetta davanti
+    y = -.125; a = math.degrees(math.atan2(T(y) - L(y), .05)); px, pz = W(y) - .025, z0 + (T(y) + L(y)) / 2
+    for r, h, m in ((.0155, .005, CROMO()), (.0115, .0065, mat('#4b4e55', .4)), (.0085, .0085, mat('#dfe1e4', .2, .8))): cilindro(m, r, h, px, y, pz, ry=a, lati=20)
+    for x in (-.11, .11):
+        for y in (-.13, .13): cilindro(GOMMA(), .012, .024, x, y, z0, lati=16)
+
 def winback(quattro):
-    g, m = BIANCO(), mat('#4a4644', .5)
+    b, lam, cas, col = mat('#e9eaeb', .36), mat('#a09e99', .45, .15), mat('#bfbdb8', .45), mat('#77746e', .45, .2)
+    # base in lamiera piegata: larga alle ruote, con il bordo davanti ad arco
+    sag = [(-.268, .113, .25), (-.232, .113, .25), (-.218, .118, .238), (-.15, .186, .2), (-.135, .193, .195), (0, .193, .182), (.135, .193, .195), (.15, .186, .2), (.218, .118, .238), (.232, .113, .25), (.268, .113, .25)]
+    bm = bmesh.new(); n = 16; g = []
+    for i, (y, z, w) in enumerate(sag): g.append([bm.verts.new((w * (2 * k / n - 1), y + (math.copysign(.05, -y) * max(0, 1 - ((2 * k / n - 1) / .72) ** 2) if i in (0, 10) else math.copysign(.02, -y) * max(0, 1 - ((2 * k / n - 1) / .72) ** 2) if i in (1, 9) else 0), z + (.012 * max(0, 1 - ((2 * k / n - 1) / .72) ** 2) if i in (0, 10) else 0))) for k in range(n + 1)])
+    for p, q in zip(g, g[1:]):
+        for k in range(n): bm.faces.new((p[k], p[k + 1], q[k + 1], q[k]))
+    o = oggetto(bm, lam, liscio=False); s = o.modifiers.new('s', 'SOLIDIFY'); s.thickness = .007; s.offset = -1
+    for f in o.data.polygons: f.use_smooth = True
+    o.data.set_sharp_from_angle(angle=rad(50)); pend = math.degrees(math.atan2(.068, .068)); bi = mat('#ffffff', .4, luce=.12)
+    scritta(bi, 'WINBACK', .036, .047, -.1857, .1523, rx=pend, largo=.21); marchio_w(bi, .036, -.118, -.1855, .1525, rx=pend)
     for x in (-1, 1):
-        for y in (-1, 1): ruota(x * .2, y * .18, .05)
-    profilo(g, [(-.24, .1), (-.2, .15), (-.06, .2), (.06, .2), (.2, .15), (.24, .1), (.2, .09), (-.2, .09)], .3, r=.012)
-    for x in (-1, 1): scatola(g, .12, .42, .035, x * .18, 0, .1, r=.014)
-    im = Image.new('RGB', (600, 110), '#eef0f1'); d = ImageDraw.Draw(im); f = ImageFont.load_default(72); d.text((300, 52), 'WINBACK', '#b9bfc4', f, anchor='mm')
-    pannello(mat(ruvido=.4, img=im), .26, -.2, .15, -.06, .2, inizio=.12, fine=.75, su=.003)
-    scatola(g, .37, .36, .44, z=.21, r=.018)
-    for z in (.24, .425): scatola(g, .33, .012, .165, 0, -.182, z, r=.005); profilo(CHIARO(), [(-.186, z + .1), (-.222, z + .108), (-.222, z + .116), (-.186, z + .122)], .24, r=.003)
-    scatola(NERO(), .34, .33, .055, z=.652, r=.006); scatola(m, .06, .05, .62, 0, .12, .7, r=.008)
-    # ripiano trasparente e corpo macchina
-    scatola(mat('#dfe5e8', .1, vetro=.55), .42, .38, .012, 0, -.02, .905, r=.005)
-    lar = .4 if quattro else .34
-    profilo(g, [(-.2, .925), (-.2, .955), (-.05, 1.04), (.1, 1.07), (.15, 1.05), (.15, .925)], lar, r=.022); profilo(CHIARO(), [(-.206, .93), (-.206, .955), (-.05, 1.047), (.02, 1.06), (.02, .93)], lar * .5, r=.012)
-    im = Image.new('RGB', (320, 220), '#0b1220'); d = ImageDraw.Draw(im)
-    for k, c in enumerate(('#2f7fd0', '#e08a30', '#3aa87a')): d.rounded_rectangle((18 + k * 98, 60, 104 + k * 98, 160), 12, fill=c)
-    d.text((160, 30), 'BACK 4 TX' if quattro else 'BACK 3 TX', '#dfe8f2', ImageFont.load_default(24), anchor='mm'); d.rectangle((18, 180, 300, 196), fill='#26354a')
-    pannello(mat(ruvido=.12, img=im, luce=.55), lar * .44, -.2, .957, -.05, 1.047, inizio=.12, fine=.98, su=.004)
-    # barra con i manipoli
-    scatola(g, .44, .05, .035, 0, .1, 1.24, r=.01); scatola(g, .1, .012, .2, 0, .11, 1.27, r=.003)
-    for x in ((-.18, -.09, .16) if quattro else (-.18, .17)):
-        cilindro(NERO(), .02, .08, x, .075, 1.262, r2=.026, bis=.004); cilindro(BIANCO(), .03, .05, x, .1, 1.362, rx=82, bis=.006); cilindro(NERO(), .047, .026, x, .055, 1.368, rx=82, bis=.006); cavo(NERO(), .0035, [(x, .07, 1.262), (x * 1.15, .03, 1.17), (x * 1.1, .03, 1.1), (x * .6, .12, 1.03)])
+        for y, r in ((-1, 14), (1, -8)): ruota_winback(x * .218, y * .245, x * r)
+    scatola(col, .16, .1, .04, 0, .05, .192, r=.004)
+    # mobiletto con due cassetti e vassoio
+    scatola(b, .385, .37, .42, z=.225, r=.022); scatola(b, .405, .39, .068, z=.64, r=.016)
+    for z in (.236, .438):
+        scatola(cas, .345, .014, .192, 0, -.187, z, r=.0065)
+        zm = z + .105; bm = bmesh.new()   # maniglia: ala sottile con l'incavo per le dita
+        v = [[bm.verts.new((x, y, zm + dz)) for x, y in ((-.15, -.192), (-.138, -.226), (-.075, -.232), (-.062, -.222), (.062, -.222), (.075, -.232), (.138, -.226), (.15, -.192))] for dz in (0, .009)]
+        bm.faces.new(v[0]); bm.faces.new(v[1]); [bm.faces.new((v[0][k], v[0][(k + 1) % 8], v[1][(k + 1) % 8], v[1][k])) for k in range(8)]
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); oggetto(bm, mat('#c9cacc', .4), bisello=.003, seg=2)
+    marchio_w(mat('#55565a', .4), .02, -.1932, .12, .285, rx=90, rz=-90)
+    scat = mat('#231d1d', .5); scatola(scat, .365, .3, .058, 0, -.03, .7, r=.003); scritta(mat('#8f8a88', .4), 'WINBACK', .01, 0, -.03, .7585)
+    scritta(mat('#8f8a88', .4), 'ELECTRODES', .007, -.12, -.1806, .716, rx=90)
+    # colonna, ripiano in lamiera e passacavi forati
+    scatola(col, .075, .035, .72, 0, .165, .64, r=.005); scatola(mat('#bdbcb8', .42), .52, .4, .007, 0, -.01, .948, r=.003)
+    for s in (-1, 1):
+        scatola(lam, .007, .15, .034, s * .2, -.05, .914, r=.003)
+        for k in range(4): scatola(mat('#5d5b56', .6), .009, .016, .021, s * .2, -.098 + k * .032, .9205, r=0)
+    z0 = .955; (corpo_back4 if quattro else corpo_back3)(z0); mascherina(quattro, z0)
+    # portamanipoli, mensola e flacone di crema
+    scatola(lam, .1, .12, .004, 0, .1, 1.255, r=.0015); scatola(lam, .4, .1, .005, 0, .105, 1.345, r=.002); crema(0, .09, 1.259)
+    nero = NERO(); fili = []
+    def spinotti(x, y):
+        scatola(mat('#a3a7b2', .4), .09, .06, .044, x, y + .01, 1.35, r=.016)
+        for k, d in enumerate((-.018, .018)):
+            scatola(nero, .026, .03, .05, x + d, y - .012, 1.365, r=.006); cilindro(mat('#5a5d64', .3), .007, .003, x + d, y - .0265, 1.395, rx=90, lati=16)
+            cavo(nero, .0032, [(x + d, y - .01, 1.365), (x + d, y - .05, 1.34), (x + d * 1.5, y - .045, 1.25), (x * .95 + d * 1.5, y - .01, 1.15), (x * .9 + d, .15, 1.06)], 5)
+    if quattro: posti = (-.155, .165); spinotti(.083, .135)
+    else: posti = (.155,); spinotti(-.145, .085)
+    for x in posti: manipolo_tx(x, .085, 1.35, 10 if x > 0 else 14); cavo(nero, .0042, [(x, .095, 1.295), (x * 1.03, .085, 1.24), (x * 1.05, .07, 1.17), (x * .95, .12, 1.11), (x * .8, .17, 1.05)], 6)
+    cavo(nero, .004, [(.06, .15, .94), (.065, .1, .88), (.06, .12, .8), (.05, .15, .72)], 6)
 def magrex():
     g = BIANCO()
     for x in (-1, 1):
@@ -459,6 +626,32 @@ CATALOGO = {
     'radialspec-neo': radialspec, 'diacare-7000': diacare7000, 'shockwave-2000-med-line': shockwave, 'vacuumed': vacuumed,
 }
 
+def compatta(f):
+    """normali a 8 bit e coordinate d'immagine a 16 (KHR_mesh_quantization, che three.js legge da solo): un terzo di peso in meno, stesso aspetto"""
+    d = open(f, 'rb').read(); n = struct.unpack('<I', d[12:16])[0]; j = json.loads(d[20:20 + n]); dati = d[28 + n:]
+    nuovi = {}
+    for m in j['meshes']:
+        for p in m['primitives']:
+            for nome, k in p['attributes'].items():
+                a = j['accessors'][k]; v = j['bufferViews'][a['bufferView']]
+                if k in nuovi or a['componentType'] != 5126 or nome not in ('NORMAL', 'TEXCOORD_0'): continue
+                x = np.frombuffer(dati, '<f4', a['count'] * (3 if nome == 'NORMAL' else 2), v.get('byteOffset', 0)).reshape(a['count'], -1)
+                if nome == 'NORMAL':
+                    q = np.zeros((len(x), 4), 'i1'); q[:, :3] = np.round(x * 127).clip(-127, 127); nuovi[k] = (a['bufferView'], q.tobytes(), 4, 5120)
+                elif x.min() >= 0 and x.max() <= 1: nuovi[k] = (a['bufferView'], np.round(x * 65535).astype('<u2').tobytes(), 4, 5123)
+    per_vista = {v: (b, s) for v, b, s, _ in nuovi.values()}
+    for k, (_, _, _, tipo) in nuovi.items():
+        j['accessors'][k].update(componentType=tipo, normalized=True); [j['accessors'][k].pop(z, None) for z in ('min', 'max')]
+    out = b''
+    for i, v in enumerate(j['bufferViews']):
+        o = v.get('byteOffset', 0); b = dati[o:o + v['byteLength']]
+        if i in per_vista: b, v['byteStride'] = per_vista[i]
+        v.update(byteOffset=len(out), byteLength=len(b)); out += b + b'\0' * (-len(b) % 4)
+    j['buffers'] = [{'byteLength': len(out)}]
+    for k in ('extensionsUsed', 'extensionsRequired'): j[k] = sorted({*j.get(k, []), 'KHR_mesh_quantization'})
+    s = json.dumps(j, separators=(',', ':')).encode(); s += b' ' * (-len(s) % 4)
+    open(f, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(s) + len(out)) + struct.pack('<I4s', len(s), b'JSON') + s + struct.pack('<I4s', len(out), b'BIN\0') + out)
+
 def fai(i):
     bpy.ops.wm.read_factory_settings(use_empty=True); MATI.clear(); VOLTO.clear(); CATALOGO[i]()
     o = [x for x in bpy.data.objects if x.type == 'MESH']; bpy.ops.object.select_all(action='DESELECT')
@@ -471,7 +664,7 @@ def fai(i):
         uv.new(name='UVMap')
     bpy.ops.object.join(); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); me = bpy.context.object.data
     bpy.context.object.name = i; me.uv_layers['UVMap'].active = True; me.uv_layers['UVMap'].active_render = True
-    bpy.ops.export_scene.gltf(filepath=f'{FUORI}/{i}.glb', export_format='GLB', export_image_format='WEBP', export_image_quality=86, export_yup=True, export_apply=True, export_animations=False)
+    bpy.ops.export_scene.gltf(filepath=f'{FUORI}/{i}.glb', export_format='GLB', export_image_format='WEBP', export_image_quality=86, export_yup=True, export_apply=True, export_animations=False); compatta(f'{FUORI}/{i}.glb')
     v = [bpy.context.object.matrix_world @ Vector(c) for c in bpy.context.object.bound_box]; d = [max(q[k] for q in v) - min(q[k] for q in v) for k in range(3)]
     print('OK', i, 'l %.2f p %.2f h %.2f' % tuple(d), 'min z %.3f' % min(q.z for q in v), len(bpy.context.object.data.polygons), 'facce', os.path.getsize(f'{FUORI}/{i}.glb') // 1024, 'KB')
 
